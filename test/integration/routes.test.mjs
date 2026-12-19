@@ -1,0 +1,158 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { cleanup, addSession, makeCtx, makeHome, makeService, makeWorkspace } from '../helpers.mjs'
+import { API_PREFIX, registerRoutes } from '../../src/host/routes.js'
+
+function fakeConnection() {
+  const routes = new Map()
+  const connection = {
+    fetch: {
+      register(route) {
+        if (routes.has(route.path)) throw new Error(`duplicate route ${route.path}`)
+        routes.set(route.path, route)
+        return async () => { routes.delete(route.path) }
+      },
+    },
+  }
+  return { connection, routes }
+}
+
+async function call(routes, name, body) {
+  const route = routes.get(`${API_PREFIX}/${name}`)
+  assert.ok(route, `route ${name} must be registered`)
+  const request = new Request(`http://127.0.0.1${API_PREFIX}/${name}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: typeof body === 'string' ? body : JSON.stringify(body ?? {}),
+  })
+  const response = await route.fetch(request)
+  return { status: response.status, body: await response.json() }
+}
+
+test('routes are exact POST routes under the authenticated /api prefix', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const { ctx } = makeCtx({ snapshots: [] })
+  const service = makeService(ctx, home)
+  const { connection, routes } = fakeConnection()
+  const dispose = registerRoutes(connection, service)
+
+  assert.equal(routes.size, 7)
+  for (const [path, route] of routes) {
+    assert.ok(path.startsWith('/api/dsh-session-delete-trash/'))
+    assert.deepEqual(route.methods, ['POST'])
+    assert.equal(route.requestBody, 'buffered')
+    assert.equal(typeof route.fetch, 'function')
+  }
+  await dispose()
+  assert.equal(routes.size, 0)
+})
+
+test('end-to-end over the route: estimate → delete → list → restore → purge', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const session = await addSession({ home, id: 'session-route-1' })
+  const workspace = makeWorkspace('ws-route', ['session-route-1'])
+  const { ctx } = makeCtx({ snapshots: [session], workspaces: [workspace] })
+  const service = makeService(ctx, home)
+  await service.init()
+  const { connection, routes } = fakeConnection()
+  registerRoutes(connection, service)
+
+  const estimate = await call(routes, 'estimate', { sessionId: 'session-route-1' })
+  assert.equal(estimate.status, 200)
+  assert.equal(estimate.body.ok, true)
+  assert.equal(estimate.body.targetCount, 1)
+
+  const deleted = await call(routes, 'delete', { sessionId: 'session-route-1', operationId: 'op_route_0001', title: 'Route test' })
+  assert.equal(deleted.status, 200)
+  assert.equal(deleted.body.ok, true)
+  assert.equal(deleted.body.entries.length, 1)
+  const entryId = deleted.body.entries[0].entryId
+
+  const listed = await call(routes, 'list', {})
+  assert.equal(listed.status, 200)
+  assert.equal(listed.body.entries.length, 1)
+
+  const restored = await call(routes, 'restore', { entryIds: [entryId] })
+  assert.equal(restored.status, 200)
+  assert.equal(restored.body.restored.length, 1)
+
+  const deletedAgain = await call(routes, 'delete', { sessionId: 'session-route-1', title: 'Route test' })
+  const purged = await call(routes, 'purge', { entryIds: [deletedAgain.body.entries[0].entryId] })
+  assert.equal(purged.status, 200)
+  assert.equal(purged.body.purged, 1)
+
+  const status = await call(routes, 'status', {})
+  assert.equal(status.status, 200)
+  assert.equal(status.body.trashEntries, 0)
+})
+
+test('a running session is refused with HTTP 409 and a retryable code', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const session = await addSession({ home, id: 'session-route-live' })
+  const activity = new Map([['session-route-live', [{ kind: 'turn' }]]])
+  const { ctx } = makeCtx({ snapshots: [session], activity })
+  const service = makeService(ctx, home)
+  await service.init()
+  const { connection, routes } = fakeConnection()
+  registerRoutes(connection, service)
+
+  const refused = await call(routes, 'delete', { sessionId: 'session-route-live' })
+  assert.equal(refused.status, 409)
+  assert.equal(refused.body.ok, false)
+  assert.equal(refused.body.code, 'live')
+  assert.equal(refused.body.retryable, true)
+})
+
+test('malformed JSON and missing ids are 400 bad-request', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const { ctx } = makeCtx({ snapshots: [] })
+  const service = makeService(ctx, home)
+  await service.init()
+  const { connection, routes } = fakeConnection()
+  registerRoutes(connection, service)
+
+  const bad = await call(routes, 'delete', '{not-json')
+  assert.equal(bad.status, 400)
+  assert.equal(bad.body.code, 'bad-request')
+
+  const missing = await call(routes, 'delete', {})
+  assert.equal(missing.status, 400)
+  assert.equal(missing.body.code, 'bad-request')
+
+  const unknown = await call(routes, 'restore', { entryIds: ['tr_unknown_0001'] })
+  assert.equal(unknown.status, 404)
+  assert.equal(unknown.body.code, 'not-found')
+})
+
+test('apply() registers the routes and disposes them; boot init stays inside DSH_HOME', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const previous = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  try {
+    const { default: plugin } = await import('../../src/index.js')
+    assert.equal(plugin.name, 'dsh-session-delete-trash')
+    assert.deepEqual(plugin.inject, ['connection'])
+    const { connection, routes } = fakeConnection()
+    const disposers = []
+    const ctx = {
+      connection,
+      get: () => undefined,
+      effect(fn) { const disposer = fn(); if (typeof disposer === 'function') disposers.push(disposer); return () => {} },
+    }
+    plugin.apply(ctx)
+    assert.equal(routes.size, 7)
+    await new Promise(resolve => setTimeout(resolve, 150))
+    const { pathExists } = await import('../../src/host/paths.js')
+    assert.equal(await pathExists(`${home}/plugin-data/dsh-session-delete-trash/trash`), true)
+    for (const disposer of disposers.reverse()) await disposer()
+    assert.equal(routes.size, 0)
+  } finally {
+    if (previous === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = previous
+  }
+})

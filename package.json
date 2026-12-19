@@ -1,0 +1,66 @@
+{
+  "name": "@afnath-ahamed/dsh-session-delete-trash",
+  "version": "0.1.0",
+  "description": "Delete DeepSeek Harness sessions safely — recoverable trash, undo, and verified permanent delete.",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./client": "./src/client.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-context-menu"
+      ]
+    }
+  },
+  "engines": {
+    "node": ">=24",
+    "dsh": ">=0.3.0-rc.4 <0.4.0-0"
+  },
+  "files": [
+    "src",
+    "locale",
+    "docs",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/unit test/integration",
+    "check": "node --check src/index.js && node --check src/client.js"
+  },
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "dsh-plugin",
+    "session",
+    "trash",
+    "delete",
+    "undo",
+    "recovery"
+  ],
+  "author": "afnath-ahamed",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/afnath-ahamed/dsh-session-delete-trash.git"
+  },
+  "homepage": "https://github.com/afnath-ahamed/dsh-session-delete-trash#readme",
+  "bugs": {
+    "url": "https://github.com/afnath-ahamed/dsh-session-delete-trash/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

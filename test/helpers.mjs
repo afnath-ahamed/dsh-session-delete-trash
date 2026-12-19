@@ -1,0 +1,177 @@
+/**
+ * Test helpers: every test builds its own temporary DSH_HOME and its own
+ * fixture sessions. Nothing here reads or writes a real user's data root.
+ */
+
+import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { encodeSegment } from '../src/shared/ids.js'
+import { createSessionDeleteService } from '../src/host/service.js'
+
+export const silentLogger = { warn() {}, error() {}, info() {} }
+
+export async function makeHome() {
+  return mkdtemp(join(tmpdir(), 'dsh-sdt-'))
+}
+
+export async function cleanup(home) {
+  await rm(home, { recursive: true, force: true, maxRetries: 3 })
+}
+
+export function pluginRoot(home) {
+  return join(home, 'plugin-data', 'dsh-session-delete-trash')
+}
+
+export function journalDir(home) {
+  return join(pluginRoot(home), 'journal')
+}
+
+export function trashEntriesRoot(home) {
+  return join(pluginRoot(home), 'trash', 'entries')
+}
+
+export function manifestPath(home) {
+  return join(pluginRoot(home), 'trash', 'manifest.json')
+}
+
+export function auditPath(home) {
+  return join(pluginRoot(home), 'audit', 'audit.jsonl')
+}
+
+/**
+ * Add one fixture session under `<home>/sessions/<projectKey>/<encodeSegment(id)>`.
+ */
+export async function addSession({
+  home,
+  id,
+  cwd = 'C:\\proj\\app',
+  origin,
+  parentSession,
+  projectKey = '--C-proj-app--',
+  extraFiles = [],
+}) {
+  const dir = join(home, 'sessions', projectKey, encodeSegment(id))
+  await mkdir(dir, { recursive: true })
+  const logPath = join(dir, 'session.v4.jsonl')
+  const header = {
+    type: 'session',
+    version: 4,
+    id,
+    createdAt: 1700000000000,
+    cwd,
+    isSeeded: false,
+    ...(origin === undefined ? {} : { origin }),
+    ...(parentSession === undefined ? {} : { parentSession }),
+  }
+  const body = JSON.stringify({ type: 'assistant/message', seq: 0, time: 1700000000001, data: { hello: 'world' } })
+  await writeFile(logPath, `${JSON.stringify(header)}\n${body}\n`, 'utf8')
+  await writeFile(join(dir, 'session.lock'), '', 'utf8')
+  for (const name of extraFiles) {
+    await writeFile(join(dir, name), `fixture ${name}`, 'utf8')
+  }
+  const { type: _type, ...snapshotHeader } = header
+  return {
+    dir,
+    logPath,
+    snapshot: {
+      header: snapshotHeader,
+      revision: 'rev-1',
+      sizeBytes: 10,
+      location: { kind: 'jsonl', path: logPath },
+    },
+  }
+}
+
+/** A fake workspace entity that records detach/attach calls. */
+export function makeWorkspace(id, sessionIds, path = 'C:\\proj\\app') {
+  const calls = []
+  const entity = {
+    id,
+    path,
+    title: id,
+    sessionIds: [...sessionIds],
+    calls,
+    async detachSession(sessionId) {
+      const index = this.sessionIds.indexOf(sessionId)
+      if (index >= 0) this.sessionIds.splice(index, 1)
+      calls.push(['detach', sessionId])
+    },
+    async attachSession(sessionId) {
+      if (!this.sessionIds.includes(sessionId)) this.sessionIds.unshift(sessionId)
+      calls.push(['attach', sessionId])
+    },
+    getSessionHeaders() { return [] },
+    async status() { return 'ok' },
+  }
+  return entity
+}
+
+/**
+ * Build a fake Cordis-like context around fixture sessions.
+ */
+export function makeCtx({ snapshots = [], lives = [], activity = new Map(), workspaces = [] }) {
+  const events = []
+  const calls = []
+  const liveMap = new Map(lives.map(session => [session.id, session]))
+  const handles = new Map()
+  for (const session of lives) {
+    handles.set(session.id, {
+      detach() {
+        liveMap.delete(session.id)
+        calls.push(['detach-live', session.id])
+      },
+    })
+  }
+  const writers = new Map()
+  const persistence = {
+    list: async () => snapshots.map(entry => entry.snapshot),
+    stat: async id => snapshots.find(entry => entry.snapshot.header.id === id)?.snapshot,
+    tracker: { writers },
+    open: async () => ({ close: async () => {} }),
+  }
+  const sessions = {
+    get: id => liveMap.get(id),
+    list: () => [...liveMap.values()],
+    liveEntryFor: session => handles.get(session.id),
+    store: handles,
+  }
+  const registry = {
+    list: () => workspaces,
+    get: id => workspaces.find(workspace => workspace.id === id),
+  }
+  const services = { sessionPersistence: persistence, sessions, workspaceRegistry: registry }
+  const ctx = {
+    get: name => services[name],
+    sessionPersistence: persistence,
+    sessions,
+    workspaceRegistry: registry,
+    waterfall: async (type, request, next) => {
+      if (type !== 'workspace/session-activity') return next()
+      return activity.get(request.sessionId) ?? []
+    },
+    emit: (event, ...args) => events.push([event, ...args]),
+    logger: silentLogger,
+  }
+  return { ctx, events, calls, persistence, sessions, writers, liveMap, handles }
+}
+
+export function makeService(ctx, home, extra = {}) {
+  return createSessionDeleteService(ctx, {}, { home, logger: silentLogger, ...extra })
+}
+
+export async function expectRejectCode(promise, code) {
+  try {
+    await promise
+  } catch (error) {
+    assert.equal(error?.code, code, `expected rejection code ${code}, got ${error?.code}: ${error?.message}`)
+    return error
+  }
+  assert.fail(`expected rejection with code ${code}`)
+}
+
+export async function auditRecords(home) {
+  const text = await readFile(auditPath(home), 'utf8')
+  return text.split('\n').filter(line => line.trim() !== '').map(line => JSON.parse(line))
+}

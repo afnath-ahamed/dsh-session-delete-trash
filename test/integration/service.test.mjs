@@ -1,0 +1,425 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
+import {
+  auditPath, cleanup, addSession, auditRecords, expectRejectCode, journalDir,
+  makeCtx, makeHome, makeService, makeWorkspace, manifestPath, pluginRoot, trashEntriesRoot,
+} from '../helpers.mjs'
+import { moveDirectoryWithRetry } from '../../src/host/service.js'
+import { pathExists } from '../../src/host/paths.js'
+import { createJournalStore } from '../../src/host/journal.js'
+
+const silent = { warn() {} }
+
+test('cold session: move to trash, detach workspace, emit removed, commit journal', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const session = await addSession({ home, id: 'session-cold-1', extraFiles: ['big.bin'] })
+  const workspace = makeWorkspace('ws-1', ['session-cold-1'])
+  const { ctx, events } = makeCtx({ snapshots: [session], workspaces: [workspace] })
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const result = await service.trashSession({ sessionId: 'session-cold-1', title: 'Cold chat' })
+  assert.equal(result.entries.length, 1)
+  assert.equal(result.entries[0].sessionId, 'session-cold-1')
+  assert.ok(result.totalBytes > 0)
+  assert.equal(await pathExists(session.dir), false, 'original directory must be gone')
+  assert.equal(await pathExists(join(trashEntriesRoot(home), result.entries[0].entryId)), true)
+  assert.deepEqual(workspace.sessionIds, [])
+  assert.ok(events.some(([event, id]) => event === 'api-session/removed' && id === 'session-cold-1'))
+
+  const rows = await service.listTrash()
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0].title, 'Cold chat')
+  assert.equal(rows[0].sessionId, 'session-cold-1')
+  assert.equal((await service.status()).unfinishedOperations.length, 0)
+
+  const audit = await auditRecords(home)
+  assert.equal(audit.at(-1).action, 'trash')
+  assert.equal(audit.at(-1).ok, true)
+})
+
+test('restore puts the directory back, re-attaches the workspace and clears the manifest', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const session = await addSession({ home, id: 'session-restore-1' })
+  const workspace = makeWorkspace('ws-1', ['session-restore-1'])
+  const { ctx } = makeCtx({ snapshots: [session], workspaces: [workspace] })
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const deleted = await service.trashSession({ sessionId: 'session-restore-1' })
+  const restored = await service.restoreEntries({ entryIds: [deleted.entries[0].entryId] })
+  assert.equal(restored.restored.length, 1)
+  assert.equal(await pathExists(session.dir), true)
+  assert.equal(await pathExists(session.logPath), true)
+  assert.ok(workspace.sessionIds.includes('session-restore-1'))
+  assert.equal((await service.listTrash()).length, 0)
+})
+
+test('undo restores every member of an operation in one step', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const parent = await addSession({ home, id: 'session-parent-1' })
+  const child = await addSession({ home, id: 'session-child-1', origin: 'subagent', parentSession: 'session-parent-1' })
+  const workspace = makeWorkspace('ws-1', ['session-parent-1', 'session-child-1'])
+  const { ctx } = makeCtx({ snapshots: [parent, child], workspaces: [workspace] })
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const deleted = await service.trashSession({ sessionId: 'session-parent-1' })
+  assert.equal(deleted.entries.length, 2)
+  assert.equal(await pathExists(parent.dir), false)
+  assert.equal(await pathExists(child.dir), false)
+
+  const undone = await service.undoOperation({ operationId: deleted.operationId })
+  assert.equal(undone.restored.length, 2)
+  assert.equal(await pathExists(parent.dir), true)
+  assert.equal(await pathExists(child.dir), true)
+  assert.equal((await service.listTrash()).length, 0)
+  assert.ok(workspace.sessionIds.includes('session-parent-1'))
+  assert.ok(workspace.sessionIds.includes('session-child-1'))
+})
+
+test('activity gate: a running session is refused (live) and nothing is written', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const session = await addSession({ home, id: 'session-running-1' })
+  const workspace = makeWorkspace('ws-1', ['session-running-1'])
+  const activity = new Map([['session-running-1', [{ kind: 'turn' }]]])
+  const { ctx, events } = makeCtx({ snapshots: [session], workspaces: [workspace], activity })
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const error = await expectRejectCode(service.trashSession({ sessionId: 'session-running-1' }), 'live')
+  assert.equal(error.details.active[0].sessionId, 'session-running-1')
+  assert.equal(await pathExists(session.dir), true)
+  assert.deepEqual(workspace.sessionIds, ['session-running-1'])
+  assert.equal(events.length, 0)
+  assert.equal(await pathExists(trashEntriesRoot(home)), true)
+  assert.equal((await service.listTrash()).length, 0)
+  assert.equal((await service.status()).unfinishedOperations.length, 0)
+})
+
+test('a family with one active descendant is refused whole (family-protected)', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const parent = await addSession({ home, id: 'session-parent-2' })
+  const child = await addSession({ home, id: 'session-child-2', origin: 'subagent', parentSession: 'session-parent-2' })
+  const activity = new Map([['session-child-2', [{ kind: 'subagent' }]]])
+  const { ctx } = makeCtx({ snapshots: [parent, child], activity })
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const error = await expectRejectCode(service.trashSession({ sessionId: 'session-parent-2' }), 'family-protected')
+  assert.equal(error.details.active[0].sessionId, 'session-child-2')
+  assert.equal(await pathExists(parent.dir), true)
+  assert.equal(await pathExists(child.dir), true)
+  assert.equal((await service.listTrash()).length, 0)
+})
+
+test('lineage moves subagents together but leaves forks behind', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const parent = await addSession({ home, id: 'session-parent-3' })
+  const child = await addSession({ home, id: 'session-child-3', origin: 'subagent', parentSession: 'session-parent-3' })
+  const grandchild = await addSession({ home, id: 'session-grandchild-3', origin: 'subagent', parentSession: 'session-child-3' })
+  const fork = await addSession({ home, id: 'session-fork-3', parentSession: 'session-parent-3' })
+  const { ctx } = makeCtx({ snapshots: [parent, child, grandchild, fork] })
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const estimate = await service.estimate({ sessionId: 'session-parent-3' })
+  assert.equal(estimate.ok, true)
+  assert.equal(estimate.targetCount, 3)
+  assert.deepEqual([...estimate.descendants].sort(), ['session-child-3', 'session-grandchild-3'])
+
+  const deleted = await service.trashSession({ sessionId: 'session-parent-3' })
+  assert.equal(deleted.entries.length, 3)
+  assert.equal(await pathExists(parent.dir), false)
+  assert.equal(await pathExists(child.dir), false)
+  assert.equal(await pathExists(grandchild.dir), false)
+  assert.equal(await pathExists(fork.dir), true, 'a fork is an independent conversation')
+})
+
+test('live but idle session: evicted from the live store, write handle closed, row removed', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const session = await addSession({ home, id: 'session-live-idle-1' })
+  const header = { version: 4, id: 'session-live-idle-1', createdAt: 1700000000000, cwd: 'C:\\proj\\app', isSeeded: false }
+  const { ctx, events, liveMap, writers } = makeCtx({
+    snapshots: [session],
+    lives: [{ id: 'session-live-idle-1', header }],
+  })
+  const writer = { closed: false, async close() { this.closed = true } }
+  writers.set('session-live-idle-1', writer)
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const result = await service.trashSession({ sessionId: 'session-live-idle-1' })
+  assert.equal(result.entries.length, 1)
+  assert.equal(liveMap.has('session-live-idle-1'), false, 'the live store must no longer hold the session')
+  assert.equal(writer.closed, true, 'the persistence write handle must be closed before the move')
+  assert.equal(await pathExists(session.dir), false)
+  assert.ok(events.some(([event, id]) => event === 'api-session/removed' && id === 'session-live-idle-1'))
+})
+
+test('live session we cannot evict is refused (fail closed)', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const session = await addSession({ home, id: 'session-live-stuck-1' })
+  const { ctx, liveMap } = makeCtx({ snapshots: [session], lives: [{ id: 'session-live-stuck-1', header: { version: 4, id: 'session-live-stuck-1' } }] })
+  ctx.sessions.liveEntryFor = () => undefined // no detach path exposed
+  const service = makeService(ctx, home)
+  await service.init()
+
+  await expectRejectCode(service.trashSession({ sessionId: 'session-live-stuck-1' }), 'live')
+  assert.equal(await pathExists(session.dir), true)
+  assert.equal(liveMap.has('session-live-stuck-1'), true)
+  assert.equal((await service.listTrash()).length, 0)
+})
+
+test('activity gate unavailable: deletion is refused, nothing moved', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const session = await addSession({ home, id: 'session-no-gate-1' })
+  const { ctx } = makeCtx({ snapshots: [session] })
+  ctx.waterfall = undefined
+  const service = makeService(ctx, home)
+  await service.init()
+
+  await expectRejectCode(service.trashSession({ sessionId: 'session-no-gate-1' }), 'activity-unavailable')
+  assert.equal(await pathExists(session.dir), true)
+  assert.equal((await service.listTrash()).length, 0)
+})
+
+test('failure mid-batch rolls the already-moved member back and re-attaches it', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const parent = await addSession({ home, id: 'session-parent-rb' })
+  const child = await addSession({ home, id: 'session-child-rb', origin: 'subagent', parentSession: 'session-parent-rb' })
+  const workspace = makeWorkspace('ws-rb', ['session-parent-rb', 'session-child-rb'])
+  const { ctx, events } = makeCtx({ snapshots: [parent, child], workspaces: [workspace] })
+  let injected = false
+  const moveDirectory = async (from, to) => {
+    if (!injected && from === child.dir) {
+      injected = true
+      throw new Error('simulated rename failure')
+    }
+    return moveDirectoryWithRetry(from, to)
+  }
+  const service = makeService(ctx, home, { moveDirectory })
+  await service.init()
+
+  const error = await expectRejectCode(service.trashSession({ sessionId: 'session-parent-rb' }), 'internal')
+  assert.equal(error.code, 'internal')
+  assert.equal(await pathExists(parent.dir), true, 'the moved parent must be back')
+  assert.equal(await pathExists(child.dir), true, 'the child never moved')
+  assert.ok(workspace.sessionIds.includes('session-parent-rb'), 'workspace accounting is restored')
+  assert.equal((await service.listTrash()).length, 0)
+  assert.equal((await service.status()).unfinishedOperations.length, 0)
+  assert.equal(events.some(([event]) => event === 'api-session/removed'), false, 'a rolled-back operation announces nothing as deleted')
+})
+
+test('crash replay: an executing journal is rolled back on the next startup', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const session = await addSession({ home, id: 'session-crash-1' })
+  const workspace = makeWorkspace('ws-crash', [])
+  const { ctx } = makeCtx({ snapshots: [session], workspaces: [workspace] })
+
+  // Simulate a crash right after the move + manifest row were written:
+  const entryId = 'tr_manual_0001'
+  const entryDir = join(trashEntriesRoot(home), entryId)
+  await mkdir(trashEntriesRoot(home), { recursive: true })
+  await rename(session.dir, entryDir)
+  await mkdir(join(pluginRoot(home), 'trash'), { recursive: true })
+  await writeFile(manifestPath(home), JSON.stringify({
+    schemaVersion: 1,
+    entries: [{
+      entryId, sessionId: 'session-crash-1', projectDir: '--C-proj-app--',
+      sessionDirName: 'session-crash-1', workspaceId: 'ws-crash', sizeBytes: 5,
+      deletedAt: Date.now(), origin: 'user',
+    }],
+  }), 'utf8')
+  await mkdir(journalDir(home), { recursive: true })
+  const crashed = {
+    schemaVersion: 1, operationId: 'op_crash_0001', kind: 'trash', phase: 'executing',
+    startedAt: Date.now(), updatedAt: Date.now(),
+    targets: [{ sessionId: 'session-crash-1', directory: session.dir, bytes: 5, files: 1, entryId }],
+    steps: [
+      { key: 'detach-workspace', target: 'session-crash-1', state: 'done', undo: { type: 'attach-workspace', workspaceId: 'ws-crash' } },
+      { key: 'move-directory', target: 'session-crash-1', state: 'done', undo: { type: 'move-back', from: entryDir, to: session.dir } },
+      { key: 'manifest-add', target: 'session-crash-1', state: 'done', undo: { type: 'manifest-remove', entryId } },
+    ],
+  }
+  await writeFile(join(journalDir(home), 'op_crash_0001.json'), JSON.stringify(crashed), 'utf8')
+
+  const service = makeService(ctx, home)
+  await service.init()
+
+  assert.equal(await pathExists(session.dir), true, 'replay must put the directory back')
+  assert.equal(await pathExists(entryDir), false)
+  assert.ok(workspace.sessionIds.includes('session-crash-1'), 'replay must re-attach the workspace')
+  assert.equal((await service.status()).unfinishedOperations.length, 0)
+})
+
+test('crash replay: a committed journal without its done marker is settled, not rolled back', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const session = await addSession({ home, id: 'session-crash-2' })
+  const { ctx } = makeCtx({ snapshots: [session] })
+  await mkdir(journalDir(home), { recursive: true })
+  await writeFile(join(journalDir(home), 'op_committed_0002.json'), JSON.stringify({
+    schemaVersion: 1, operationId: 'op_committed_0002', kind: 'trash', phase: 'committed',
+    targets: [], steps: [],
+  }), 'utf8')
+  const service = makeService(ctx, home)
+  await service.init()
+  assert.equal((await service.status()).unfinishedOperations.length, 0)
+})
+
+test('estimate reports the family and byte size; refuses politely when active', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const parent = await addSession({ home, id: 'session-parent-e' })
+  const child = await addSession({ home, id: 'session-child-e', origin: 'subagent', parentSession: 'session-parent-e' })
+  const activity = new Map([['session-parent-e', [{ kind: 'job' }]]])
+  const { ctx } = makeCtx({ snapshots: [parent, child], activity })
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const active = await service.estimate({ sessionId: 'session-parent-e' })
+  assert.equal(active.ok, false)
+  assert.equal(active.code, 'live')
+
+  activity.clear()
+  const ready = await service.estimate({ sessionId: 'session-parent-e' })
+  assert.equal(ready.ok, true)
+  assert.equal(ready.targetCount, 2)
+  assert.equal(ready.descendants.length, 1)
+  assert.ok(ready.bytes > 0)
+  assert.ok(ready.files >= 4)
+})
+
+test('purge permanently removes trash entries, and refuses unknown ids', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const session = await addSession({ home, id: 'session-purge-1' })
+  const { ctx } = makeCtx({ snapshots: [session] })
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const deleted = await service.trashSession({ sessionId: 'session-purge-1' })
+  const entryId = deleted.entries[0].entryId
+  const entryDir = join(trashEntriesRoot(home), entryId)
+  assert.equal(await pathExists(entryDir), true)
+
+  const purged = await service.purgeEntries({ entryIds: [entryId] })
+  assert.equal(purged.purged, 1)
+  assert.ok(purged.freedBytes > 0)
+  assert.equal(await pathExists(entryDir), false)
+  assert.equal((await service.listTrash()).length, 0)
+  await expectRejectCode(service.purgeEntries({ entryIds: ['tr_missing_0001'] }), 'not-found')
+})
+
+test('restore refuses to overwrite an existing directory and keeps the trash entry intact', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const session = await addSession({ home, id: 'session-conflict-1' })
+  const { ctx } = makeCtx({ snapshots: [session] })
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const deleted = await service.trashSession({ sessionId: 'session-conflict-1' })
+  const entryId = deleted.entries[0].entryId
+  await mkdir(session.dir, { recursive: true })
+  await writeFile(join(session.dir, 'foreign.txt'), 'do not overwrite', 'utf8')
+
+  await expectRejectCode(service.restoreEntries({ entryIds: [entryId] }), 'path-refused')
+  assert.equal(await pathExists(join(trashEntriesRoot(home), entryId)), true)
+  assert.equal((await service.listTrash()).length, 1)
+})
+
+test('unknown session, invalid ids and wrong path names are refused', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const session = await addSession({ home, id: 'session-known-1' })
+  const { ctx } = makeCtx({ snapshots: [session] })
+  const service = makeService(ctx, home)
+  await service.init()
+
+  await expectRejectCode(service.trashSession({ sessionId: 'session-nope' }), 'not-found')
+  await expectRejectCode(service.trashSession({ sessionId: '../escape' }), 'bad-request')
+  await expectRejectCode(service.trashSession({}), 'bad-request')
+})
+
+test('a snapshot whose log path does not match the encoded id is refused', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const session = await addSession({ home, id: 'session-real-1' })
+  const forged = {
+    snapshot: {
+      header: { ...session.snapshot.header, id: 'session-forged-1' },
+      location: { kind: 'jsonl', path: session.logPath },
+      revision: 'x',
+    },
+  }
+  const { ctx } = makeCtx({ snapshots: [forged] })
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const error = await expectRejectCode(service.trashSession({ sessionId: 'session-forged-1' }), 'path-refused')
+  assert.equal(error.code, 'path-refused')
+  assert.equal(await pathExists(session.dir), true)
+})
+
+test('a second operation while one is running gets busy', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const first = await addSession({ home, id: 'session-busy-1' })
+  const second = await addSession({ home, id: 'session-busy-2' })
+  const { ctx } = makeCtx({ snapshots: [first, second] })
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  const moveDirectory = async (from, to) => {
+    await gate
+    return moveDirectoryWithRetry(from, to)
+  }
+  const service = makeService(ctx, home, { moveDirectory })
+  await service.init()
+
+  const running = service.trashSession({ sessionId: 'session-busy-1' })
+  await new Promise(resolve => setTimeout(resolve, 30))
+  await expectRejectCode(service.trashSession({ sessionId: 'session-busy-2' }), 'busy')
+  await expectRejectCode(service.listTrash(), 'busy')
+  release()
+  const result = await running
+  assert.equal(result.entries.length, 1)
+  assert.equal(await pathExists(second.dir), true)
+})
+
+test('reconcile adopts an orphan trash directory and refuses to restore it (unknown original path)', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const { ctx } = makeCtx({ snapshots: [] })
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const entryId = 'tr_orphan_0009'
+  const entryDir = join(trashEntriesRoot(home), entryId)
+  await mkdir(entryDir, { recursive: true })
+  const session = await addSession({ home, id: 'session-orphan-1' })
+  // Move the session directory into the orphan entry so its header is readable.
+  await rename(session.dir, entryDir + '-tmp')
+  await writeFile(join(entryDir, 'session.v4.jsonl'), await readFile(join(entryDir + '-tmp', 'session.v4.jsonl')))
+  await (await import('node:fs/promises')).rm(entryDir + '-tmp', { recursive: true, force: true })
+
+  const rows = await service.listTrash()
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0].unreadable, true)
+  await expectRejectCode(service.restoreEntries({ entryIds: [entryId] }), 'unreadable')
+})
