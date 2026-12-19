@@ -10,7 +10,7 @@
  */
 window.__ModuleLoader__.load({
   id: '@afnath-ahamed/dsh-session-delete-trash',
-  factory() {
+  factory(require) {
     const API = '/api/dsh-session-delete-trash'
 
     const STYLE = [
@@ -166,6 +166,60 @@ window.__ModuleLoader__.load({
       styleTag.setAttribute('data-plugin', 'dsh-session-delete-trash')
       styleTag.textContent = STYLE
       document.head.appendChild(styleTag)
+
+      /* ---- menu icons: keyed `contextMenu.icon` slots, host glyph style ---- */
+      const ICON_KEYS = {
+        moveToTrash: 'dsh-session-delete-trash.delete',
+        trashPanel: 'dsh-session-delete-trash.trash-panel',
+      }
+      const ICONS = {
+        moveToTrash: [
+          'M2 4h12',
+          'M12.67 4v9.33a1.33 1.33 0 0 1-1.33 1.33H4.67A1.33 1.33 0 0 1 3.33 13.33V4',
+          'M5.33 4V2.67A1.33 1.33 0 0 1 6.67 1.33h2.67a1.33 1.33 0 0 1 1.33 1.33V4',
+          'M8 6.2v3.9',
+          'M6.4 8.7 8 10.3l1.6-1.6',
+        ],
+        trashPanel: [
+          'M1.6 5h6.8',
+          'M4 5V3.7h2V5',
+          'M2.6 5l.4 6.4c.04.55.5 1 1.05 1h1.9c.55 0 1.01-.45 1.05-1L7.4 5',
+          'M12 12.6V6.3',
+          'M9.9 8.4 12 6.3l2.1 2.1',
+        ],
+      }
+
+      const slots = ctx.slots !== undefined
+        ? ctx.slots
+        : (typeof ctx.get === 'function' ? ctx.get('slots') : undefined)
+      if (slots !== undefined && slots !== null
+        && typeof slots.inject === 'function' && typeof slots.register === 'function') {
+        let h = null
+        try {
+          h = require('react').createElement
+        } catch {
+          /* icons are optional; the menus still render without them */
+        }
+        if (h !== null) {
+          const glyph = (paths) => function Glyph() {
+            return h('svg', {
+              viewBox: '0 0 16 16', width: 16, height: 16,
+              'aria-hidden': 'true', style: { display: 'block' },
+            }, paths.map((d, index) => h('path', {
+              key: String(index), d, fill: 'none', stroke: 'currentColor',
+              strokeWidth: 1.3, strokeLinecap: 'round', strokeLinejoin: 'round',
+            })))
+          }
+          try {
+            slots.inject('contextMenu.icon', function* () {
+              yield slots.register({ name: 'contextMenu.icon', key: ICON_KEYS.moveToTrash }, glyph(ICONS.moveToTrash))
+              yield slots.register({ name: 'contextMenu.icon', key: ICON_KEYS.trashPanel }, glyph(ICONS.trashPanel))
+            })
+          } catch (error) {
+            console.error('[dsh-session-delete-trash] icon slot registration failed', error)
+          }
+        }
+      }
 
       async function callApi(name, body) {
         let response
@@ -452,6 +506,7 @@ window.__ModuleLoader__.load({
           ? [{
             id: 'move-to-trash',
             label: t('menuDelete'),
+            icon: { key: ICON_KEYS.moveToTrash },
             separatorBefore: true,
             run: () => { openDeleteFlow(target) },
           }]
@@ -465,6 +520,7 @@ window.__ModuleLoader__.load({
         resolve: () => [{
           id: 'open-trash',
           label: t('menuTrash'),
+          icon: { key: ICON_KEYS.trashPanel },
           separatorBefore: true,
           run: () => { openTrashPanel() },
         }],
