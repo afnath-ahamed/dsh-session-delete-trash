@@ -509,6 +509,7 @@ window.__ModuleLoader__.load({
             id: 'move-to-trash',
             label: t('menuDelete'),
             icon: { key: ICON_KEYS.moveToTrash },
+            danger: true,
             separatorBefore: true,
             run: () => { openDeleteFlow(target) },
           }]
@@ -523,6 +524,7 @@ window.__ModuleLoader__.load({
           id: 'open-trash',
           label: t('menuTrash'),
           icon: { key: ICON_KEYS.trashPanel },
+          danger: true,
           separatorBefore: true,
           run: () => { openTrashPanel() },
         }],

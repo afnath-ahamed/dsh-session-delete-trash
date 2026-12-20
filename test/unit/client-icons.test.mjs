@@ -69,8 +69,10 @@ test('client registers both keyed icon slots and menu entries carry their icon k
     const workspaceMenu = menuRegistrations.find(registration => registration.target === 'workspace')
     const sessionItems = sessionMenu.resolve({ sessionId: 'session-1', displayTitle: 'Chat' })
     assert.equal(sessionItems[0].icon.key, 'dsh-session-delete-trash.delete')
+    assert.equal(sessionItems[0].danger, true)
     const workspaceItems = workspaceMenu.resolve({ workspaceId: 'ws-1' })
     assert.equal(workspaceItems[0].icon.key, 'dsh-session-delete-trash.trash-panel')
+    assert.equal(workspaceItems[0].danger, true)
   } finally {
     delete globalThis.window
     delete globalThis.document
