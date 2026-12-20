@@ -12,6 +12,10 @@ class MiniElement {
     this.parentNode = null
     this.disabled = false
     this.title = ''
+    this.value = ''
+    this.placeholder = ''
+    this.type = ''
+    this.hidden = false
   }
   get firstChild() { return this.children[0] ?? null }
   appendChild(child) { child.parentNode = this; this.children.push(child); return child }
@@ -25,6 +29,9 @@ class MiniElement {
   addEventListener(type, handler) { (this.listeners[type] ??= []).push(handler) }
   removeEventListener() {}
   focus() { this.focused = true }
+  trigger(type) {
+    for (const handler of this.listeners[type] ?? []) handler({ target: this, preventDefault() {} })
+  }
   get textContent() {
     if (this.children.length === 0) return this._text
     return this._text + this.children.map(child => child.textContent).join('')
@@ -38,7 +45,19 @@ function allElements(root) {
   return out
 }
 
-test('trash panel renders header summary, row icon, short id, safe action hierarchy, and structured empty state', async () => {
+function byClass(root, className) {
+  return allElements(root).filter(el => el.className === className || el.className.split(' ').includes(className))
+}
+function byText(root, text) {
+  return allElements(root).find(el => el._text === text && el.children.length === 0)
+}
+function titles(body) {
+  return byClass(body, 'sesdel-trash-row-title').map(el => el._text)
+}
+
+test('trash panel renders summary, rows, actions, search, filters, sort, clear and empty states', async () => {
+  const now = Date.now()
+  const DAY = 86400000
   const head = new MiniElement('head')
   const body = new MiniElement('body')
   globalThis.document = {
@@ -50,13 +69,13 @@ test('trash panel renders header summary, row icon, short id, safe action hierar
   let factory = null
   globalThis.window = { __ModuleLoader__: { load(descriptor) { factory = descriptor.factory } } }
   const menuRegistrations = []
-  let payload = {
-    ok: true,
-    entries: [
-      { entryId: 'tr_one_0001', sessionId: 'session-1234567890abcdef', title: 'Greeting', deletedAt: 1700000000000, sizeBytes: 1024 },
-      { entryId: 'tr_two_0002', sessionId: 'session-abcdef1234567890', title: 'Greeting', deletedAt: 1699999999000, sizeBytes: 1024 },
-    ],
-  }
+  const fixtures = [
+    { entryId: 'tr_one_0001', sessionId: 'session-1111aaaa2222bbbb', title: 'Zeta planning', deletedAt: now, sizeBytes: 1024 },
+    { entryId: 'tr_two_0002', sessionId: 'session-abcdef1234567890', title: 'Greeting', deletedAt: now - 2 * DAY, sizeBytes: 2 * 1024 * 1024 },
+    { entryId: 'tr_three_0003', sessionId: 'session-9999888877776666', title: 'Greeting', deletedAt: now - 40 * DAY, sizeBytes: 2048 },
+    { entryId: 'tr_four_0004', sessionId: 'session-deadbeefcafebabe', title: 'Alpha notes', deletedAt: now - 3 * DAY, sizeBytes: 512 },
+  ]
+  let payload = { ok: true, entries: fixtures }
   globalThis.fetch = async () => ({ async json() { return payload } })
   try {
     await import('../../src/client.js')
@@ -80,11 +99,12 @@ test('trash panel renders header summary, row icon, short id, safe action hierar
     assert.ok(overlay, 'panel overlay must be mounted')
     const texts = elements.map(el => el._text).filter(Boolean)
     assert.ok(texts.includes('Session trash'))
-    assert.ok(texts.includes('2 sessions · 2.0 KB'), `summary text missing: ${texts.join(' | ')}`)
+    assert.ok(texts.includes('4 sessions · 2.0 MB'), `summary text missing: ${texts.join(' | ')}`)
     assert.ok(texts.includes('Restore a session to bring it back to the sidebar. Deleting permanently cannot be undone.'))
 
-    const rows = elements.filter(el => el.className === 'sesdel-trash-row')
-    assert.equal(rows.length, 2)
+    let rows = byClass(body, 'sesdel-trash-row')
+    assert.equal(rows.length, 4)
+    assert.deepEqual(titles(body), ['Zeta planning', 'Greeting', 'Alpha notes', 'Greeting'])
     for (const row of rows) {
       const inside = allElements(row)
       const icon = inside.find(el => el.className === 'sesdel-trash-row-icon')
@@ -92,19 +112,18 @@ test('trash panel renders header summary, row icon, short id, safe action hierar
       assert.equal(icon.children[0].tagName, 'svg')
       assert.equal(icon.children[0].children.length, 5)
       const title = inside.find(el => el.className === 'sesdel-trash-row-title')
-      assert.equal(title._text, 'Greeting')
       assert.ok(title.title.startsWith('session-'))
       const meta = inside.find(el => el.className === 'sesdel-trash-row-meta')._text
       assert.match(meta, /…[0-9a-f]{8}/)
     }
-    const buttons = elements.filter(el => el.tagName === 'button')
+    const buttons = allElements(body).filter(el => el.tagName === 'button')
     const restoreButtons = buttons.filter(button => button._text === 'Restore')
-    assert.equal(restoreButtons.length, 2)
+    assert.equal(restoreButtons.length, 4)
     for (const button of restoreButtons) {
       assert.equal(button.className, 'sesdel-trash-btn sesdel-trash-btn-primary')
     }
     const purgeButtons = buttons.filter(button => button._text === 'Delete permanently')
-    assert.equal(purgeButtons.length, 2)
+    assert.equal(purgeButtons.length, 4)
     for (const button of purgeButtons) {
       assert.equal(button.className, 'sesdel-trash-btn sesdel-trash-btn-quiet-danger')
     }
@@ -113,7 +132,102 @@ test('trash panel renders header summary, row icon, short id, safe action hierar
     const closeButton = buttons.find(button => button._text === 'Close')
     assert.equal(closeButton.className, 'sesdel-trash-btn')
 
-    // Reopen with an empty trash: structured empty state.
+    // --- search ---
+    const search = byClass(body, 'sesdel-trash-search')[0]
+    const results = byClass(body, 'sesdel-trash-results')[0]
+    assert.ok(search && results)
+    assert.equal(search.placeholder, 'Search by title or session ID…')
+    assert.equal(results.hidden, true, 'result-count row is hidden until a control is active')
+
+    search.value = 'greeting'
+    search.trigger('input')
+    assert.deepEqual(titles(body), ['Greeting', 'Greeting'])
+    assert.equal(results.hidden, false)
+    assert.equal(results.children[0]._text, '2 of 4 shown')
+
+    search.value = 'CAFE'
+    search.trigger('input')
+    assert.deepEqual(titles(body), ['Alpha notes'], 'search is case-insensitive and matches session id')
+    assert.equal(results.children[0]._text, '1 of 4 shown')
+
+    search.value = 'no-such-session'
+    search.trigger('input')
+    assert.equal(byClass(body, 'sesdel-trash-row').length, 0)
+    const noResults = byClass(body, 'sesdel-trash-noresults')[0]
+    assert.ok(noResults, 'no-match state must render')
+    assert.equal(byText(body, 'No matching sessions')._text, 'No matching sessions')
+    assert.equal(byText(body, 'Try a different search or filter.')._text, 'Try a different search or filter.')
+    assert.equal(byClass(body, 'sesdel-trash-empty').length, 0, 'must not claim the trash is empty')
+    assert.equal(results.children[0]._text, '0 of 4 shown')
+
+    // --- clear ---
+    const clearButton = byClass(body, 'sesdel-trash-linkbtn')[0]
+    assert.equal(clearButton._text, 'Clear filters')
+    clearButton.trigger('click')
+    assert.equal(search.value, '')
+    assert.deepEqual(titles(body), ['Zeta planning', 'Greeting', 'Alpha notes', 'Greeting'])
+    assert.equal(results.hidden, true)
+
+    // --- filters ---
+    const chip = label => allElements(body).find(el => el.tagName === 'button' && el._text === label)
+    const activeChip = () => byClass(body, 'sesdel-trash-chip-active').map(el => el._text)
+    assert.deepEqual(activeChip(), ['All'])
+    chip('Today').trigger('click')
+    assert.deepEqual(titles(body), ['Zeta planning'])
+    assert.deepEqual(activeChip(), ['Today'])
+    assert.equal(chip('Today').attributes['aria-pressed'], 'true')
+    assert.equal(chip('All').attributes['aria-pressed'], 'false')
+
+    chip('Last 7 days').trigger('click')
+    assert.deepEqual(new Set(titles(body)), new Set(['Zeta planning', 'Greeting', 'Alpha notes']))
+    assert.equal(titles(body).length, 3)
+
+    chip('Older than 30 days').trigger('click')
+    assert.deepEqual(titles(body), ['Greeting'])
+    assert.equal(byClass(body, 'sesdel-trash-row-meta')[0]._text.includes('…77776666'), true)
+
+    chip('Large 1 MB+').trigger('click')
+    assert.deepEqual(titles(body), ['Greeting'])
+    assert.equal(byClass(body, 'sesdel-trash-row-meta')[0]._text.includes('…34567890'), true)
+
+    chip('All').trigger('click')
+    assert.equal(byClass(body, 'sesdel-trash-row').length, 4)
+    assert.equal(results.hidden, true)
+
+    // --- sort ---
+    const select = byClass(body, 'sesdel-trash-select')[0]
+    assert.equal(select.value, 'newest')
+    assert.deepEqual(select.children.map(option => option._text), ['Newest first', 'Oldest first', 'Largest first', 'Smallest first', 'Title A–Z'])
+
+    select.value = 'oldest'; select.trigger('change')
+    assert.deepEqual(titles(body), ['Greeting', 'Alpha notes', 'Greeting', 'Zeta planning'])
+    assert.equal(results.hidden, false)
+    assert.equal(results.children[0]._text, '4 of 4 shown')
+
+    select.value = 'largest'; select.trigger('change')
+    assert.equal(byClass(body, 'sesdel-trash-row-meta')[0]._text.includes('2.0 MB'), true)
+    assert.deepEqual(titles(body), ['Greeting', 'Greeting', 'Zeta planning', 'Alpha notes'])
+
+    select.value = 'smallest'; select.trigger('change')
+    assert.deepEqual(titles(body), ['Alpha notes', 'Zeta planning', 'Greeting', 'Greeting'])
+
+    select.value = 'title'; select.trigger('change')
+    assert.deepEqual(titles(body), ['Alpha notes', 'Greeting', 'Greeting', 'Zeta planning'])
+
+    // --- search + filter combine; reset restores all controls ---
+    search.value = 'greeting'; search.trigger('input')
+    assert.deepEqual(titles(body), ['Greeting', 'Greeting'])
+    chip('Older than 30 days').trigger('click')
+    assert.equal(titles(body).length, 1)
+    assert.equal(byClass(body, 'sesdel-trash-row-meta')[0]._text.includes('…77776666'), true)
+    clearButton.trigger('click')
+    assert.equal(search.value, '')
+    assert.equal(select.value, 'newest')
+    assert.deepEqual(activeChip(), ['All'])
+    assert.equal(results.hidden, true)
+    assert.equal(byClass(body, 'sesdel-trash-row').length, 4)
+
+    // --- true empty state (separate from no-results) ---
     payload = { ok: true, entries: [] }
     workspace.resolve({ workspaceId: 'ws-1' })[0].run()
     await new Promise(resolve => setTimeout(resolve, 20))
@@ -124,6 +238,7 @@ test('trash panel renders header summary, row icon, short id, safe action hierar
       'Trash is empty',
       'Sessions you move to trash will appear here, ready to restore.',
     ])
+    assert.equal(byClass(body, 'sesdel-trash-toolbar').length, 0, 'empty trash shows no search/filter controls')
   } finally {
     delete globalThis.window
     delete globalThis.document

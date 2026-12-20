@@ -42,6 +42,20 @@ window.__ModuleLoader__.load({
       '.sesdel-trash-empty-icon{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.05);color:var(--dsw-alias-label-secondary,#888);margin-bottom:6px;}',
       '.sesdel-trash-empty-title{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary,#1a1a1a);}',
       '.sesdel-trash-empty-body{font-size:12px;line-height:18px;max-width:320px;color:var(--dsw-alias-label-secondary,#666);}',
+      '.sesdel-trash-toolbar{display:flex;gap:8px;align-items:center;margin:0 0 8px;}',
+      '.sesdel-trash-search{flex:1 1 auto;min-width:0;height:32px;border-radius:8px;border:1px solid var(--dsw-alias-border-l,rgba(0,0,0,.15));background:transparent;color:inherit;font-size:13px;padding:0 10px;outline:none;}',
+      '.sesdel-trash-search:focus{border-color:var(--dsw-alias-state-business-primary,#2f6fed);}',
+      '.sesdel-trash-search::placeholder{color:var(--dsw-alias-label-secondary,#777);}',
+      '.sesdel-trash-select{flex:0 0 auto;height:32px;border-radius:8px;border:1px solid var(--dsw-alias-border-l,rgba(0,0,0,.15));background:var(--dsw-alias-button-elevated-fill,#222);color:inherit;font-size:12px;padding:0 6px;}',
+      '.sesdel-trash-filters{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 8px;}',
+      '.sesdel-trash-chip{height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--dsw-alias-border-l,rgba(0,0,0,.15));background:transparent;color:var(--dsw-alias-label-secondary,#777);font-size:12px;cursor:pointer;white-space:nowrap;}',
+      '.sesdel-trash-chip:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.06));}',
+      '.sesdel-trash-chip-active{background:rgba(47,111,237,.18);border-color:rgba(47,111,237,.55);color:var(--dsw-alias-label-primary,#eee);font-weight:600;}',
+      '.sesdel-trash-results{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary,#777);margin:0 0 6px;}',
+      '.sesdel-trash-linkbtn{background:none;border:none;padding:0 2px;font-size:12px;color:#60a5fa;cursor:pointer;}',
+      '.sesdel-trash-linkbtn:hover{text-decoration:underline;}',
+      '.sesdel-trash-noresults{padding:14px 8px 6px;text-align:center;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#777);}',
+      '.sesdel-trash-noresults-title{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary,#ddd);margin-bottom:2px;}',
       '.sesdel-trash-card{border:1px solid var(--dsw-alias-border-l,rgba(0,0,0,.12));border-radius:10px;padding:12px 14px;margin:4px 0 14px;}',
       '.sesdel-trash-eyebrow{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dsw-alias-label-secondary,#666);margin:0 0 4px;}',
       '.sesdel-trash-session{font-size:15px;font-weight:600;line-height:22px;color:var(--dsw-alias-label-primary,#1a1a1a);word-break:break-word;margin:0 0 6px;}',
@@ -77,6 +91,16 @@ window.__ModuleLoader__.load({
         trashMeta: (date, bytes, shortId) => `${date} · ${bytes}${shortId ? ' · ' + shortId : ''}`,
         trashEmptyTitle: 'Trash is empty',
         trashEmptyBody: 'Sessions you move to trash will appear here, ready to restore.',
+        searchPlaceholder: 'Search by title or session ID…',
+        sortLabel: 'Sort by',
+        sortNewest: 'Newest first', sortOldest: 'Oldest first',
+        sortLargest: 'Largest first', sortSmallest: 'Smallest first', sortTitle: 'Title A–Z',
+        filterAll: 'All', filterToday: 'Today', filter7d: 'Last 7 days',
+        filter30d: 'Older than 30 days', filterLarge: 'Large 1 MB+',
+        showingCount: (shown, total) => `${shown} of ${total} shown`,
+        clearFilters: 'Clear filters',
+        noResultsTitle: 'No matching sessions',
+        noResultsBody: 'Try a different search or filter.',
         restore: 'Restore', deleteForever: 'Delete permanently', emptyTrash: 'Empty trash…',
         restoreTitle: 'Restore session', restoreBody: 'Restore this session to its original project?',
         purgeTitle: 'Delete permanently',
@@ -115,6 +139,16 @@ window.__ModuleLoader__.load({
         trashMeta: (date, bytes, shortId) => `${date} · ${bytes}${shortId ? ' · ' + shortId : ''}`,
         trashEmptyTitle: '回收站是空的',
         trashEmptyBody: '被移入回收站的会话会出现在这里，随时可以恢复。',
+        searchPlaceholder: '按标题或会话 ID 搜索…',
+        sortLabel: '排序方式',
+        sortNewest: '最新优先', sortOldest: '最旧优先',
+        sortLargest: '最大优先', sortSmallest: '最小优先', sortTitle: '标题 A–Z',
+        filterAll: '全部', filterToday: '今天', filter7d: '最近 7 天',
+        filter30d: '超过 30 天', filterLarge: '大文件 1 MB+',
+        showingCount: (shown, total) => `显示 ${shown} / ${total}`,
+        clearFilters: '清除筛选',
+        noResultsTitle: '没有匹配的会话',
+        noResultsBody: '请尝试其他搜索词或筛选项。',
         restore: '恢复', deleteForever: '彻底删除', emptyTrash: '清空回收站…',
         restoreTitle: '恢复会话', restoreBody: '把这个会话恢复到原来的项目？',
         purgeTitle: '彻底删除',
@@ -538,39 +572,153 @@ window.__ModuleLoader__.load({
         })
       }
 
-      function renderTrashEntries(modal, entries, refresh) {
-        while (modal.body.firstChild !== null) modal.body.removeChild(modal.body.firstChild)
-        if (entries.length === 0) {
-          const empty = document.createElement('div')
-          empty.className = 'sesdel-trash-empty'
-          const emptyIcon = document.createElement('div')
-          emptyIcon.className = 'sesdel-trash-empty-icon'
-          emptyIcon.appendChild(domGlyph(ICONS.trashPanel))
-          const emptyTitle = document.createElement('div')
-          emptyTitle.className = 'sesdel-trash-empty-title'
-          emptyTitle.textContent = t('trashEmptyTitle')
-          const emptyBody = document.createElement('div')
-          emptyBody.className = 'sesdel-trash-empty-body'
-          emptyBody.textContent = t('trashEmptyBody')
-          empty.appendChild(emptyIcon)
-          empty.appendChild(emptyTitle)
-          empty.appendChild(emptyBody)
-          modal.body.appendChild(empty)
-          modal.setButtons([{ label: t('close'), onClick: () => modal.close(), focus: true }])
-          return
+      const TRASH_FILTERS = [
+        ['all', 'filterAll'], ['today', 'filterToday'], ['7d', 'filter7d'],
+        ['30d', 'filter30d'], ['large', 'filterLarge'],
+      ]
+      const TRASH_SORTS = [
+        ['newest', 'sortNewest'], ['oldest', 'sortOldest'], ['largest', 'sortLargest'],
+        ['smallest', 'sortSmallest'], ['title', 'sortTitle'],
+      ]
+
+      function trashMatches(entry, state, now) {
+        const query = state.query.trim().toLowerCase()
+        if (query !== '') {
+          const title = String(entry.title || '').toLowerCase()
+          const sessionId = String(entry.sessionId || '').toLowerCase()
+          if (!title.includes(query) && !sessionId.includes(query)) return false
         }
-        const totalBytes = entries.reduce((sum, entry) => sum + (Number(entry.sizeBytes) || 0), 0)
+        const deletedAt = Number(entry.deletedAt) || 0
+        const size = Number(entry.sizeBytes) || 0
+        switch (state.filter) {
+          case 'today': {
+            const start = new Date(now)
+            start.setHours(0, 0, 0, 0)
+            return deletedAt >= start.getTime()
+          }
+          case '7d': return deletedAt >= now - 7 * 86400000
+          case '30d': return deletedAt < now - 30 * 86400000
+          case 'large': return size >= 1024 * 1024
+          default: return true
+        }
+      }
+
+      function trashSort(entries, mode) {
+        const sorted = entries.slice()
+        switch (mode) {
+          case 'oldest': sorted.sort((a, b) => (a.deletedAt || 0) - (b.deletedAt || 0)); break
+          case 'largest': sorted.sort((a, b) => (b.sizeBytes || 0) - (a.sizeBytes || 0)); break
+          case 'smallest': sorted.sort((a, b) => (a.sizeBytes || 0) - (b.sizeBytes || 0)); break
+          case 'title': sorted.sort((a, b) => String(a.title || '').localeCompare(String(b.title || '')) || (b.deletedAt || 0) - (a.deletedAt || 0)); break
+          default: sorted.sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0))
+        }
+        return sorted
+      }
+
+      function renderTrashEmpty(modal) {
+        while (modal.body.firstChild !== null) modal.body.removeChild(modal.body.firstChild)
+        const empty = document.createElement('div')
+        empty.className = 'sesdel-trash-empty'
+        const emptyIcon = document.createElement('div')
+        emptyIcon.className = 'sesdel-trash-empty-icon'
+        emptyIcon.appendChild(domGlyph(ICONS.trashPanel))
+        const emptyTitle = document.createElement('div')
+        emptyTitle.className = 'sesdel-trash-empty-title'
+        emptyTitle.textContent = t('trashEmptyTitle')
+        const emptyBody = document.createElement('div')
+        emptyBody.className = 'sesdel-trash-empty-body'
+        emptyBody.textContent = t('trashEmptyBody')
+        empty.appendChild(emptyIcon)
+        empty.appendChild(emptyTitle)
+        empty.appendChild(emptyBody)
+        modal.body.appendChild(empty)
+        modal.setButtons([{ label: t('close'), onClick: () => modal.close(), focus: true }])
+      }
+
+      function mountTrashView(modal, refresh) {
+        while (modal.body.firstChild !== null) modal.body.removeChild(modal.body.firstChild)
+        const state = { query: '', filter: 'all', sort: 'newest' }
+        let entries = []
+
         const summary = document.createElement('div')
         summary.className = 'sesdel-trash-summary'
-        summary.textContent = t('trashSummary', entries.length, formatBytes(totalBytes))
         const hint = document.createElement('div')
         hint.className = 'sesdel-trash-hint'
         hint.textContent = t('trashHint')
+
+        const toolbar = document.createElement('div')
+        toolbar.className = 'sesdel-trash-toolbar'
+        const search = document.createElement('input')
+        search.type = 'search'
+        search.className = 'sesdel-trash-search'
+        search.placeholder = t('searchPlaceholder')
+        search.setAttribute('aria-label', t('searchPlaceholder'))
+        toolbar.appendChild(search)
+
+        const sortSelect = document.createElement('select')
+        sortSelect.className = 'sesdel-trash-select'
+        sortSelect.setAttribute('aria-label', t('sortLabel'))
+        for (const [value, key] of TRASH_SORTS) {
+          const option = document.createElement('option')
+          option.value = value
+          option.textContent = t(key)
+          sortSelect.appendChild(option)
+        }
+        sortSelect.value = state.sort
+        toolbar.appendChild(sortSelect)
+
+        const filters = document.createElement('div')
+        filters.className = 'sesdel-trash-filters'
+        const chips = []
+        for (const [key, labelKey] of TRASH_FILTERS) {
+          const chip = document.createElement('button')
+          chip.type = 'button'
+          chip.className = 'sesdel-trash-chip'
+          chip.textContent = t(labelKey)
+          chip.setAttribute('aria-pressed', key === state.filter ? 'true' : 'false')
+          chip.addEventListener('click', () => { state.filter = key; apply() })
+          chips.push({ key, chip })
+          filters.appendChild(chip)
+        }
+
+        const results = document.createElement('div')
+        results.className = 'sesdel-trash-results'
+        const resultsText = document.createElement('span')
+        resultsText.setAttribute('aria-live', 'polite')
+        const clearButton = document.createElement('button')
+        clearButton.type = 'button'
+        clearButton.className = 'sesdel-trash-linkbtn'
+        clearButton.textContent = t('clearFilters')
+        results.appendChild(resultsText)
+        results.appendChild(clearButton)
+
+        const listHost = document.createElement('div')
+        listHost.className = 'sesdel-trash-list'
+
         modal.body.appendChild(summary)
         modal.body.appendChild(hint)
-        const list = document.createElement('div')
-        list.className = 'sesdel-trash-list'
-        for (const entry of entries) {
+        modal.body.appendChild(toolbar)
+        modal.body.appendChild(filters)
+        modal.body.appendChild(results)
+        modal.body.appendChild(listHost)
+
+        modal.setButtons([
+          { label: t('close'), onClick: () => modal.close() },
+          {
+            label: t('emptyTrash'), primary: true, danger: true,
+            onClick: () => {
+              openConfirm({
+                title: t('purgeTitle'),
+                body: t('purgeAllBody'),
+                confirmLabel: t('emptyTrash'),
+                run: () => callApi('purge', { all: true }),
+                onSuccess: result => { trashCache = null; openTrashPanel() },
+              })
+            },
+          },
+        ])
+
+        function buildRow(entry) {
           const row = document.createElement('div')
           row.className = 'sesdel-trash-row'
           const iconTile = document.createElement('div')
@@ -628,24 +776,60 @@ window.__ModuleLoader__.load({
           row.appendChild(iconTile)
           row.appendChild(info)
           row.appendChild(actions)
-          list.appendChild(row)
+          return row
         }
-        modal.body.appendChild(list)
-        modal.setButtons([
-          { label: t('close'), onClick: () => modal.close() },
-          {
-            label: t('emptyTrash'), primary: true, danger: true,
-            onClick: () => {
-              openConfirm({
-                title: t('purgeTitle'),
-                body: t('purgeAllBody'),
-                confirmLabel: t('emptyTrash'),
-                run: () => callApi('purge', { all: true }),
-                onSuccess: result => { trashCache = null; openTrashPanel() },
-              })
-            },
+
+        function apply() {
+          const active = state.query.trim() !== '' || state.filter !== 'all' || state.sort !== 'newest'
+          results.hidden = !active
+          resultsText.textContent = t('showingCount',
+            entries.filter(entry => trashMatches(entry, state, Date.now())).length, entries.length)
+          for (const { key, chip } of chips) {
+            const selected = key === state.filter
+            chip.className = 'sesdel-trash-chip' + (selected ? ' sesdel-trash-chip-active' : '')
+            chip.setAttribute('aria-pressed', selected ? 'true' : 'false')
+          }
+
+          while (listHost.firstChild !== null) listHost.removeChild(listHost.firstChild)
+          const now = Date.now()
+          const visible = trashSort(entries.filter(entry => trashMatches(entry, state, now)), state.sort)
+          if (visible.length === 0) {
+            const box = document.createElement('div')
+            box.className = 'sesdel-trash-noresults'
+            const title = document.createElement('div')
+            title.className = 'sesdel-trash-noresults-title'
+            title.textContent = t('noResultsTitle')
+            const body = document.createElement('div')
+            body.textContent = t('noResultsBody')
+            box.appendChild(title)
+            box.appendChild(body)
+            listHost.appendChild(box)
+            return
+          }
+          for (const entry of visible) listHost.appendChild(buildRow(entry))
+        }
+
+        function clearFilters() {
+          state.query = ''
+          state.filter = 'all'
+          state.sort = 'newest'
+          search.value = ''
+          sortSelect.value = 'newest'
+          apply()
+        }
+
+        search.addEventListener('input', () => { state.query = search.value; apply() })
+        sortSelect.addEventListener('change', () => { state.sort = sortSelect.value; apply() })
+        clearButton.addEventListener('click', clearFilters)
+
+        return {
+          setEntries(nextEntries) {
+            entries = Array.isArray(nextEntries) ? nextEntries : []
+            const totalBytes = entries.reduce((sum, entry) => sum + (Number(entry.sizeBytes) || 0), 0)
+            summary.textContent = t('trashSummary', entries.length, formatBytes(totalBytes))
+            apply()
           },
-        ])
+        }
       }
 
       function renderTrashPending(modal) {
@@ -675,6 +859,7 @@ window.__ModuleLoader__.load({
       async function openTrashPanel() {
         const modal = openModal({ title: t('trashTitle') })
         modal.setButtons([{ label: t('close'), onClick: () => modal.close() }])
+        let view = null
 
         const refresh = async () => {
           const res = await callApi('list', {})
@@ -686,11 +871,22 @@ window.__ModuleLoader__.load({
           modal.setError('')
           const entries = Array.isArray(res.entries) ? res.entries : []
           trashCache = entries
-          renderTrashEntries(modal, entries, refresh)
+          if (entries.length === 0) {
+            view = null
+            renderTrashEmpty(modal)
+            return
+          }
+          if (view === null) view = mountTrashView(modal, refresh)
+          view.setEntries(entries)
         }
 
         if (trashCache !== null) {
-          renderTrashEntries(modal, trashCache, refresh)
+          if (trashCache.length === 0) {
+            renderTrashEmpty(modal)
+          } else {
+            view = mountTrashView(modal, refresh)
+            view.setEntries(trashCache)
+          }
         } else {
           renderTrashPending(modal)
         }
