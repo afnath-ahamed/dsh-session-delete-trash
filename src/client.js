@@ -19,7 +19,7 @@ window.__ModuleLoader__.load({
       '.sesdel-trash-title{font-size:16px;font-weight:600;margin:0 0 8px;}',
       '.sesdel-trash-body{font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary,#555);margin:0;white-space:pre-wrap;word-break:break-word;}',
       '.sesdel-trash-error{font-size:12px;line-height:18px;color:var(--dsw-alias-state-error-primary,#d92d20);margin:8px 0 0;white-space:pre-wrap;}',
-      '.sesdel-trash-footer{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:18px;}',
+      '.sesdel-trash-footer{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid var(--dsw-alias-border-l,rgba(0,0,0,.1));}',
       '.sesdel-trash-btn{min-width:76px;height:30px;padding:0 12px;border-radius:8px;font-size:13px;cursor:pointer;border:1px solid var(--dsw-alias-border-l,rgba(9,9,11,.2));background:transparent;color:inherit;}',
       '.sesdel-trash-btn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.05));}',
       '.sesdel-trash-btn:disabled{opacity:.55;cursor:default;}',
@@ -27,12 +27,21 @@ window.__ModuleLoader__.load({
       '.sesdel-trash-btn-primary:hover{background:var(--dsw-alias-state-business-primary,#2f6fed);filter:brightness(1.08);}',
       '.sesdel-trash-btn-danger,.sesdel-trash-btn-danger:hover{background:#d92d20;border-color:#d92d20;color:#fff;}',
       '.sesdel-trash-btn-danger:hover{background:#b91c1c;border-color:#b91c1c;}',
-      '.sesdel-trash-list{display:flex;flex-direction:column;gap:8px;margin-top:4px;}',
-      '.sesdel-trash-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l,rgba(0,0,0,.1));border-radius:8px;}',
-      '.sesdel-trash-row-info{min-width:0;font-size:12px;line-height:17px;}',
-      '.sesdel-trash-row-title{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:300px;}',
-      '.sesdel-trash-row-meta{color:var(--dsw-alias-label-secondary,#666);}',
+      '.sesdel-trash-list{display:flex;flex-direction:column;gap:8px;margin-top:12px;}',
+      '.sesdel-trash-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--dsw-alias-border-l,rgba(0,0,0,.1));border-radius:10px;background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.03));}',
+      '.sesdel-trash-row-icon{flex:0 0 32px;width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.06));color:var(--dsw-alias-label-secondary,#888);}',
+      '.sesdel-trash-row-info{flex:1 1 auto;min-width:0;font-size:12px;line-height:17px;}',
+      '.sesdel-trash-row-title{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+      '.sesdel-trash-row-meta{color:var(--dsw-alias-label-secondary,#666);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
       '.sesdel-trash-row-actions{display:flex;gap:6px;flex:0 0 auto;}',
+      '.sesdel-trash-summary{display:flex;justify-content:space-between;gap:12px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#666);margin:2px 0 2px;}',
+      '.sesdel-trash-hint{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#666);margin:0 0 12px;}',
+      '.sesdel-trash-btn-quiet-danger{background:transparent;border-color:transparent;color:#f87171;}',
+      '.sesdel-trash-btn-quiet-danger:hover{background:rgba(217,45,32,.12);border-color:rgba(217,45,32,.35);color:#fca5a5;}',
+      '.sesdel-trash-empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:24px 12px 8px;}',
+      '.sesdel-trash-empty-icon{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.05);color:var(--dsw-alias-label-secondary,#888);margin-bottom:6px;}',
+      '.sesdel-trash-empty-title{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary,#1a1a1a);}',
+      '.sesdel-trash-empty-body{font-size:12px;line-height:18px;max-width:320px;color:var(--dsw-alias-label-secondary,#666);}',
       '.sesdel-trash-card{border:1px solid var(--dsw-alias-border-l,rgba(0,0,0,.12));border-radius:10px;padding:12px 14px;margin:4px 0 14px;}',
       '.sesdel-trash-eyebrow{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dsw-alias-label-secondary,#666);margin:0 0 4px;}',
       '.sesdel-trash-session{font-size:15px;font-weight:600;line-height:22px;color:var(--dsw-alias-label-primary,#1a1a1a);word-break:break-word;margin:0 0 6px;}',
@@ -63,7 +72,11 @@ window.__ModuleLoader__.load({
         undoDone: title => `“${title}” was restored from the trash.`,
         trashTitle: 'Session trash',
         loading: 'Reading the trash…',
-        trashEmpty: 'The trash is empty. Use “Move session to trash…” in a session menu.',
+        trashSummary: (count, bytes) => `${count} ${count === 1 ? 'session' : 'sessions'} · ${bytes}`,
+        trashHint: 'Restore a session to bring it back to the sidebar. Deleting permanently cannot be undone.',
+        trashMeta: (date, bytes, shortId) => `${date} · ${bytes}${shortId ? ' · ' + shortId : ''}`,
+        trashEmptyTitle: 'Trash is empty',
+        trashEmptyBody: 'Sessions you move to trash will appear here, ready to restore.',
         restore: 'Restore', deleteForever: 'Delete permanently', emptyTrash: 'Empty trash…',
         restoreTitle: 'Restore session', restoreBody: 'Restore this session to its original project?',
         purgeTitle: 'Delete permanently',
@@ -97,7 +110,11 @@ window.__ModuleLoader__.load({
         undoDone: title => `“${title}”已从回收站恢复。`,
         trashTitle: '会话回收站',
         loading: '正在读取回收站…',
-        trashEmpty: '回收站是空的。可在会话菜单里使用「移入回收站…」。',
+        trashSummary: (count, bytes) => `${count} 个会话 · ${bytes}`,
+        trashHint: '恢复会把会话放回侧栏；彻底删除后无法撤销。',
+        trashMeta: (date, bytes, shortId) => `${date} · ${bytes}${shortId ? ' · ' + shortId : ''}`,
+        trashEmptyTitle: '回收站是空的',
+        trashEmptyBody: '被移入回收站的会话会出现在这里，随时可以恢复。',
         restore: '恢复', deleteForever: '彻底删除', emptyTrash: '清空回收站…',
         restoreTitle: '恢复会话', restoreBody: '把这个会话恢复到原来的项目？',
         purgeTitle: '彻底删除',
@@ -157,6 +174,31 @@ window.__ModuleLoader__.load({
       } catch {
         return String(milliseconds)
       }
+    }
+
+    function shortSessionId(id) {
+      if (typeof id !== 'string' || id === '') return ''
+      return id.length > 12 ? '…' + id.slice(-8) : id
+    }
+
+    function domGlyph(paths) {
+      const NS = 'http://www.w3.org/2000/svg'
+      const svg = document.createElementNS(NS, 'svg')
+      svg.setAttribute('viewBox', '0 0 16 16')
+      svg.setAttribute('width', '16')
+      svg.setAttribute('height', '16')
+      svg.setAttribute('aria-hidden', 'true')
+      for (const d of paths) {
+        const path = document.createElementNS(NS, 'path')
+        path.setAttribute('d', d)
+        path.setAttribute('fill', 'none')
+        path.setAttribute('stroke', 'currentColor')
+        path.setAttribute('stroke-width', '1.3')
+        path.setAttribute('stroke-linecap', 'round')
+        path.setAttribute('stroke-linejoin', 'round')
+        svg.appendChild(path)
+      }
+      return svg
     }
 
     function apply(ctx) {
@@ -322,6 +364,7 @@ window.__ModuleLoader__.load({
               button.className = 'sesdel-trash-btn'
                 + (spec.primary ? ' sesdel-trash-btn-primary' : '')
                 + (spec.danger ? ' sesdel-trash-btn-danger' : '')
+                + (spec.subtleDanger ? ' sesdel-trash-btn-quiet-danger' : '')
               button.textContent = spec.label
               if (spec.disabled === true) button.disabled = true
               if (typeof spec.onClick === 'function') button.addEventListener('click', spec.onClick)
@@ -498,23 +541,50 @@ window.__ModuleLoader__.load({
       function renderTrashEntries(modal, entries, refresh) {
         while (modal.body.firstChild !== null) modal.body.removeChild(modal.body.firstChild)
         if (entries.length === 0) {
-          modal.body.textContent = t('trashEmpty')
-          modal.setButtons([{ label: t('close'), onClick: () => modal.close() }])
+          const empty = document.createElement('div')
+          empty.className = 'sesdel-trash-empty'
+          const emptyIcon = document.createElement('div')
+          emptyIcon.className = 'sesdel-trash-empty-icon'
+          emptyIcon.appendChild(domGlyph(ICONS.trashPanel))
+          const emptyTitle = document.createElement('div')
+          emptyTitle.className = 'sesdel-trash-empty-title'
+          emptyTitle.textContent = t('trashEmptyTitle')
+          const emptyBody = document.createElement('div')
+          emptyBody.className = 'sesdel-trash-empty-body'
+          emptyBody.textContent = t('trashEmptyBody')
+          empty.appendChild(emptyIcon)
+          empty.appendChild(emptyTitle)
+          empty.appendChild(emptyBody)
+          modal.body.appendChild(empty)
+          modal.setButtons([{ label: t('close'), onClick: () => modal.close(), focus: true }])
           return
         }
+        const totalBytes = entries.reduce((sum, entry) => sum + (Number(entry.sizeBytes) || 0), 0)
+        const summary = document.createElement('div')
+        summary.className = 'sesdel-trash-summary'
+        summary.textContent = t('trashSummary', entries.length, formatBytes(totalBytes))
+        const hint = document.createElement('div')
+        hint.className = 'sesdel-trash-hint'
+        hint.textContent = t('trashHint')
+        modal.body.appendChild(summary)
+        modal.body.appendChild(hint)
         const list = document.createElement('div')
         list.className = 'sesdel-trash-list'
         for (const entry of entries) {
           const row = document.createElement('div')
           row.className = 'sesdel-trash-row'
+          const iconTile = document.createElement('div')
+          iconTile.className = 'sesdel-trash-row-icon'
+          iconTile.appendChild(domGlyph(ICONS.trashPanel))
           const info = document.createElement('div')
           info.className = 'sesdel-trash-row-info'
           const name = document.createElement('div')
           name.className = 'sesdel-trash-row-title'
           name.textContent = (entry.title !== undefined && entry.title !== '') ? entry.title : entry.sessionId
+          name.title = entry.sessionId || ''
           const meta = document.createElement('div')
           meta.className = 'sesdel-trash-row-meta'
-          meta.textContent = `${formatDate(entry.deletedAt)} · ${formatBytes(entry.sizeBytes)}`
+          meta.textContent = t('trashMeta', formatDate(entry.deletedAt), formatBytes(entry.sizeBytes), shortSessionId(entry.sessionId))
           info.appendChild(name)
           info.appendChild(meta)
           const actions = document.createElement('div')
@@ -522,7 +592,7 @@ window.__ModuleLoader__.load({
 
           const restoreButton = document.createElement('button')
           restoreButton.type = 'button'
-          restoreButton.className = 'sesdel-trash-btn'
+          restoreButton.className = 'sesdel-trash-btn sesdel-trash-btn-primary'
           restoreButton.textContent = t('restore')
           restoreButton.addEventListener('click', async () => {
             restoreButton.disabled = true
@@ -539,7 +609,7 @@ window.__ModuleLoader__.load({
 
           const purgeButton = document.createElement('button')
           purgeButton.type = 'button'
-          purgeButton.className = 'sesdel-trash-btn sesdel-trash-btn-primary sesdel-trash-btn-danger'
+          purgeButton.className = 'sesdel-trash-btn sesdel-trash-btn-quiet-danger'
           purgeButton.textContent = t('deleteForever')
           purgeButton.addEventListener('click', () => {
             openConfirm({
@@ -555,6 +625,7 @@ window.__ModuleLoader__.load({
           })
           actions.appendChild(purgeButton)
 
+          row.appendChild(iconTile)
           row.appendChild(info)
           row.appendChild(actions)
           list.appendChild(row)
@@ -563,7 +634,7 @@ window.__ModuleLoader__.load({
         modal.setButtons([
           { label: t('close'), onClick: () => modal.close() },
           {
-            label: t('emptyTrash'), primary: true, danger: true,
+            label: t('emptyTrash'), subtleDanger: true,
             onClick: () => {
               openConfirm({
                 title: t('purgeTitle'),
