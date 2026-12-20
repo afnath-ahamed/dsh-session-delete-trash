@@ -23,6 +23,7 @@ import {
 import { createJournalStore } from './journal.js'
 import { createTrashStore } from './trash-store.js'
 import { createAuditLog } from './audit.js'
+import { expandTrashFamilies } from './trash-family.js'
 import {
   closeWriteHandle, emitAdded, emitRemoved, evictSession, persistenceOf,
   registryOf, reopenWriteHandle, serviceOf, sessionActivity, sessionsOf, workspaceById, workspaceOf,
@@ -524,13 +525,14 @@ export function createSessionDeleteService(ctx, config = {}, options = {}) {
     const wanted = Array.isArray(entryIds) ? [...new Set(entryIds)] : []
     if (wanted.length === 0) throw failure('bad-request', 'no trash entries were named')
     const manifest = await trash.list()
-    const entries = []
+    const selected = []
     for (const entryId of wanted) {
       if (!isEntryId(entryId)) throw failure('bad-request', 'invalid trash entry id', { entryId })
       const entry = manifest.find(item => item.entryId === entryId)
       if (entry === undefined) throw failure('not-found', 'trash entry not found', { entryId })
-      entries.push(entry)
+      selected.push(entry)
     }
+    const entries = expandTrashFamilies(manifest, selected)
 
     const operation = await journal.begin({
       operationId: newOperationId(),
@@ -679,9 +681,10 @@ export function createSessionDeleteService(ctx, config = {}, options = {}) {
       } else {
         const wanted = Array.isArray(entryIds) ? [...new Set(entryIds)] : []
         if (wanted.length === 0) throw failure('bad-request', 'no trash entries were named')
-        entries = manifest.filter(entry => wanted.includes(entry.entryId))
-        const missing = wanted.filter(entryId => !entries.some(entry => entry.entryId === entryId))
+        const selected = manifest.filter(entry => wanted.includes(entry.entryId))
+        const missing = wanted.filter(entryId => !selected.some(entry => entry.entryId === entryId))
         if (missing.length > 0) throw failure('not-found', 'trash entry not found', { entryIds: missing })
+        entries = expandTrashFamilies(manifest, selected)
       }
       if (entries.length === 0) {
         return { purged: 0, freedBytes: 0, operationId: null }

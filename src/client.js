@@ -28,12 +28,21 @@ window.__ModuleLoader__.load({
       '.sesdel-trash-btn-danger,.sesdel-trash-btn-danger:hover{background:#d92d20;border-color:#d92d20;color:#fff;}',
       '.sesdel-trash-btn-danger:hover{background:#b91c1c;border-color:#b91c1c;}',
       '.sesdel-trash-list{display:flex;flex-direction:column;gap:8px;margin-top:12px;}',
-      '.sesdel-trash-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--dsw-alias-border-l,rgba(0,0,0,.1));border-radius:10px;background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.03));}',
+      '.sesdel-trash-family{border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.32));border-radius:10px;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.08));overflow:hidden;}',
+      '.sesdel-trash-row{display:flex;align-items:center;gap:12px;padding:10px 12px;}',
       '.sesdel-trash-row-icon{flex:0 0 32px;width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.06));color:var(--dsw-alias-label-secondary,#888);}',
       '.sesdel-trash-row-info{flex:1 1 auto;min-width:0;font-size:12px;line-height:17px;}',
       '.sesdel-trash-row-title{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
       '.sesdel-trash-row-meta{color:var(--dsw-alias-label-secondary,#666);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
       '.sesdel-trash-row-actions{display:flex;gap:6px;flex:0 0 auto;}',
+      '.sesdel-trash-titleline{display:flex;align-items:center;gap:8px;min-width:0;}',
+      '.sesdel-trash-family-count{flex:0 0 auto;font-size:10px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:1px 7px;background:rgba(245,158,11,.14);color:#f59e0b;white-space:nowrap;}',
+      '.sesdel-trash-children{display:flex;flex-direction:column;gap:4px;padding:7px 12px 9px 56px;border-top:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.22));}',
+      '.sesdel-trash-child{display:flex;align-items:center;gap:7px;min-width:0;font-size:12px;line-height:17px;color:var(--dsw-alias-label-secondary,#999);}',
+      '.sesdel-trash-child-branch{flex:0 0 auto;opacity:.65;}',
+      '.sesdel-trash-child-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+      '.sesdel-trash-child-tag{flex:0 0 auto;font-size:9px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;border-radius:999px;padding:1px 5px;background:rgba(245,158,11,.12);color:#f59e0b;}',
+      '.sesdel-trash-child-size{flex:0 0 auto;margin-left:auto;color:var(--dsw-alias-label-secondary,#888);}',
       '.sesdel-trash-summary{display:flex;justify-content:space-between;gap:12px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#666);margin:2px 0 2px;}',
       '.sesdel-trash-hint{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#666);margin:0 0 12px;}',
       '.sesdel-trash-btn-quiet-danger{background:transparent;border-color:transparent;color:#f87171;}',
@@ -101,9 +110,13 @@ window.__ModuleLoader__.load({
         undoDone: title => `“${title}” was restored from the trash.`,
         trashTitle: 'Session trash',
         loading: 'Reading the trash…',
-        trashSummary: (count, bytes) => `${count} ${count === 1 ? 'session' : 'sessions'} · ${bytes}`,
+        trashSummary: (groups, sessions, bytes) => groups === sessions
+          ? `${sessions} ${sessions === 1 ? 'session' : 'sessions'} · ${bytes}`
+          : `${groups} ${groups === 1 ? 'group' : 'groups'} · ${sessions} sessions · ${bytes}`,
         trashHint: 'Restore a session to bring it back to the sidebar. Deleting permanently cannot be undone.',
         trashMeta: (date, bytes, shortId) => `${date} · ${bytes}${shortId ? ' · ' + shortId : ''}`,
+        subagentCount: n => `${n} subagent${n === 1 ? '' : 's'}`,
+        subagentTag: 'Subagent',
         trashEmptyTitle: 'Trash is empty',
         trashEmptyBody: 'Sessions you move to trash will appear here, ready to restore.',
         searchPlaceholder: 'Search by title or session ID…',
@@ -116,10 +129,11 @@ window.__ModuleLoader__.load({
         clearFilters: 'Clear filters',
         noResultsTitle: 'No matching sessions',
         noResultsBody: 'Try a different search or filter.',
-        restore: 'Restore', deleteForever: 'Delete permanently', emptyTrash: 'Empty trash…',
+        restore: 'Restore', restoreAll: 'Restore all', deleteForever: 'Delete permanently', emptyTrash: 'Empty trash…',
         restoreTitle: 'Restore session', restoreBody: 'Restore this session to its original project?',
         purgeTitle: 'Delete permanently',
         purgeBody: title => `Permanently delete “${title}” from the trash?\n\nThis cannot be undone.`,
+        purgeFamilyBody: (title, n) => `Permanently delete “${title}” and its ${n} subagent ${n === 1 ? 'session' : 'sessions'} from the trash?\n\nThis cannot be undone.`,
         purgeAllBody: 'Permanently delete every session in the trash?\n\nThis cannot be undone.',
         purgeDone: n => `Permanently deleted ${n} session(s).`,
         restoredOne: 'Session restored.',
@@ -152,9 +166,13 @@ window.__ModuleLoader__.load({
         undoDone: title => `“${title}”已从回收站恢复。`,
         trashTitle: '会话回收站',
         loading: '正在读取回收站…',
-        trashSummary: (count, bytes) => `${count} 个会话 · ${bytes}`,
+        trashSummary: (groups, sessions, bytes) => groups === sessions
+          ? `${sessions} 个会话 · ${bytes}`
+          : `${groups} 组 · ${sessions} 个会话 · ${bytes}`,
         trashHint: '恢复会把会话放回侧栏；彻底删除后无法撤销。',
         trashMeta: (date, bytes, shortId) => `${date} · ${bytes}${shortId ? ' · ' + shortId : ''}`,
+        subagentCount: n => `${n} 个子代理`,
+        subagentTag: '子代理',
         trashEmptyTitle: '回收站是空的',
         trashEmptyBody: '被移入回收站的会话会出现在这里，随时可以恢复。',
         searchPlaceholder: '按标题或会话 ID 搜索…',
@@ -167,10 +185,11 @@ window.__ModuleLoader__.load({
         clearFilters: '清除筛选',
         noResultsTitle: '没有匹配的会话',
         noResultsBody: '请尝试其他搜索词或筛选项。',
-        restore: '恢复', deleteForever: '彻底删除', emptyTrash: '清空回收站…',
+        restore: '恢复', restoreAll: '全部恢复', deleteForever: '彻底删除', emptyTrash: '清空回收站…',
         restoreTitle: '恢复会话', restoreBody: '把这个会话恢复到原来的项目？',
         purgeTitle: '彻底删除',
         purgeBody: title => `从回收站永久删除“${title}”？\n\n此操作无法撤销。`,
+        purgeFamilyBody: (title, n) => `永久删除“${title}”及其 ${n} 个子代理会话？\n\n此操作无法撤销。`,
         purgeAllBody: '永久删除回收站中的全部会话？\n\n此操作无法撤销。',
         purgeDone: n => `已永久删除 ${n} 个会话。`,
         restoredOne: '会话已恢复。',
@@ -631,15 +650,54 @@ window.__ModuleLoader__.load({
         ['smallest', 'sortSmallest'], ['title', 'sortTitle'],
       ]
 
-      function trashMatches(entry, state, now) {
+      function buildTrashGroups(entries) {
+        const bySession = new Map()
+        for (const entry of entries) {
+          if (!bySession.has(entry.sessionId)) bySession.set(entry.sessionId, entry)
+        }
+        const childrenByParent = new Map()
+        const roots = []
+        for (const entry of entries) {
+          const parent = entry.parentSessionId ? bySession.get(entry.parentSessionId) : undefined
+          if (parent !== undefined && parent.entryId !== entry.entryId) {
+            const list = childrenByParent.get(parent.sessionId)
+            if (list) list.push(entry)
+            else childrenByParent.set(parent.sessionId, [entry])
+          } else {
+            roots.push(entry)
+          }
+        }
+        const collect = (entry, depth, seen) => {
+          const out = [{ entry, depth }]
+          seen.add(entry.entryId)
+          const kids = (childrenByParent.get(entry.sessionId) ?? []).slice()
+            .sort((a, b) => (a.deletedAt || 0) - (b.deletedAt || 0) || String(a.title || '').localeCompare(String(b.title || '')))
+          for (const kid of kids) {
+            if (!seen.has(kid.entryId)) out.push(...collect(kid, depth + 1, seen))
+          }
+          return out
+        }
+        return roots.map(root => {
+          const members = collect(root, 0, new Set())
+          return {
+            root,
+            children: members.slice(1),
+            totalBytes: members.reduce((sum, item) => sum + (Number(item.entry.sizeBytes) || 0), 0),
+            totalSessions: members.length,
+          }
+        }).sort((a, b) => (b.root.deletedAt || 0) - (a.root.deletedAt || 0))
+      }
+
+      function trashMatches(group, state, now) {
         const query = state.query.trim().toLowerCase()
         if (query !== '') {
-          const title = String(entry.title || '').toLowerCase()
-          const sessionId = String(entry.sessionId || '').toLowerCase()
-          if (!title.includes(query) && !sessionId.includes(query)) return false
+          const members = [group.root, ...group.children.map(item => item.entry)]
+          const hit = members.some(entry => String(entry.title || '').toLowerCase().includes(query)
+            || String(entry.sessionId || '').toLowerCase().includes(query))
+          if (!hit) return false
         }
-        const deletedAt = Number(entry.deletedAt) || 0
-        const size = Number(entry.sizeBytes) || 0
+        const deletedAt = Number(group.root.deletedAt) || 0
+        const size = Number(group.totalBytes) || 0
         switch (state.filter) {
           case 'today': {
             const start = new Date(now)
@@ -653,14 +711,14 @@ window.__ModuleLoader__.load({
         }
       }
 
-      function trashSort(entries, mode) {
-        const sorted = entries.slice()
+      function trashSort(groups, mode) {
+        const sorted = groups.slice()
         switch (mode) {
-          case 'oldest': sorted.sort((a, b) => (a.deletedAt || 0) - (b.deletedAt || 0)); break
-          case 'largest': sorted.sort((a, b) => (b.sizeBytes || 0) - (a.sizeBytes || 0)); break
-          case 'smallest': sorted.sort((a, b) => (a.sizeBytes || 0) - (b.sizeBytes || 0)); break
-          case 'title': sorted.sort((a, b) => String(a.title || '').localeCompare(String(b.title || '')) || (b.deletedAt || 0) - (a.deletedAt || 0)); break
-          default: sorted.sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0))
+          case 'oldest': sorted.sort((a, b) => (a.root.deletedAt || 0) - (b.root.deletedAt || 0)); break
+          case 'largest': sorted.sort((a, b) => (b.totalBytes || 0) - (a.totalBytes || 0)); break
+          case 'smallest': sorted.sort((a, b) => (a.totalBytes || 0) - (b.totalBytes || 0)); break
+          case 'title': sorted.sort((a, b) => String(a.root.title || '').localeCompare(String(b.root.title || '')) || (b.root.deletedAt || 0) - (a.root.deletedAt || 0)); break
+          default: sorted.sort((a, b) => (b.root.deletedAt || 0) - (a.root.deletedAt || 0))
         }
         return sorted
       }
@@ -775,7 +833,12 @@ window.__ModuleLoader__.load({
           },
         ])
 
-        function buildRow(entry) {
+        function buildFamilyCard(group) {
+          const entry = group.root
+          const hasChildren = group.children.length > 0
+          const rootTitle = (entry.title !== undefined && entry.title !== '') ? entry.title : entry.sessionId
+          const family = document.createElement('div')
+          family.className = 'sesdel-trash-family'
           const row = document.createElement('div')
           row.className = 'sesdel-trash-row'
           const iconTile = document.createElement('div')
@@ -783,14 +846,23 @@ window.__ModuleLoader__.load({
           iconTile.appendChild(domGlyph(ICONS.trashPanel))
           const info = document.createElement('div')
           info.className = 'sesdel-trash-row-info'
+          const titleLine = document.createElement('div')
+          titleLine.className = 'sesdel-trash-titleline'
           const name = document.createElement('div')
           name.className = 'sesdel-trash-row-title'
-          name.textContent = (entry.title !== undefined && entry.title !== '') ? entry.title : entry.sessionId
+          name.textContent = rootTitle
           name.title = entry.sessionId || ''
+          titleLine.appendChild(name)
+          if (hasChildren) {
+            const count = document.createElement('span')
+            count.className = 'sesdel-trash-family-count'
+            count.textContent = t('subagentCount', group.children.length)
+            titleLine.appendChild(count)
+          }
           const meta = document.createElement('div')
           meta.className = 'sesdel-trash-row-meta'
-          meta.textContent = t('trashMeta', formatDate(entry.deletedAt), formatBytes(entry.sizeBytes), shortSessionId(entry.sessionId))
-          info.appendChild(name)
+          meta.textContent = t('trashMeta', formatDate(entry.deletedAt), formatBytes(group.totalBytes), shortSessionId(entry.sessionId))
+          info.appendChild(titleLine)
           info.appendChild(meta)
           const actions = document.createElement('div')
           actions.className = 'sesdel-trash-row-actions'
@@ -798,7 +870,7 @@ window.__ModuleLoader__.load({
           const restoreButton = document.createElement('button')
           restoreButton.type = 'button'
           restoreButton.className = 'sesdel-trash-btn sesdel-trash-btn-primary'
-          restoreButton.textContent = t('restore')
+          restoreButton.textContent = hasChildren ? t('restoreAll') : t('restore')
           restoreButton.addEventListener('click', async () => {
             restoreButton.disabled = true
             const restored = await callApi('restore', { entryIds: [entry.entryId] })
@@ -819,7 +891,7 @@ window.__ModuleLoader__.load({
           purgeButton.addEventListener('click', () => {
             openConfirm({
               title: t('purgeTitle'),
-              body: t('purgeBody', (entry.title !== undefined && entry.title !== '') ? entry.title : entry.sessionId),
+              body: hasChildren ? t('purgeFamilyBody', rootTitle, group.children.length) : t('purgeBody', rootTitle),
               confirmLabel: t('deleteForever'),
               run: () => callApi('purge', { entryIds: [entry.entryId] }),
               onSuccess: result => {
@@ -833,14 +905,46 @@ window.__ModuleLoader__.load({
           row.appendChild(iconTile)
           row.appendChild(info)
           row.appendChild(actions)
-          return row
+          family.appendChild(row)
+          if (hasChildren) {
+            const children = document.createElement('div')
+            children.className = 'sesdel-trash-children'
+            for (const item of group.children) {
+              const child = item.entry
+              const childRow = document.createElement('div')
+              childRow.className = 'sesdel-trash-child'
+              if (item.depth > 1) childRow.style.paddingLeft = `${(item.depth - 1) * 14}px`
+              const branch = document.createElement('span')
+              branch.className = 'sesdel-trash-child-branch'
+              branch.setAttribute('aria-hidden', 'true')
+              branch.textContent = '↳'
+              const childTitle = document.createElement('span')
+              childTitle.className = 'sesdel-trash-child-title'
+              childTitle.textContent = (child.title !== undefined && child.title !== '') ? child.title : child.sessionId
+              childTitle.title = child.sessionId || ''
+              const tag = document.createElement('span')
+              tag.className = 'sesdel-trash-child-tag'
+              tag.textContent = t('subagentTag')
+              const childSize = document.createElement('span')
+              childSize.className = 'sesdel-trash-child-size'
+              childSize.textContent = formatBytes(child.sizeBytes)
+              childRow.appendChild(branch)
+              childRow.appendChild(childTitle)
+              childRow.appendChild(tag)
+              childRow.appendChild(childSize)
+              children.appendChild(childRow)
+            }
+            family.appendChild(children)
+          }
+          return family
         }
 
         function apply() {
           const active = state.query.trim() !== '' || state.filter !== 'all' || state.sort !== 'newest'
           results.hidden = !active
+          const groups = buildTrashGroups(entries)
           resultsText.textContent = t('showingCount',
-            entries.filter(entry => trashMatches(entry, state, Date.now())).length, entries.length)
+            groups.filter(group => trashMatches(group, state, Date.now())).length, groups.length)
           for (const { key, chip } of chips) {
             const selected = key === state.filter
             chip.className = 'sesdel-trash-chip' + (selected ? ' sesdel-trash-chip-active' : '')
@@ -849,7 +953,7 @@ window.__ModuleLoader__.load({
 
           while (listHost.firstChild !== null) listHost.removeChild(listHost.firstChild)
           const now = Date.now()
-          const visible = trashSort(entries.filter(entry => trashMatches(entry, state, now)), state.sort)
+          const visible = trashSort(groups.filter(group => trashMatches(group, state, now)), state.sort)
           if (visible.length === 0) {
             const box = document.createElement('div')
             box.className = 'sesdel-trash-noresults'
@@ -863,7 +967,7 @@ window.__ModuleLoader__.load({
             listHost.appendChild(box)
             return
           }
-          for (const entry of visible) listHost.appendChild(buildRow(entry))
+          for (const group of visible) listHost.appendChild(buildFamilyCard(group))
         }
 
         function clearFilters() {
@@ -883,7 +987,7 @@ window.__ModuleLoader__.load({
           setEntries(nextEntries) {
             entries = Array.isArray(nextEntries) ? nextEntries : []
             const totalBytes = entries.reduce((sum, entry) => sum + (Number(entry.sizeBytes) || 0), 0)
-            summary.textContent = t('trashSummary', entries.length, formatBytes(totalBytes))
+            summary.textContent = t('trashSummary', buildTrashGroups(entries).length, entries.length, formatBytes(totalBytes))
             apply()
           },
         }

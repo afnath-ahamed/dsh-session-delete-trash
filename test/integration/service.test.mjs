@@ -450,3 +450,82 @@ test('fast header path: sessionQuery.listSessions is used instead of scanning pe
   assert.equal(await pathExists(parent.dir), false)
   assert.equal(await pathExists(child.dir), false)
 })
+
+test('family restore from a child entry normalises to the root and restores every generation', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const parent = await addSession({ home, id: 'session-famrestore-parent' })
+  const child = await addSession({ home, id: 'session-famrestore-child', origin: 'subagent', parentSession: 'session-famrestore-parent' })
+  const grandchild = await addSession({ home, id: 'session-famrestore-grandchild', origin: 'subagent', parentSession: 'session-famrestore-child' })
+  const workspace = makeWorkspace('ws-famrestore', [
+    'session-famrestore-parent', 'session-famrestore-child', 'session-famrestore-grandchild',
+  ])
+  const { ctx } = makeCtx({ snapshots: [parent, child, grandchild], workspaces: [workspace] })
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const deleted = await service.trashSession({ sessionId: 'session-famrestore-parent' })
+  assert.equal(deleted.entries.length, 3)
+  const childEntry = deleted.entries.find(entry => entry.sessionId === 'session-famrestore-child')
+  assert.equal(childEntry.parentSessionId, 'session-famrestore-parent')
+
+  const restoredByChild = await service.restoreEntries({ entryIds: [childEntry.entryId] })
+  assert.equal(restoredByChild.restored.length, 3)
+  assert.equal(await pathExists(parent.dir), true)
+  assert.equal(await pathExists(child.dir), true)
+  assert.equal(await pathExists(grandchild.dir), true)
+  assert.equal((await service.listTrash()).length, 0)
+  assert.ok(workspace.sessionIds.includes('session-famrestore-parent'))
+  assert.ok(workspace.sessionIds.includes('session-famrestore-child'))
+  assert.ok(workspace.sessionIds.includes('session-famrestore-grandchild'))
+  assert.deepEqual(
+    [...(await auditRecords(home)).at(-1).sessions].sort(),
+    ['session-famrestore-child', 'session-famrestore-grandchild', 'session-famrestore-parent'],
+  )
+
+  // Now name only the root; it must still restore the entire family.
+  const again = await service.trashSession({ sessionId: 'session-famrestore-parent' })
+  assert.equal(again.entries.length, 3)
+  const restoredByRoot = await service.restoreEntries({
+    entryIds: [again.entries.find(entry => entry.sessionId === 'session-famrestore-parent').entryId],
+  })
+  assert.equal(restoredByRoot.restored.length, 3)
+  assert.equal(await pathExists(parent.dir), true)
+  assert.equal(await pathExists(child.dir), true)
+  assert.equal(await pathExists(grandchild.dir), true)
+  assert.equal((await service.listTrash()).length, 0)
+})
+
+test('family purge from either root or child updates and removes the whole family', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const parentA = await addSession({ home, id: 'session-fampurge-parent-a' })
+  const childA = await addSession({ home, id: 'session-fampurge-child-a', origin: 'subagent', parentSession: 'session-fampurge-parent-a' })
+  const parentB = await addSession({ home, id: 'session-fampurge-parent-b' })
+  const grandchildB = await addSession({ home, id: 'session-fampurge-grandchild-b', origin: 'subagent', parentSession: 'session-fampurge-parent-b' })
+  const { ctx } = makeCtx({ snapshots: [parentA, childA, parentB, grandchildB] })
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const deletedA = await service.trashSession({ sessionId: 'session-fampurge-parent-a' })
+  assert.equal(deletedA.entries.length, 2)
+  const childEntryA = deletedA.entries.find(entry => entry.sessionId === 'session-fampurge-child-a')
+  const purgedByChild = await service.purgeEntries({ entryIds: [childEntryA.entryId] })
+  assert.equal(purgedByChild.purged, 2)
+  for (const entry of deletedA.entries) {
+    assert.equal(await pathExists(join(trashEntriesRoot(home), entry.entryId)), false)
+  }
+  await expectRejectCode(service.restoreEntries({ entryIds: [childEntryA.entryId] }), 'not-found')
+
+  const deletedB = await service.trashSession({ sessionId: 'session-fampurge-parent-b' })
+  assert.equal(deletedB.entries.length, 2)
+  const parentEntryB = deletedB.entries.find(entry => entry.sessionId === 'session-fampurge-parent-b')
+  const purgedByRoot = await service.purgeEntries({ entryIds: [parentEntryB.entryId] })
+  assert.equal(purgedByRoot.purged, 2)
+  for (const entry of deletedB.entries) {
+    assert.equal(await pathExists(join(trashEntriesRoot(home), entry.entryId)), false)
+  }
+  assert.equal((await service.listTrash()).length, 0)
+  assert.equal((await auditRecords(home)).at(-1).action, 'purge')
+  assert.equal((await auditRecords(home)).at(-1).sessions.length, 2)
+})

@@ -16,6 +16,7 @@ class MiniElement {
     this.placeholder = ''
     this.type = ''
     this.hidden = false
+    this.style = {}
   }
   get firstChild() { return this.children[0] ?? null }
   appendChild(child) { child.parentNode = this; this.children.push(child); return child }
@@ -244,6 +245,121 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
       'Sessions you move to trash will appear here, ready to restore.',
     ])
     assert.equal(byClass(body, 'sesdel-trash-toolbar').length, 0, 'empty trash shows no search/filter controls')
+  } finally {
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.fetch
+  }
+})
+
+test('trash panel groups a session family under its root: children are read-only and actions follow the family', async () => {
+  const now = Date.now()
+  const DAY = 86400000
+  const head = new MiniElement('head')
+  const body = new MiniElement('body')
+  globalThis.document = {
+    head, body,
+    createElement: tag => new MiniElement(tag),
+    createElementNS: (_ns, tag) => new MiniElement(tag),
+    addEventListener() {}, removeEventListener() {},
+  }
+  let factory = null
+  globalThis.window = { __ModuleLoader__: { load(descriptor) { factory = descriptor.factory } } }
+  const menuRegistrations = []
+  const requests = []
+  const payload = {
+    ok: true,
+    entries: [
+      { entryId: 'tr_single', sessionId: 'session-single', title: 'Alpha single', deletedAt: now + 1000, sizeBytes: 100 * 1024 },
+      { entryId: 'tr_fam_root', sessionId: 'session-family-root', title: 'Family Root', deletedAt: now, sizeBytes: 200 * 1024 },
+      { entryId: 'tr_fam_child_one', sessionId: 'session-family-child-one', title: 'Child One', deletedAt: now + 1, sizeBytes: 500 * 1024, parentSessionId: 'session-family-root' },
+      { entryId: 'tr_fam_child_two', sessionId: 'session-family-child-two', title: 'Child Two', deletedAt: now + 2, sizeBytes: 400 * 1024, parentSessionId: 'session-family-root' },
+      { entryId: 'tr_fam_grandchild', sessionId: 'session-family-grandchild', title: 'Grandchild One', deletedAt: now + 3, sizeBytes: 100 * 1024, parentSessionId: 'session-family-child-one' },
+    ],
+  }
+  globalThis.fetch = async (url, init) => {
+    let parsed = null
+    try { parsed = init?.body ? JSON.parse(init.body) : null } catch {}
+    requests.push({ url: String(url), body: parsed })
+    return { async json() { return payload } }
+  }
+  try {
+    await import('../../src/client.js?family-grouping=1')
+    const client = factory(name => {
+      if (name === 'react') return { createElement: () => null }
+      throw new Error(`unexpected require ${name}`)
+    })
+    client.apply({
+      contextMenus: { register(definition) { menuRegistrations.push(definition); return () => {} } },
+      slots: { inject(_name, generator) { for (const _ of generator()) {} }, register() { return () => {} } },
+      get(name) { return name === 'locale' ? { getLocale: () => 'en' } : undefined },
+      effect(fn) { return fn() },
+    })
+
+    const workspace = menuRegistrations.find(entry => entry.target === 'workspace')
+    workspace.resolve({ workspaceId: 'ws-1' })[0].run()
+    await new Promise(resolve => setTimeout(resolve, 20))
+
+    assert.ok(byClass(body, 'sesdel-trash-summary')[0]._text.includes('2 groups · 5 sessions · 1.3 MB'))
+    const families = byClass(body, 'sesdel-trash-family')
+    assert.equal(families.length, 2, 'five flat entries must render as two family/group cards')
+    assert.equal(byClass(body, 'sesdel-trash-row').length, 2, 'only one root row per group')
+    const titles = byClass(body, 'sesdel-trash-row-title').map(el => el._text)
+    assert.deepEqual(titles, ['Alpha single', 'Family Root'])
+
+    const familyCard = families.find(el => allElements(el).some(node => node._text === 'Family Root'))
+    assert.ok(familyCard)
+    const count = byClass(familyCard, 'sesdel-trash-family-count')[0]
+    assert.equal(count._text, '3 subagents')
+    assert.equal(byClass(familyCard, 'sesdel-trash-row-meta')[0]._text.includes('1.2 MB'), true, 'root meta uses the whole-family size')
+    assert.deepEqual(byClass(familyCard, 'sesdel-trash-child-title').map(el => el._text), ['Child One', 'Grandchild One', 'Child Two'])
+    assert.deepEqual(byClass(familyCard, 'sesdel-trash-child-tag').map(el => el._text), ['Subagent', 'Subagent', 'Subagent'])
+    assert.deepEqual(byClass(familyCard, 'sesdel-trash-child-size').map(el => el._text), ['500.0 KB', '100.0 KB', '400.0 KB'])
+    assert.equal(byClass(familyCard, 'sesdel-trash-child')[1].style.paddingLeft, '14px', 'grandchild is indented below its parent subagent')
+    for (const child of byClass(familyCard, 'sesdel-trash-child')) {
+      assert.equal(allElements(child).some(el => el.tagName === 'button'), false, 'subagent lines must not have action buttons')
+    }
+    const familyButtons = allElements(familyCard).filter(el => el.tagName === 'button')
+    assert.deepEqual(familyButtons.map(el => el._text), ['Restore all', 'Delete permanently'])
+    assert.equal(byClass(body, 'sesdel-trash-btn-primary').filter(el => el._text === 'Restore').length, 1, 'only the singleton has a plain Restore')
+
+    // --- search inside the family ---
+    const search = byClass(body, 'sesdel-trash-search')[0]
+    const results = byClass(body, 'sesdel-trash-results')[0]
+    search.value = 'grandchild one'
+    search.trigger('input')
+    assert.deepEqual(byClass(body, 'sesdel-trash-row-title').map(el => el._text), ['Family Root'], 'matching a subagent shows its parent card')
+    assert.equal(byClass(body, 'sesdel-trash-child').length, 3, 'whole family is shown with the match')
+    assert.equal(results.children[0]._text, '1 of 2 shown')
+    byClass(body, 'sesdel-trash-linkbtn')[0].trigger('click')
+    assert.equal(byClass(body, 'sesdel-trash-row').length, 2)
+
+    // --- family-size filter and sort ---
+    const chip = label => allElements(body).find(el => el.tagName === 'button' && el._text === label)
+    chip('Large 1 MB+').trigger('click')
+    assert.deepEqual(byClass(body, 'sesdel-trash-row-title').map(el => el._text), ['Family Root'], 'Large filter uses family total, not root alone')
+    byClass(body, 'sesdel-trash-linkbtn')[0].trigger('click')
+    const select = byClass(body, 'sesdel-trash-select')[0]
+    select.value = 'largest'
+    select.trigger('change')
+    assert.deepEqual(byClass(body, 'sesdel-trash-row-title').map(el => el._text), ['Family Root', 'Alpha single'], 'Largest sort uses family total')
+    byClass(body, 'sesdel-trash-linkbtn')[0].trigger('click')
+
+    // --- restore all sends only the root entry id; host expands the family ---
+    const freshFamily = byClass(body, 'sesdel-trash-family').find(el => allElements(el).some(node => node._text === 'Family Root'))
+    allElements(freshFamily).find(el => el.tagName === 'button' && el._text === 'Restore all').trigger('click')
+    await new Promise(resolve => setTimeout(resolve, 10))
+    const restoreRequest = requests.find(request => request.body && Array.isArray(request.body.entryIds) && request.body.entryIds.includes('tr_fam_root'))
+    assert.ok(restoreRequest, 'Restore all must call the API')
+    assert.deepEqual(restoreRequest.body.entryIds, ['tr_fam_root'])
+    assert.equal(requests.some(request => request.body && request.body.entryIds && request.body.entryIds.includes('tr_fam_child_one')), false)
+
+    // --- delete permanently confirmation names the family impact ---
+    const currentFamily = byClass(body, 'sesdel-trash-family').find(el => allElements(el).some(node => node._text === 'Family Root'))
+    allElements(currentFamily).find(el => el.tagName === 'button' && el._text === 'Delete permanently').trigger('click')
+    const confirmBody = byClass(body, 'sesdel-trash-body')[0]
+    assert.ok(confirmBody)
+    assert.ok(confirmBody._text.includes('Permanently delete “Family Root” and its 3 subagent sessions from the trash?'))
   } finally {
     delete globalThis.window
     delete globalThis.document

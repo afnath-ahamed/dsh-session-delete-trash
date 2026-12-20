@@ -1,0 +1,52 @@
+/**
+ * Resolve trash entries to complete session families.
+ *
+ * A family is linked only through the persisted `parentSessionId` references:
+ * parent -> subagent -> grandchild. Restore, undo and purge use this helper so
+ * a caller that names one member (normally the root) always acts on the whole
+ * family and can never leave half a family in the trash.
+ *
+ * @param {object[]} entries - current trash manifest entries.
+ * @param {object[]} selectedEntries - entries already validated by the caller.
+ * @returns {object[]} deduplicated members, each family's root before its descendants.
+ */
+export function expandTrashFamilies(entries, selectedEntries) {
+  const bySession = new Map()
+  for (const entry of entries) {
+    if (!bySession.has(entry.sessionId)) bySession.set(entry.sessionId, entry)
+  }
+
+  function findRoot(entry) {
+    let current = entry
+    const seen = new Set()
+    while (current.parentSessionId && bySession.has(current.parentSessionId) && !seen.has(current.entryId)) {
+      seen.add(current.entryId)
+      const parent = bySession.get(current.parentSessionId)
+      if (parent.entryId === current.entryId) break
+      current = parent
+    }
+    return current
+  }
+
+  const selectedRoots = new Map()
+  for (const entry of selectedEntries) {
+    const root = findRoot(entry)
+    selectedRoots.set(root.entryId, root)
+  }
+
+  const members = new Map()
+  for (const root of selectedRoots.values()) {
+    if (members.has(root.entryId)) continue
+    members.set(root.entryId, root)
+    const queue = [root]
+    while (queue.length > 0) {
+      const parent = queue.shift()
+      for (const entry of entries) {
+        if (entry.parentSessionId !== parent.sessionId || members.has(entry.entryId)) continue
+        members.set(entry.entryId, entry)
+        queue.push(entry)
+      }
+    }
+  }
+  return [...members.values()]
+}
