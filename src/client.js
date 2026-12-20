@@ -42,6 +42,9 @@ window.__ModuleLoader__.load({
       '.sesdel-trash-progress{display:flex;align-items:center;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#666);margin:0;}',
       '.sesdel-trash-spinner{display:inline-block;flex:0 0 auto;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sesdel-trash-spin .7s linear infinite;margin-right:8px;}',
       '@keyframes sesdel-trash-spin{to{transform:rotate(360deg);}}',
+      '.sesdel-trash-skeleton{display:flex;flex-direction:column;gap:8px;margin-top:12px;}',
+      '.sesdel-trash-skel-row{height:44px;border-radius:8px;border:1px solid var(--dsw-alias-border-l,rgba(0,0,0,.1));background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.06));animation:sesdel-trash-pulse 1.2s ease-in-out infinite;}',
+      '@keyframes sesdel-trash-pulse{0%,100%{opacity:.5}50%{opacity:1}}',
     ].join('\n')
 
     const DICT = {
@@ -266,6 +269,7 @@ window.__ModuleLoader__.load({
       }
 
       let currentClose = null
+      let trashCache = null
 
       function openModal(cfg) {
         if (currentClose !== null) currentClose()
@@ -460,6 +464,7 @@ window.__ModuleLoader__.load({
               return
             }
             modal.setTitle(t('delTitle'))
+            trashCache = null
             modal.setBody(t('delDone', title, formatBytes(res.totalBytes)))
             modal.setError('')
             modal.setButtons([
@@ -475,6 +480,7 @@ window.__ModuleLoader__.load({
                     modal.setButtons([{ label: t('close'), onClick: () => modal.close(), focus: true }])
                     return
                   }
+                  trashCache = null
                   modal.setBody(t('undoDone', title))
                   modal.setButtons([{ label: t('close'), primary: true, onClick: () => modal.close(), focus: true }])
                 },
@@ -489,98 +495,134 @@ window.__ModuleLoader__.load({
         })
       }
 
+      function renderTrashEntries(modal, entries, refresh) {
+        while (modal.body.firstChild !== null) modal.body.removeChild(modal.body.firstChild)
+        if (entries.length === 0) {
+          modal.body.textContent = t('trashEmpty')
+          modal.setButtons([{ label: t('close'), onClick: () => modal.close() }])
+          return
+        }
+        const list = document.createElement('div')
+        list.className = 'sesdel-trash-list'
+        for (const entry of entries) {
+          const row = document.createElement('div')
+          row.className = 'sesdel-trash-row'
+          const info = document.createElement('div')
+          info.className = 'sesdel-trash-row-info'
+          const name = document.createElement('div')
+          name.className = 'sesdel-trash-row-title'
+          name.textContent = (entry.title !== undefined && entry.title !== '') ? entry.title : entry.sessionId
+          const meta = document.createElement('div')
+          meta.className = 'sesdel-trash-row-meta'
+          meta.textContent = `${formatDate(entry.deletedAt)} · ${formatBytes(entry.sizeBytes)}`
+          info.appendChild(name)
+          info.appendChild(meta)
+          const actions = document.createElement('div')
+          actions.className = 'sesdel-trash-row-actions'
+
+          const restoreButton = document.createElement('button')
+          restoreButton.type = 'button'
+          restoreButton.className = 'sesdel-trash-btn'
+          restoreButton.textContent = t('restore')
+          restoreButton.addEventListener('click', async () => {
+            restoreButton.disabled = true
+            const restored = await callApi('restore', { entryIds: [entry.entryId] })
+            if (!restored.ok) {
+              restoreButton.disabled = false
+              modal.setError(messageFor(restored))
+              return
+            }
+            modal.setError('')
+            await refresh()
+          })
+          actions.appendChild(restoreButton)
+
+          const purgeButton = document.createElement('button')
+          purgeButton.type = 'button'
+          purgeButton.className = 'sesdel-trash-btn sesdel-trash-btn-primary sesdel-trash-btn-danger'
+          purgeButton.textContent = t('deleteForever')
+          purgeButton.addEventListener('click', () => {
+            openConfirm({
+              title: t('purgeTitle'),
+              body: t('purgeBody', (entry.title !== undefined && entry.title !== '') ? entry.title : entry.sessionId),
+              confirmLabel: t('deleteForever'),
+              run: () => callApi('purge', { entryIds: [entry.entryId] }),
+              onSuccess: result => {
+                trashCache = null
+                openTrashPanel()
+              },
+            })
+          })
+          actions.appendChild(purgeButton)
+
+          row.appendChild(info)
+          row.appendChild(actions)
+          list.appendChild(row)
+        }
+        modal.body.appendChild(list)
+        modal.setButtons([
+          { label: t('close'), onClick: () => modal.close() },
+          {
+            label: t('emptyTrash'), primary: true, danger: true,
+            onClick: () => {
+              openConfirm({
+                title: t('purgeTitle'),
+                body: t('purgeAllBody'),
+                confirmLabel: t('emptyTrash'),
+                run: () => callApi('purge', { all: true }),
+                onSuccess: result => { trashCache = null; openTrashPanel() },
+              })
+            },
+          },
+        ])
+      }
+
+      function renderTrashPending(modal) {
+        const body = modal.body
+        while (body.firstChild !== null) body.removeChild(body.firstChild)
+        const progress = document.createElement('div')
+        progress.className = 'sesdel-trash-progress'
+        progress.setAttribute('role', 'status')
+        const spinner = document.createElement('span')
+        spinner.className = 'sesdel-trash-spinner'
+        const label = document.createElement('span')
+        label.textContent = t('loading')
+        progress.appendChild(spinner)
+        progress.appendChild(label)
+        body.appendChild(progress)
+        const skeleton = document.createElement('div')
+        skeleton.className = 'sesdel-trash-skeleton'
+        skeleton.setAttribute('aria-hidden', 'true')
+        for (let index = 0; index < 3; index += 1) {
+          const row = document.createElement('div')
+          row.className = 'sesdel-trash-skel-row'
+          skeleton.appendChild(row)
+        }
+        body.appendChild(skeleton)
+      }
+
       async function openTrashPanel() {
-        const modal = openModal({ title: t('trashTitle'), body: t('loading') })
+        const modal = openModal({ title: t('trashTitle') })
         modal.setButtons([{ label: t('close'), onClick: () => modal.close() }])
 
         const refresh = async () => {
           const res = await callApi('list', {})
           if (!res.ok) {
             modal.setError(messageFor(res))
-            modal.setBody('')
+            if (trashCache === null) modal.setBody('')
             return
           }
           modal.setError('')
           const entries = Array.isArray(res.entries) ? res.entries : []
-          while (modal.body.firstChild !== null) modal.body.removeChild(modal.body.firstChild)
-          if (entries.length === 0) {
-            modal.body.textContent = t('trashEmpty')
-            modal.setButtons([{ label: t('close'), onClick: () => modal.close() }])
-            return
-          }
-          const list = document.createElement('div')
-          list.className = 'sesdel-trash-list'
-          for (const entry of entries) {
-            const row = document.createElement('div')
-            row.className = 'sesdel-trash-row'
-            const info = document.createElement('div')
-            info.className = 'sesdel-trash-row-info'
-            const name = document.createElement('div')
-            name.className = 'sesdel-trash-row-title'
-            name.textContent = (entry.title !== undefined && entry.title !== '') ? entry.title : entry.sessionId
-            const meta = document.createElement('div')
-            meta.className = 'sesdel-trash-row-meta'
-            meta.textContent = `${formatDate(entry.deletedAt)} · ${formatBytes(entry.sizeBytes)}`
-            info.appendChild(name)
-            info.appendChild(meta)
-            const actions = document.createElement('div')
-            actions.className = 'sesdel-trash-row-actions'
-
-            const restoreButton = document.createElement('button')
-            restoreButton.type = 'button'
-            restoreButton.className = 'sesdel-trash-btn'
-            restoreButton.textContent = t('restore')
-            restoreButton.addEventListener('click', async () => {
-              restoreButton.disabled = true
-              const restored = await callApi('restore', { entryIds: [entry.entryId] })
-              if (!restored.ok) {
-                restoreButton.disabled = false
-                modal.setError(messageFor(restored))
-                return
-              }
-              await refresh()
-            })
-            actions.appendChild(restoreButton)
-
-            const purgeButton = document.createElement('button')
-            purgeButton.type = 'button'
-            purgeButton.className = 'sesdel-trash-btn sesdel-trash-btn-primary sesdel-trash-btn-danger'
-            purgeButton.textContent = t('deleteForever')
-            purgeButton.addEventListener('click', () => {
-              openConfirm({
-                title: t('purgeTitle'),
-                body: t('purgeBody', (entry.title !== undefined && entry.title !== '') ? entry.title : entry.sessionId),
-                confirmLabel: t('deleteForever'),
-                run: () => callApi('purge', { entryIds: [entry.entryId] }),
-                onSuccess: result => {
-                  openTrashPanel()
-                },
-              })
-            })
-            actions.appendChild(purgeButton)
-
-            row.appendChild(info)
-            row.appendChild(actions)
-            list.appendChild(row)
-          }
-          modal.body.appendChild(list)
-          modal.setButtons([
-            { label: t('close'), onClick: () => modal.close() },
-            {
-              label: t('emptyTrash'), primary: true, danger: true,
-              onClick: () => {
-                openConfirm({
-                  title: t('purgeTitle'),
-                  body: t('purgeAllBody'),
-                  confirmLabel: t('emptyTrash'),
-                  run: () => callApi('purge', { all: true }),
-                  onSuccess: result => { openTrashPanel() },
-                })
-              },
-            },
-          ])
+          trashCache = entries
+          renderTrashEntries(modal, entries, refresh)
         }
 
+        if (trashCache !== null) {
+          renderTrashEntries(modal, trashCache, refresh)
+        } else {
+          renderTrashPending(modal)
+        }
         await refresh()
       }
 
