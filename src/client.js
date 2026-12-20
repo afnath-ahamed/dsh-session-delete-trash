@@ -634,7 +634,7 @@ window.__ModuleLoader__.load({
         modal.setButtons([
           { label: t('close'), onClick: () => modal.close() },
           {
-            label: t('emptyTrash'), subtleDanger: true,
+            label: t('emptyTrash'), primary: true, danger: true,
             onClick: () => {
               openConfirm({
                 title: t('purgeTitle'),

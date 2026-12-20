@@ -109,7 +109,7 @@ test('trash panel renders header summary, row icon, short id, safe action hierar
       assert.equal(button.className, 'sesdel-trash-btn sesdel-trash-btn-quiet-danger')
     }
     const emptyButton = buttons.find(button => button._text === 'Empty trash…')
-    assert.equal(emptyButton.className, 'sesdel-trash-btn sesdel-trash-btn-quiet-danger')
+    assert.equal(emptyButton.className, 'sesdel-trash-btn sesdel-trash-btn-primary sesdel-trash-btn-danger')
     const closeButton = buttons.find(button => button._text === 'Close')
     assert.equal(closeButton.className, 'sesdel-trash-btn')
 
