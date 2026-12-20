@@ -107,18 +107,17 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
     assert.equal(rows.length, 4)
     assert.deepEqual(titles(body), ['Zeta planning', 'Greeting', 'Alpha notes', 'Greeting'])
     for (const row of rows) {
-      const inside = allElements(row)
+      const inside = allElements(row.parentNode)
       const icon = inside.find(el => el.className === 'sesdel-trash-row-icon')
       assert.ok(icon, 'each row needs an icon tile')
       assert.equal(icon.children[0].tagName, 'svg')
       assert.equal(icon.children[0].children.length, 5)
       const title = inside.find(el => el.className === 'sesdel-trash-row-title')
       assert.ok(title.title.startsWith('session-'))
-      const idValue = inside.find(el => el.className === 'sesdel-trash-row-id-value')
-      assert.ok(idValue, 'short session id needs its own dedicated line')
-      assert.match(idValue._text, /^…[0-9a-f]{8}$/)
-      const idLine = inside.find(el => el.className === 'sesdel-trash-row-id')
-      assert.ok(idLine.title.startsWith('session-'), 'full session id stays available on hover')
+      const idValue = inside.find(el => el.className === 'sesdel-trash-idline-value')
+      assert.ok(idValue, 'session id needs its own dedicated line')
+      assert.equal(idValue._text, title.title, 'dedicated ID line must show the exact full session id')
+      assert.equal(idValue._text.startsWith('…'), false)
       const meta = inside.find(el => el.className === 'sesdel-trash-row-meta')._text
       assert.equal(meta.includes(idValue._text), false, 'session id must not share the clipped date/size line')
     }
@@ -190,11 +189,11 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
 
     chip('Older than 30 days').trigger('click')
     assert.deepEqual(titles(body), ['Greeting'])
-    assert.equal(byClass(body, 'sesdel-trash-row-id-value')[0]._text, '…77776666')
+    assert.equal(byClass(body, 'sesdel-trash-idline-value')[0]._text, 'session-9999888877776666')
 
     chip('Large 1 MB+').trigger('click')
     assert.deepEqual(titles(body), ['Greeting'])
-    assert.equal(byClass(body, 'sesdel-trash-row-id-value')[0]._text, '…34567890')
+    assert.equal(byClass(body, 'sesdel-trash-idline-value')[0]._text, 'session-abcdef1234567890')
 
     chip('All').trigger('click')
     assert.equal(byClass(body, 'sesdel-trash-row').length, 4)
@@ -230,7 +229,7 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
     assert.deepEqual(titles(body), ['Greeting', 'Greeting'])
     chip('Older than 30 days').trigger('click')
     assert.equal(titles(body).length, 1)
-    assert.equal(byClass(body, 'sesdel-trash-row-id-value')[0]._text, '…77776666')
+    assert.equal(byClass(body, 'sesdel-trash-idline-value')[0]._text, 'session-9999888877776666')
     clearButton.trigger('click')
     assert.equal(search.value, '')
     assert.equal(select.value, 'newest')
@@ -316,6 +315,7 @@ test('trash panel groups a session family under its root: children are read-only
     assert.ok(familyCard)
     const count = byClass(familyCard, 'sesdel-trash-family-count')[0]
     assert.equal(count._text, '3 subagents')
+    assert.equal(byClass(familyCard, 'sesdel-trash-idline-value')[0]._text, 'session-family-root')
     assert.equal(byClass(familyCard, 'sesdel-trash-row-meta')[0]._text.includes('1.2 MB'), true, 'root meta uses the whole-family size')
     assert.deepEqual(byClass(familyCard, 'sesdel-trash-child-title').map(el => el._text), ['Child One', 'Grandchild One', 'Child Two'])
     assert.deepEqual(byClass(familyCard, 'sesdel-trash-child-tag').map(el => el._text), ['Subagent', 'Subagent', 'Subagent'])

@@ -34,9 +34,9 @@ window.__ModuleLoader__.load({
       '.sesdel-trash-row-info{flex:1 1 auto;min-width:0;font-size:12px;line-height:17px;}',
       '.sesdel-trash-row-title{flex:1 1 auto;min-width:0;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
       '.sesdel-trash-row-meta{color:var(--dsw-alias-label-secondary,#666);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
-      '.sesdel-trash-row-id{display:flex;align-items:center;gap:4px;min-width:0;margin-top:1px;font-size:10px;line-height:15px;white-space:nowrap;}',
-      '.sesdel-trash-row-id-label{flex:0 0 auto;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--dsw-alias-label-secondary,#777);}',
-      '.sesdel-trash-row-id-value{flex:0 0 auto;font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:11px;letter-spacing:.02em;color:var(--dsw-alias-label-primary,#bbb);}',
+      '.sesdel-trash-idline{display:flex;align-items:baseline;gap:6px;min-width:0;padding:0 12px 10px 56px;font-size:10px;line-height:15px;white-space:nowrap;}',
+      '.sesdel-trash-idline-label{flex:0 0 auto;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--dsw-alias-label-secondary,#777);}',
+      '.sesdel-trash-idline-value{flex:0 1 auto;min-width:0;font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:11px;letter-spacing:.02em;color:var(--dsw-alias-label-primary,#bbb);white-space:normal;overflow-wrap:anywhere;}',
       '.sesdel-trash-row-actions{display:grid;grid-template-columns:88px 140px;gap:6px;flex:0 0 auto;}',
       '.sesdel-trash-row-actions .sesdel-trash-btn{box-sizing:border-box;min-width:0;width:100%;padding:0 6px;white-space:nowrap;}',
       '.sesdel-trash-titleline{display:flex;align-items:center;gap:8px;min-width:0;}',
@@ -251,11 +251,6 @@ window.__ModuleLoader__.load({
       } catch {
         return String(milliseconds)
       }
-    }
-
-    function shortSessionId(id) {
-      if (typeof id !== 'string' || id === '') return ''
-      return id.length > 12 ? '…' + id.slice(-8) : id
     }
 
     function domGlyph(paths) {
@@ -870,21 +865,6 @@ window.__ModuleLoader__.load({
           meta.textContent = t('trashMeta', formatDate(entry.deletedAt), formatBytes(group.totalBytes))
           info.appendChild(titleLine)
           info.appendChild(meta)
-          const shortId = shortSessionId(entry.sessionId)
-          if (shortId !== '') {
-            const idLine = document.createElement('div')
-            idLine.className = 'sesdel-trash-row-id'
-            idLine.title = entry.sessionId || ''
-            const idLabel = document.createElement('span')
-            idLabel.className = 'sesdel-trash-row-id-label'
-            idLabel.textContent = t('sessionIdLabel')
-            const idValue = document.createElement('span')
-            idValue.className = 'sesdel-trash-row-id-value'
-            idValue.textContent = shortId
-            idLine.appendChild(idLabel)
-            idLine.appendChild(idValue)
-            info.appendChild(idLine)
-          }
           const actions = document.createElement('div')
           actions.className = 'sesdel-trash-row-actions'
 
@@ -927,6 +907,19 @@ window.__ModuleLoader__.load({
           row.appendChild(info)
           row.appendChild(actions)
           family.appendChild(row)
+          if (typeof entry.sessionId === 'string' && entry.sessionId !== '') {
+            const idLine = document.createElement('div')
+            idLine.className = 'sesdel-trash-idline'
+            const idLabel = document.createElement('span')
+            idLabel.className = 'sesdel-trash-idline-label'
+            idLabel.textContent = t('sessionIdLabel')
+            const idValue = document.createElement('span')
+            idValue.className = 'sesdel-trash-idline-value'
+            idValue.textContent = entry.sessionId
+            idLine.appendChild(idLabel)
+            idLine.appendChild(idValue)
+            family.appendChild(idLine)
+          }
           if (hasChildren) {
             const children = document.createElement('div')
             children.className = 'sesdel-trash-children'
