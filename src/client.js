@@ -19,7 +19,7 @@ window.__ModuleLoader__.load({
       '.sesdel-trash-title{font-size:16px;font-weight:600;margin:0 0 8px;}',
       '.sesdel-trash-body{font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary,#555);margin:0;white-space:pre-wrap;word-break:break-word;}',
       '.sesdel-trash-error{font-size:12px;line-height:18px;color:var(--dsw-alias-state-error-primary,#d92d20);margin:8px 0 0;white-space:pre-wrap;}',
-      '.sesdel-trash-footer{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid var(--dsw-alias-border-l,rgba(0,0,0,.1));}',
+      '.sesdel-trash-footer{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.25));}',
       '.sesdel-trash-btn{min-width:76px;height:30px;padding:0 12px;border-radius:8px;font-size:13px;cursor:pointer;border:1px solid var(--dsw-alias-border-l,rgba(9,9,11,.2));background:transparent;color:inherit;}',
       '.sesdel-trash-btn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.05));}',
       '.sesdel-trash-btn:disabled{opacity:.55;cursor:default;}',
@@ -61,12 +61,19 @@ window.__ModuleLoader__.load({
       '.sesdel-trash-linkbtn:hover{text-decoration:underline;}',
       '.sesdel-trash-noresults{padding:14px 8px 6px;text-align:center;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#777);}',
       '.sesdel-trash-noresults-title{font-size:13px;font-weight:600;color:var(--dsw-alias-label-primary,#ddd);margin-bottom:2px;}',
-      '.sesdel-trash-card{border:1px solid var(--dsw-alias-border-l,rgba(0,0,0,.12));border-radius:10px;padding:12px 14px;margin:4px 0 14px;}',
+      '.sesdel-trash-card{border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.32));border-radius:10px;padding:14px 16px;margin:4px 0 14px;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.08));}',
       '.sesdel-trash-eyebrow{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dsw-alias-label-secondary,#666);margin:0 0 4px;}',
-      '.sesdel-trash-session{font-size:15px;font-weight:600;line-height:22px;color:var(--dsw-alias-label-primary,#1a1a1a);word-break:break-word;margin:0 0 6px;}',
-      '.sesdel-trash-meta{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#666);}',
-      '.sesdel-trash-note{font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary,#555);margin:0 0 8px;}',
-      '.sesdel-trash-note:last-child{margin-bottom:0;}',
+      '.sesdel-trash-session{font-size:16px;font-weight:600;line-height:23px;color:var(--dsw-alias-label-primary,#1a1a1a);word-break:break-word;margin:0 0 2px;}',
+      '.sesdel-trash-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.25));}',
+      '.sesdel-trash-stat{min-width:0;}',
+      '.sesdel-trash-stat-label{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dsw-alias-label-secondary,#777);margin-bottom:2px;}',
+      '.sesdel-trash-stat-value{font-size:13px;font-weight:600;line-height:18px;color:var(--dsw-alias-label-primary,#eee);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+      '.sesdel-trash-note{font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary,#555);margin:0 0 12px;}',
+      '.sesdel-trash-callout{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;border:1px solid rgba(245,158,11,.35);background:rgba(245,158,11,.10);margin:0 0 4px;}',
+      '.sesdel-trash-callout-icon{flex:0 0 18px;width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;line-height:1;color:#f59e0b;background:rgba(245,158,11,.18);margin-top:1px;}',
+      '.sesdel-trash-callout-text{min-width:0;}',
+      '.sesdel-trash-callout-title{font-size:12px;font-weight:600;line-height:18px;color:var(--dsw-alias-label-primary,#eee);margin:0 0 2px;}',
+      '.sesdel-trash-callout-body{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#aaa);}',
       '.sesdel-trash-progress{display:flex;align-items:center;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#666);margin:0;}',
       '.sesdel-trash-spinner{display:inline-block;flex:0 0 auto;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sesdel-trash-spin .7s linear infinite;margin-right:8px;}',
       '@keyframes sesdel-trash-spin{to{transform:rotate(360deg);}}',
@@ -82,9 +89,12 @@ window.__ModuleLoader__.load({
         delTitle: 'Move session to trash',
         measuring: 'Measuring the session…',
         sessionLabel: 'Session',
-        meta: (bytes, sessions, files) => `${bytes} · ${sessions} ${sessions === 1 ? 'session' : 'sessions'} · ${files} ${files === 1 ? 'file' : 'files'}`,
-        delNote: 'It moves to Trash and leaves the sidebar. You can restore it from Trash, or with Undo right after.',
-        descendantsNote: n => `Also moves ${n} subagent ${n === 1 ? 'session' : 'sessions'} in this family. Forks are not included.`,
+        statSize: 'Total size', statSessions: 'Sessions', statFiles: 'Files',
+        delNote: count => count === 1
+          ? 'This session moves to Trash and disappears from the sidebar. You can restore it from Trash, or with Undo right after.'
+          : `These ${count} sessions move to Trash together. You can restore them from Trash, or with Undo right after.`,
+        familyTitle: n => `Includes ${n} subagent ${n === 1 ? 'session' : 'sessions'}`,
+        familyBody: 'Part of this session’s subagent family. Forks are not included and will stay in the sidebar.',
         cannotDelete: 'This session cannot be moved right now.',
         cancel: 'Cancel', close: 'Close', moveToTrash: 'Move to trash', tryAgain: 'Try again', undo: 'Undo', working: 'Working…',
         delDone: (title, bytes) => `“${title}” was moved to the trash (${bytes}).`,
@@ -130,9 +140,12 @@ window.__ModuleLoader__.load({
         delTitle: '把会话移入回收站',
         measuring: '正在测量会话…',
         sessionLabel: '会话',
-        meta: (bytes, sessions, files) => `${bytes} · ${sessions} 个会话 · ${files} 个文件`,
-        delNote: '会话将移入回收站并从侧栏消失。可在回收站中恢复；刚移动后也可点击「撤销」。',
-        descendantsNote: n => `同时移入同一家族中的 ${n} 个子代理会话；分支（fork）不包含在内。`,
+        statSize: '总大小', statSessions: '会话', statFiles: '文件',
+        delNote: count => count === 1
+          ? '该会话将移入回收站并从侧栏消失。可在回收站中恢复，或刚移动后点击「撤销」。'
+          : `这 ${count} 个会话将一起移入回收站。可在回收站中恢复，或刚移动后点击「撤销」。`,
+        familyTitle: n => `包含 ${n} 个子代理会话`,
+        familyBody: '它们属于该会话的子代理家族，将一起移动；此对话的分支（fork）不受影响，会留在侧栏。',
         cannotDelete: '当前无法移动这个会话。',
         cancel: '取消', close: '关闭', moveToTrash: '移入回收站', tryAgain: '重试', undo: '撤销', working: '处理中…',
         delDone: (title, bytes) => `“${title}”已移入回收站（${bytes}）。`,
@@ -487,25 +500,57 @@ window.__ModuleLoader__.load({
         name.textContent = title
         name.title = title
 
-        const meta = document.createElement('div')
-        meta.className = 'sesdel-trash-meta'
-        meta.textContent = t('meta', formatBytes(est.bytes), est.targetCount, est.files)
+        const stats = document.createElement('div')
+        stats.className = 'sesdel-trash-stats'
+        for (const [labelKey, value] of [
+          ['statSize', formatBytes(est.bytes)],
+          ['statSessions', String(est.targetCount)],
+          ['statFiles', String(est.files)],
+        ]) {
+          const stat = document.createElement('div')
+          stat.className = 'sesdel-trash-stat'
+          const label = document.createElement('div')
+          label.className = 'sesdel-trash-stat-label'
+          label.textContent = t(labelKey)
+          const display = document.createElement('div')
+          display.className = 'sesdel-trash-stat-value'
+          display.textContent = value
+          stat.appendChild(label)
+          stat.appendChild(display)
+          stats.appendChild(stat)
+        }
         card.appendChild(eyebrow)
         card.appendChild(name)
-        card.appendChild(meta)
+        card.appendChild(stats)
         body.appendChild(card)
 
         const note = document.createElement('div')
         note.className = 'sesdel-trash-note'
-        note.textContent = t('delNote')
+        note.textContent = t('delNote', est.targetCount)
         body.appendChild(note)
 
         const descendants = Array.isArray(est.descendants) ? est.descendants : []
         if (descendants.length > 0) {
-          const family = document.createElement('div')
-          family.className = 'sesdel-trash-note'
-          family.textContent = t('descendantsNote', descendants.length)
-          body.appendChild(family)
+          const callout = document.createElement('div')
+          callout.className = 'sesdel-trash-callout'
+          callout.setAttribute('role', 'note')
+          const icon = document.createElement('span')
+          icon.className = 'sesdel-trash-callout-icon'
+          icon.setAttribute('aria-hidden', 'true')
+          icon.textContent = '!'
+          const text = document.createElement('div')
+          text.className = 'sesdel-trash-callout-text'
+          const titleEl = document.createElement('div')
+          titleEl.className = 'sesdel-trash-callout-title'
+          titleEl.textContent = t('familyTitle', descendants.length)
+          const bodyEl = document.createElement('div')
+          bodyEl.className = 'sesdel-trash-callout-body'
+          bodyEl.textContent = t('familyBody')
+          text.appendChild(titleEl)
+          text.appendChild(bodyEl)
+          callout.appendChild(icon)
+          callout.appendChild(text)
+          body.appendChild(callout)
         }
       }
 
