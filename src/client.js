@@ -34,6 +34,9 @@ window.__ModuleLoader__.load({
       '.sesdel-trash-row-info{flex:1 1 auto;min-width:0;font-size:12px;line-height:17px;}',
       '.sesdel-trash-row-title{flex:1 1 auto;min-width:0;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
       '.sesdel-trash-row-meta{color:var(--dsw-alias-label-secondary,#666);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+      '.sesdel-trash-row-id{display:flex;align-items:center;gap:4px;min-width:0;margin-top:1px;font-size:10px;line-height:15px;white-space:nowrap;}',
+      '.sesdel-trash-row-id-label{flex:0 0 auto;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--dsw-alias-label-secondary,#777);}',
+      '.sesdel-trash-row-id-value{flex:0 0 auto;font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:11px;letter-spacing:.02em;color:var(--dsw-alias-label-primary,#bbb);}',
       '.sesdel-trash-row-actions{display:grid;grid-template-columns:88px 140px;gap:6px;flex:0 0 auto;}',
       '.sesdel-trash-row-actions .sesdel-trash-btn{box-sizing:border-box;min-width:0;width:100%;padding:0 6px;white-space:nowrap;}',
       '.sesdel-trash-titleline{display:flex;align-items:center;gap:8px;min-width:0;}',
@@ -115,7 +118,8 @@ window.__ModuleLoader__.load({
           ? `${sessions} ${sessions === 1 ? 'session' : 'sessions'} · ${bytes}`
           : `${groups} ${groups === 1 ? 'group' : 'groups'} · ${sessions} sessions · ${bytes}`,
         trashHint: 'Restore a session to bring it back to the sidebar. Deleting permanently cannot be undone.',
-        trashMeta: (date, bytes, shortId) => `${date} · ${bytes}${shortId ? ' · ' + shortId : ''}`,
+        trashMeta: (date, bytes) => `${date} · ${bytes}`,
+        sessionIdLabel: 'ID',
         subagentCount: n => `${n} subagent${n === 1 ? '' : 's'}`,
         subagentTag: 'Subagent',
         trashEmptyTitle: 'Trash is empty',
@@ -171,7 +175,8 @@ window.__ModuleLoader__.load({
           ? `${sessions} 个会话 · ${bytes}`
           : `${groups} 组 · ${sessions} 个会话 · ${bytes}`,
         trashHint: '恢复会把会话放回侧栏；彻底删除后无法撤销。',
-        trashMeta: (date, bytes, shortId) => `${date} · ${bytes}${shortId ? ' · ' + shortId : ''}`,
+        trashMeta: (date, bytes) => `${date} · ${bytes}`,
+        sessionIdLabel: 'ID',
         subagentCount: n => `${n} 个子代理`,
         subagentTag: '子代理',
         trashEmptyTitle: '回收站是空的',
@@ -862,9 +867,24 @@ window.__ModuleLoader__.load({
           }
           const meta = document.createElement('div')
           meta.className = 'sesdel-trash-row-meta'
-          meta.textContent = t('trashMeta', formatDate(entry.deletedAt), formatBytes(group.totalBytes), shortSessionId(entry.sessionId))
+          meta.textContent = t('trashMeta', formatDate(entry.deletedAt), formatBytes(group.totalBytes))
           info.appendChild(titleLine)
           info.appendChild(meta)
+          const shortId = shortSessionId(entry.sessionId)
+          if (shortId !== '') {
+            const idLine = document.createElement('div')
+            idLine.className = 'sesdel-trash-row-id'
+            idLine.title = entry.sessionId || ''
+            const idLabel = document.createElement('span')
+            idLabel.className = 'sesdel-trash-row-id-label'
+            idLabel.textContent = t('sessionIdLabel')
+            const idValue = document.createElement('span')
+            idValue.className = 'sesdel-trash-row-id-value'
+            idValue.textContent = shortId
+            idLine.appendChild(idLabel)
+            idLine.appendChild(idValue)
+            info.appendChild(idLine)
+          }
           const actions = document.createElement('div')
           actions.className = 'sesdel-trash-row-actions'
 

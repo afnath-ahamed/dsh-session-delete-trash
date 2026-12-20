@@ -114,8 +114,13 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
       assert.equal(icon.children[0].children.length, 5)
       const title = inside.find(el => el.className === 'sesdel-trash-row-title')
       assert.ok(title.title.startsWith('session-'))
+      const idValue = inside.find(el => el.className === 'sesdel-trash-row-id-value')
+      assert.ok(idValue, 'short session id needs its own dedicated line')
+      assert.match(idValue._text, /^…[0-9a-f]{8}$/)
+      const idLine = inside.find(el => el.className === 'sesdel-trash-row-id')
+      assert.ok(idLine.title.startsWith('session-'), 'full session id stays available on hover')
       const meta = inside.find(el => el.className === 'sesdel-trash-row-meta')._text
-      assert.match(meta, /…[0-9a-f]{8}/)
+      assert.equal(meta.includes(idValue._text), false, 'session id must not share the clipped date/size line')
     }
     const buttons = allElements(body).filter(el => el.tagName === 'button')
     const restoreButtons = buttons.filter(button => button._text === 'Restore')
@@ -185,11 +190,11 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
 
     chip('Older than 30 days').trigger('click')
     assert.deepEqual(titles(body), ['Greeting'])
-    assert.equal(byClass(body, 'sesdel-trash-row-meta')[0]._text.includes('…77776666'), true)
+    assert.equal(byClass(body, 'sesdel-trash-row-id-value')[0]._text, '…77776666')
 
     chip('Large 1 MB+').trigger('click')
     assert.deepEqual(titles(body), ['Greeting'])
-    assert.equal(byClass(body, 'sesdel-trash-row-meta')[0]._text.includes('…34567890'), true)
+    assert.equal(byClass(body, 'sesdel-trash-row-id-value')[0]._text, '…34567890')
 
     chip('All').trigger('click')
     assert.equal(byClass(body, 'sesdel-trash-row').length, 4)
@@ -225,7 +230,7 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
     assert.deepEqual(titles(body), ['Greeting', 'Greeting'])
     chip('Older than 30 days').trigger('click')
     assert.equal(titles(body).length, 1)
-    assert.equal(byClass(body, 'sesdel-trash-row-meta')[0]._text.includes('…77776666'), true)
+    assert.equal(byClass(body, 'sesdel-trash-row-id-value')[0]._text, '…77776666')
     clearButton.trigger('click')
     assert.equal(search.value, '')
     assert.equal(select.value, 'newest')
