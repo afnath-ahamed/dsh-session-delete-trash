@@ -24,13 +24,21 @@ window.__ModuleLoader__.load({
       '.sesdel-trash-btn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.05));}',
       '.sesdel-trash-btn:disabled{opacity:.55;cursor:default;}',
       '.sesdel-trash-btn-primary{background:var(--dsw-alias-state-business-primary,#2f6fed);border-color:transparent;color:var(--dsw-alias-label-primary-inverted,#fff);}',
-      '.sesdel-trash-btn-danger{background:var(--dsw-alias-state-error-primary,#d92d20);}',
+      '.sesdel-trash-btn-primary:hover{background:var(--dsw-alias-state-business-primary,#2f6fed);filter:brightness(1.08);}',
+      '.sesdel-trash-btn-danger,.sesdel-trash-btn-danger:hover{background:#d92d20;border-color:#d92d20;color:#fff;}',
+      '.sesdel-trash-btn-danger:hover{background:#b91c1c;border-color:#b91c1c;}',
       '.sesdel-trash-list{display:flex;flex-direction:column;gap:8px;margin-top:4px;}',
       '.sesdel-trash-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l,rgba(0,0,0,.1));border-radius:8px;}',
       '.sesdel-trash-row-info{min-width:0;font-size:12px;line-height:17px;}',
       '.sesdel-trash-row-title{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:300px;}',
       '.sesdel-trash-row-meta{color:var(--dsw-alias-label-secondary,#666);}',
       '.sesdel-trash-row-actions{display:flex;gap:6px;flex:0 0 auto;}',
+      '.sesdel-trash-card{border:1px solid var(--dsw-alias-border-l,rgba(0,0,0,.12));border-radius:10px;padding:12px 14px;margin:4px 0 14px;}',
+      '.sesdel-trash-eyebrow{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--dsw-alias-label-secondary,#666);margin:0 0 4px;}',
+      '.sesdel-trash-session{font-size:15px;font-weight:600;line-height:22px;color:var(--dsw-alias-label-primary,#1a1a1a);word-break:break-word;margin:0 0 6px;}',
+      '.sesdel-trash-meta{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#666);}',
+      '.sesdel-trash-note{font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary,#555);margin:0 0 8px;}',
+      '.sesdel-trash-note:last-child{margin-bottom:0;}',
     ].join('\n')
 
     const DICT = {
@@ -39,8 +47,10 @@ window.__ModuleLoader__.load({
         menuTrash: 'Session trash…',
         delTitle: 'Move session to trash',
         measuring: 'Measuring the session…',
-        delBody: (title, bytes, count, files) => `“${title}”\n\nSize: ${bytes} · ${count} session(s) · ${files} file(s)\n\nThe session directory moves to the plugin's trash and disappears from the sidebar. You can restore it from the trash or with Undo.`,
-        descendantsNote: n => `Includes ${n} subagent session(s) in the same family. Forks are not included.`,
+        sessionLabel: 'Session',
+        meta: (bytes, sessions, files) => `${bytes} · ${sessions} ${sessions === 1 ? 'session' : 'sessions'} · ${files} ${files === 1 ? 'file' : 'files'}`,
+        delNote: 'It moves to Trash and leaves the sidebar. You can restore it from Trash, or with Undo right after.',
+        descendantsNote: n => `Also moves ${n} subagent ${n === 1 ? 'session' : 'sessions'} in this family. Forks are not included.`,
         cannotDelete: 'This session cannot be moved right now.',
         cancel: 'Cancel', close: 'Close', moveToTrash: 'Move to trash', tryAgain: 'Try again', undo: 'Undo', working: 'Working…',
         delDone: (title, bytes) => `“${title}” was moved to the trash (${bytes}).`,
@@ -71,8 +81,10 @@ window.__ModuleLoader__.load({
         menuTrash: '会话回收站…',
         delTitle: '把会话移入回收站',
         measuring: '正在测量会话…',
-        delBody: (title, bytes, count, files) => `“${title}”\n\n大小：${bytes} · ${count} 个会话 · ${files} 个文件\n\n会话目录会移动到插件的回收站并从侧栏消失。你可以在回收站或通过「撤销」恢复。`,
-        descendantsNote: n => `包含同一家族中的 ${n} 个子代理会话；分支（fork）不包含在内。`,
+        sessionLabel: '会话',
+        meta: (bytes, sessions, files) => `${bytes} · ${sessions} 个会话 · ${files} 个文件`,
+        delNote: '会话将移入回收站并从侧栏消失。可在回收站中恢复；刚移动后也可点击「撤销」。',
+        descendantsNote: n => `同时移入同一家族中的 ${n} 个子代理会话；分支（fork）不包含在内。`,
         cannotDelete: '当前无法移动这个会话。',
         cancel: '取消', close: '关闭', moveToTrash: '移入回收站', tryAgain: '重试', undo: '撤销', working: '处理中…',
         delDone: (title, bytes) => `“${title}”已移入回收站（${bytes}）。`,
@@ -340,6 +352,44 @@ window.__ModuleLoader__.load({
         return modal
       }
 
+      function renderDeleteOverview(modal, title, est) {
+        const body = modal.body
+        while (body.firstChild !== null) body.removeChild(body.firstChild)
+
+        const card = document.createElement('div')
+        card.className = 'sesdel-trash-card'
+
+        const eyebrow = document.createElement('div')
+        eyebrow.className = 'sesdel-trash-eyebrow'
+        eyebrow.textContent = t('sessionLabel')
+
+        const name = document.createElement('div')
+        name.className = 'sesdel-trash-session'
+        name.textContent = title
+        name.title = title
+
+        const meta = document.createElement('div')
+        meta.className = 'sesdel-trash-meta'
+        meta.textContent = t('meta', formatBytes(est.bytes), est.targetCount, est.files)
+        card.appendChild(eyebrow)
+        card.appendChild(name)
+        card.appendChild(meta)
+        body.appendChild(card)
+
+        const note = document.createElement('div')
+        note.className = 'sesdel-trash-note'
+        note.textContent = t('delNote')
+        body.appendChild(note)
+
+        const descendants = Array.isArray(est.descendants) ? est.descendants : []
+        if (descendants.length > 0) {
+          const family = document.createElement('div')
+          family.className = 'sesdel-trash-note'
+          family.textContent = t('descendantsNote', descendants.length)
+          body.appendChild(family)
+        }
+      }
+
       function openDeleteFlow(target) {
         const title = typeof target.displayTitle === 'string' && target.displayTitle !== '' ? target.displayTitle : target.sessionId
         const modal = openModal({ title: t('delTitle'), body: t('measuring') })
@@ -352,10 +402,7 @@ window.__ModuleLoader__.load({
             modal.setButtons([{ label: t('close'), onClick: () => modal.close(), focus: true }])
             return
           }
-          const descendants = Array.isArray(est.descendants) ? est.descendants : []
-          let text = t('delBody', title, formatBytes(est.bytes), est.targetCount, est.files)
-          if (descendants.length > 0) text += '\n\n' + t('descendantsNote', descendants.length)
-          modal.setBody(text)
+          renderDeleteOverview(modal, title, est)
           modal.setError('')
 
           let busy = false
