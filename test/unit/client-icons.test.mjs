@@ -29,7 +29,7 @@ test('client registers both keyed icon slots and menu entries carry their icon k
       throw new Error(`unexpected require ${name}`)
     }
     const client = factory(fakeRequire)
-    assert.deepEqual(client.inject, ['contextMenus'])
+    assert.deepEqual(client.inject, ['contextMenus', 'slots'])
 
     const ctx = {
       contextMenus: { register(definition) { menuRegistrations.push(definition); return () => {} } },
@@ -71,6 +71,34 @@ test('client registers both keyed icon slots and menu entries carry their icon k
     assert.equal(sessionItems[0].icon.key, 'dsh-session-delete-trash.delete')
     const workspaceItems = workspaceMenu.resolve({ workspaceId: 'ws-1' })
     assert.equal(workspaceItems[0].icon.key, 'dsh-session-delete-trash.trash-panel')
+  } finally {
+    delete globalThis.window
+    delete globalThis.document
+  }
+})
+test('an unavailable slots service never prevents the menu contributions', async () => {
+  let factory = null
+  globalThis.window = { __ModuleLoader__: { load(descriptor) { factory = descriptor.factory } } }
+  globalThis.document = {
+    body: {},
+    head: { appendChild() {} },
+    createElement() { return { setAttribute() {}, appendChild() {}, addEventListener() {}, removeEventListener() {}, textContent: '' } },
+    addEventListener() {}, removeEventListener() {},
+  }
+  try {
+    await import(`../../src/client.js?fallback=${Date.now()}`)
+    const client = factory(() => ({ createElement() {} }))
+    const menuRegistrations = []
+    const ctx = {
+      contextMenus: { register(definition) { menuRegistrations.push(definition); return () => {} } },
+      get() { throw new Error('slots not available in this test') },
+      effect(fn) { return fn() },
+    }
+    Object.defineProperty(ctx, 'slots', { get() { throw new Error('service not injected') } })
+    client.apply(ctx)
+    assert.equal(menuRegistrations.length, 2)
+    const sessionItems = menuRegistrations.find(r => r.target === 'session').resolve({ sessionId: 's', displayTitle: 'T' })
+    assert.equal(sessionItems[0].icon.key, 'dsh-session-delete-trash.delete')
   } finally {
     delete globalThis.window
     delete globalThis.document

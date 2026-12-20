@@ -189,36 +189,38 @@ window.__ModuleLoader__.load({
         ],
       }
 
-      const slots = ctx.slots !== undefined
-        ? ctx.slots
-        : (typeof ctx.get === 'function' ? ctx.get('slots') : undefined)
-      if (slots !== undefined && slots !== null
-        && typeof slots.inject === 'function' && typeof slots.register === 'function') {
-        let h = null
-        try {
-          h = require('react').createElement
-        } catch {
-          /* icons are optional; the menus still render without them */
-        }
-        if (h !== null) {
-          const glyph = (paths) => function Glyph() {
-            return h('svg', {
-              viewBox: '0 0 16 16', width: 16, height: 16,
-              'aria-hidden': 'true', style: { display: 'block' },
-            }, paths.map((d, index) => h('path', {
-              key: String(index), d, fill: 'none', stroke: 'currentColor',
-              strokeWidth: 1.3, strokeLinecap: 'round', strokeLinejoin: 'round',
-            })))
-          }
+      // Icons are purely decorative: a failure here must never prevent the menu
+      // entries below from registering.
+      try {
+        const slots = ctx.slots !== undefined
+          ? ctx.slots
+          : (typeof ctx.get === 'function' ? ctx.get('slots') : undefined)
+        if (slots !== undefined && slots !== null
+          && typeof slots.inject === 'function' && typeof slots.register === 'function') {
+          let h = null
           try {
+            h = require('react').createElement
+          } catch {
+            /* icons are optional; the menus still render without them */
+          }
+          if (h !== null) {
+            const glyph = (paths) => function Glyph() {
+              return h('svg', {
+                viewBox: '0 0 16 16', width: 16, height: 16,
+                'aria-hidden': 'true', style: { display: 'block' },
+              }, paths.map((d, index) => h('path', {
+                key: String(index), d, fill: 'none', stroke: 'currentColor',
+                strokeWidth: 1.3, strokeLinecap: 'round', strokeLinejoin: 'round',
+              })))
+            }
             slots.inject('contextMenu.icon', function* () {
               yield slots.register({ name: 'contextMenu.icon', key: ICON_KEYS.moveToTrash }, glyph(ICONS.moveToTrash))
               yield slots.register({ name: 'contextMenu.icon', key: ICON_KEYS.trashPanel }, glyph(ICONS.trashPanel))
             })
-          } catch (error) {
-            console.error('[dsh-session-delete-trash] icon slot registration failed', error)
           }
         }
+      } catch (error) {
+        console.error('[dsh-session-delete-trash] icon slot registration failed', error)
       }
 
       async function callApi(name, body) {
@@ -534,6 +536,6 @@ window.__ModuleLoader__.load({
       console.log('[dsh-session-delete-trash] client ready, lang=' + lang)
     }
 
-    return { inject: ['contextMenus'], apply }
+    return { inject: ['contextMenus', 'slots'], apply }
   },
 })
