@@ -256,7 +256,7 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
   }
 })
 
-test('session ID is shown once: identifier titles get no duplicate ID line, human titles get one', async () => {
+test('session ID is always shown once: identifier titles use an Untitled session fallback plus the full ID line', async () => {
   const now = Date.now()
   const bareUuid = '75d329ec-868f-4cde-8420-c808ede9a406'
   const head = new MiniElement('head')
@@ -305,18 +305,20 @@ test('session ID is shown once: identifier titles get no duplicate ID line, huma
     const humanRoot = findFamily('Root notes')
     assert.deepEqual(byClass(humanRoot, 'sesdel-trash-idline-value').map(el => el._text), ['session-human-root'])
 
-    // Root title already is its session identifier -> show it once, no ID strip.
-    const autoRoot = families.find(family => byClass(family, 'sesdel-trash-row-title')[0]?._text === bareUuid)
-    assert.equal(byClass(autoRoot, 'sesdel-trash-idline-value').length, 0, 'auto-ID root must not repeat its identifier')
-    assert.equal(byClass(autoRoot, 'sesdel-trash-row-title')[0]._text, bareUuid)
+    // Root title already is its session identifier -> friendly fallback title + full ID strip.
+    const autoRoot = families.find(family => byClass(family, 'sesdel-trash-idline-value')[0]?._text === bareUuid)
+    assert.ok(autoRoot, 'auto-ID root must still expose its full ID line')
+    assert.equal(byClass(autoRoot, 'sesdel-trash-row-title')[0]._text, 'Untitled session')
+    assert.deepEqual(byClass(autoRoot, 'sesdel-trash-idline-value').map(el => el._text), [bareUuid])
 
-    // Mixed family: root gets its strip; UUID-titled child does NOT; human-titled child DOES.
+    // Mixed family: root gets its strip; UUID-titled child gets Untitled fallback + full ID; human child keeps title + ID.
     const mixed = findFamily('Mixed family')
     assert.deepEqual(byClass(mixed, 'sesdel-trash-idline-value').map(el => el._text), ['session-family-human'])
     const items = byClass(mixed, 'sesdel-trash-child-item')
     assert.equal(items.length, 2)
-    assert.equal(byClass(items[0], 'sesdel-trash-child-title')[0]._text, bareUuid)
-    assert.equal(byClass(items[0], 'sesdel-trash-child-id').length, 0, 'UUID-titled subagent must not get a duplicate ID line')
+    assert.equal(byClass(items[0], 'sesdel-trash-child-title')[0]._text, 'Untitled session')
+    assert.deepEqual(byClass(items[0], 'sesdel-trash-child-id-value').map(el => el._text), ['session-' + bareUuid])
+    assert.equal(byClass(items[0], 'sesdel-trash-child-id-label')[0]._text, 'ID')
     assert.equal(byClass(items[0], 'sesdel-trash-child-tag')[0]._text, 'Subagent')
     assert.equal(byClass(items[1], 'sesdel-trash-child-title')[0]._text, 'Readable subagent')
     assert.deepEqual(byClass(items[1], 'sesdel-trash-child-id-value').map(el => el._text), ['session-readable-child'])

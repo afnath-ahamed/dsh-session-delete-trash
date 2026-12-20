@@ -124,6 +124,7 @@ window.__ModuleLoader__.load({
         trashHint: 'Restore a session to bring it back to the sidebar. Deleting permanently cannot be undone.',
         trashMeta: (date, bytes) => `${date} · ${bytes}`,
         sessionIdLabel: 'ID',
+        untitledSession: 'Untitled session',
         subagentCount: n => `${n} subagent${n === 1 ? '' : 's'}`,
         subagentTag: 'Subagent',
         trashEmptyTitle: 'Trash is empty',
@@ -181,6 +182,7 @@ window.__ModuleLoader__.load({
         trashHint: '恢复会把会话放回侧栏；彻底删除后无法撤销。',
         trashMeta: (date, bytes) => `${date} · ${bytes}`,
         sessionIdLabel: 'ID',
+        untitledSession: '未命名会话',
         subagentCount: n => `${n} 个子代理`,
         subagentTag: '子代理',
         trashEmptyTitle: '回收站是空的',
@@ -848,6 +850,7 @@ window.__ModuleLoader__.load({
           const entry = group.root
           const hasChildren = group.children.length > 0
           const rootTitle = (entry.title !== undefined && entry.title !== '') ? entry.title : entry.sessionId
+          const rootDisplayTitle = sameSessionIdentifier(rootTitle, entry.sessionId) ? t('untitledSession') : rootTitle
           const family = document.createElement('div')
           family.className = 'sesdel-trash-family'
           const row = document.createElement('div')
@@ -861,7 +864,7 @@ window.__ModuleLoader__.load({
           titleLine.className = 'sesdel-trash-titleline'
           const name = document.createElement('div')
           name.className = 'sesdel-trash-row-title'
-          name.textContent = rootTitle
+          name.textContent = rootDisplayTitle
           name.title = entry.sessionId || ''
           titleLine.appendChild(name)
           if (hasChildren) {
@@ -917,8 +920,7 @@ window.__ModuleLoader__.load({
           row.appendChild(info)
           row.appendChild(actions)
           family.appendChild(row)
-          if (typeof entry.sessionId === 'string' && entry.sessionId !== ''
-            && !sameSessionIdentifier(rootTitle, entry.sessionId)) {
+          if (typeof entry.sessionId === 'string' && entry.sessionId !== '') {
             const idLine = document.createElement('div')
             idLine.className = 'sesdel-trash-idline'
             const idLabel = document.createElement('span')
@@ -945,7 +947,10 @@ window.__ModuleLoader__.load({
               if (item.depth > 1) branch.style.marginLeft = `${(item.depth - 1) * 14}px`
               const childTitle = document.createElement('span')
               childTitle.className = 'sesdel-trash-child-title'
-              const childDisplayTitle = (child.title !== undefined && child.title !== '') ? child.title : child.sessionId
+              const rawChildTitle = (child.title !== undefined && child.title !== '') ? child.title : ''
+              const childDisplayTitle = rawChildTitle !== '' && !sameSessionIdentifier(rawChildTitle, child.sessionId)
+                ? rawChildTitle
+                : t('untitledSession')
               childTitle.textContent = childDisplayTitle
               childTitle.title = child.sessionId || ''
               const tag = document.createElement('span')
@@ -961,8 +966,7 @@ window.__ModuleLoader__.load({
               const childItem = document.createElement('div')
               childItem.className = 'sesdel-trash-child-item'
               childItem.appendChild(childRow)
-              if (typeof child.sessionId === 'string' && child.sessionId !== ''
-                && !sameSessionIdentifier(childDisplayTitle, child.sessionId)) {
+              if (typeof child.sessionId === 'string' && child.sessionId !== '') {
                 const childIdLine = document.createElement('div')
                 childIdLine.className = 'sesdel-trash-child-id'
                 childIdLine.style.marginLeft = `${17 + (item.depth - 1) * 14}px`
