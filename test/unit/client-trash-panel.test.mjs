@@ -198,6 +198,11 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
     const select = byClass(body, 'sesdel-trash-select')[0]
     assert.equal(select.value, 'newest')
     assert.deepEqual(select.children.map(option => option._text), ['Newest first', 'Oldest first', 'Largest first', 'Smallest first', 'Title A–Z'])
+    const sortWrap = byClass(body, 'sesdel-trash-sortwrap')[0]
+    assert.ok(sortWrap, 'sort select must live inside its custom wrapper')
+    assert.equal(sortWrap.children[0], select)
+    assert.equal(sortWrap.children[1].className, 'sesdel-trash-chevron')
+    assert.equal(sortWrap.children[1].attributes['aria-hidden'], 'true')
 
     select.value = 'oldest'; select.trigger('change')
     assert.deepEqual(titles(body), ['Greeting', 'Alpha notes', 'Greeting', 'Zeta planning'])

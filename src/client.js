@@ -43,14 +43,19 @@ window.__ModuleLoader__.load({
       '.sesdel-trash-empty-title{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary,#1a1a1a);}',
       '.sesdel-trash-empty-body{font-size:12px;line-height:18px;max-width:320px;color:var(--dsw-alias-label-secondary,#666);}',
       '.sesdel-trash-toolbar{display:flex;gap:8px;align-items:center;margin:0 0 8px;}',
-      '.sesdel-trash-search{flex:1 1 auto;min-width:0;height:32px;border-radius:8px;border:1px solid var(--dsw-alias-border-l,rgba(0,0,0,.15));background:transparent;color:inherit;font-size:13px;padding:0 10px;outline:none;}',
-      '.sesdel-trash-search:focus{border-color:var(--dsw-alias-state-business-primary,#2f6fed);}',
+      '.sesdel-trash-search{flex:1 1 auto;min-width:0;height:32px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.45));background:transparent;color:var(--dsw-alias-label-primary,inherit);font-size:13px;padding:0 10px;outline:none;}',
+      '.sesdel-trash-search:focus{border-color:var(--dsw-alias-brand-primary,#2f6fed);}',
       '.sesdel-trash-search::placeholder{color:var(--dsw-alias-label-secondary,#777);}',
-      '.sesdel-trash-select{flex:0 0 auto;height:32px;border-radius:8px;border:1px solid var(--dsw-alias-border-l,rgba(0,0,0,.15));background:var(--dsw-alias-button-elevated-fill,#222);color:inherit;font-size:12px;padding:0 6px;}',
+      '.sesdel-trash-sortwrap{position:relative;flex:0 0 auto;display:flex;align-items:center;}',
+      '.sesdel-trash-select{appearance:none;-webkit-appearance:none;-moz-appearance:none;height:32px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.45));background-color:transparent;color:var(--dsw-alias-label-primary,inherit);font-size:12px;line-height:30px;padding:0 28px 0 10px;cursor:pointer;outline:none;}',
+      '.sesdel-trash-select:hover{background-color:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.14));}',
+      '.sesdel-trash-select:focus-visible{border-color:var(--dsw-alias-brand-primary,#2f6fed);box-shadow:0 0 0 2px rgba(47,111,237,.25);}',
+      '.sesdel-trash-select option{background-color:var(--dsw-alias-bg-overlay,#2a2a2a);color:var(--dsw-alias-label-primary,#eee);}',
+      '.sesdel-trash-chevron{position:absolute;right:11px;top:50%;width:6px;height:6px;margin-top:-4px;border-right:1.5px solid var(--dsw-alias-label-secondary,#94a3b8);border-bottom:1.5px solid var(--dsw-alias-label-secondary,#94a3b8);transform:rotate(45deg);pointer-events:none;}',
       '.sesdel-trash-filters{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 8px;}',
-      '.sesdel-trash-chip{height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--dsw-alias-border-l,rgba(0,0,0,.15));background:transparent;color:var(--dsw-alias-label-secondary,#777);font-size:12px;cursor:pointer;white-space:nowrap;}',
-      '.sesdel-trash-chip:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.06));}',
-      '.sesdel-trash-chip-active{background:rgba(47,111,237,.18);border-color:rgba(47,111,237,.55);color:var(--dsw-alias-label-primary,#eee);font-weight:600;}',
+      '.sesdel-trash-chip{height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.45));background:transparent;color:var(--dsw-alias-label-secondary,#777);font-size:12px;cursor:pointer;white-space:nowrap;}',
+      '.sesdel-trash-chip:hover{background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.14));}',
+      '.sesdel-trash-chip-active{background:rgba(47,111,237,.18);border-color:var(--dsw-alias-brand-primary,#2f6fed);color:var(--dsw-alias-label-primary,#eee);font-weight:600;}',
       '.sesdel-trash-results{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary,#777);margin:0 0 6px;}',
       '.sesdel-trash-linkbtn{background:none;border:none;padding:0 2px;font-size:12px;color:#60a5fa;cursor:pointer;}',
       '.sesdel-trash-linkbtn:hover{text-decoration:underline;}',
@@ -655,6 +660,8 @@ window.__ModuleLoader__.load({
         search.setAttribute('aria-label', t('searchPlaceholder'))
         toolbar.appendChild(search)
 
+        const sortWrap = document.createElement('div')
+        sortWrap.className = 'sesdel-trash-sortwrap'
         const sortSelect = document.createElement('select')
         sortSelect.className = 'sesdel-trash-select'
         sortSelect.setAttribute('aria-label', t('sortLabel'))
@@ -665,7 +672,12 @@ window.__ModuleLoader__.load({
           sortSelect.appendChild(option)
         }
         sortSelect.value = state.sort
-        toolbar.appendChild(sortSelect)
+        sortWrap.appendChild(sortSelect)
+        const chevron = document.createElement('span')
+        chevron.className = 'sesdel-trash-chevron'
+        chevron.setAttribute('aria-hidden', 'true')
+        sortWrap.appendChild(chevron)
+        toolbar.appendChild(sortWrap)
 
         const filters = document.createElement('div')
         filters.className = 'sesdel-trash-filters'
