@@ -40,9 +40,9 @@ window.__ModuleLoader__.load({
       '.sesdel-trash-children{display:flex;flex-direction:column;gap:4px;padding:7px 12px 9px 56px;border-top:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.22));}',
       '.sesdel-trash-child{display:flex;align-items:center;gap:7px;min-width:0;font-size:12px;line-height:17px;color:var(--dsw-alias-label-secondary,#999);}',
       '.sesdel-trash-child-branch{flex:0 0 auto;opacity:.65;}',
-      '.sesdel-trash-child-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
-      '.sesdel-trash-child-tag{flex:0 0 auto;font-size:9px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;border-radius:999px;padding:1px 5px;background:rgba(245,158,11,.12);color:#f59e0b;}',
-      '.sesdel-trash-child-size{flex:0 0 auto;margin-left:auto;color:var(--dsw-alias-label-secondary,#888);}',
+      '.sesdel-trash-child-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
+      '.sesdel-trash-child-tag{flex:0 0 64px;width:64px;box-sizing:border-box;text-align:center;white-space:nowrap;overflow:hidden;font-size:9px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;border-radius:999px;padding:1px 0;background:rgba(245,158,11,.12);color:#f59e0b;}',
+      '.sesdel-trash-child-size{flex:0 0 62px;width:62px;margin-left:0;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary,#888);}',
       '.sesdel-trash-summary{display:flex;justify-content:space-between;gap:12px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#666);margin:2px 0 2px;}',
       '.sesdel-trash-hint{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#666);margin:0 0 12px;}',
       '.sesdel-trash-btn-quiet-danger{background:transparent;border-color:transparent;color:#f87171;}',
@@ -913,11 +913,11 @@ window.__ModuleLoader__.load({
               const child = item.entry
               const childRow = document.createElement('div')
               childRow.className = 'sesdel-trash-child'
-              if (item.depth > 1) childRow.style.paddingLeft = `${(item.depth - 1) * 14}px`
               const branch = document.createElement('span')
               branch.className = 'sesdel-trash-child-branch'
               branch.setAttribute('aria-hidden', 'true')
               branch.textContent = '↳'
+              if (item.depth > 1) branch.style.marginLeft = `${(item.depth - 1) * 14}px`
               const childTitle = document.createElement('span')
               childTitle.className = 'sesdel-trash-child-title'
               childTitle.textContent = (child.title !== undefined && child.title !== '') ? child.title : child.sessionId

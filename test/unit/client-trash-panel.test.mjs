@@ -315,7 +315,10 @@ test('trash panel groups a session family under its root: children are read-only
     assert.deepEqual(byClass(familyCard, 'sesdel-trash-child-title').map(el => el._text), ['Child One', 'Grandchild One', 'Child Two'])
     assert.deepEqual(byClass(familyCard, 'sesdel-trash-child-tag').map(el => el._text), ['Subagent', 'Subagent', 'Subagent'])
     assert.deepEqual(byClass(familyCard, 'sesdel-trash-child-size').map(el => el._text), ['500.0 KB', '100.0 KB', '400.0 KB'])
-    assert.equal(byClass(familyCard, 'sesdel-trash-child')[1].style.paddingLeft, '14px', 'grandchild is indented below its parent subagent')
+    const childRows = byClass(familyCard, 'sesdel-trash-child')
+    assert.equal(childRows[1].style.paddingLeft, undefined, 'depth indent must not shift the whole row')
+    const grandchildBranch = byClass(childRows[1], 'sesdel-trash-child-branch')[0]
+    assert.equal(grandchildBranch.style.marginLeft, '14px', 'grandchild branch is indented without moving tag/size columns')
     for (const child of byClass(familyCard, 'sesdel-trash-child')) {
       assert.equal(allElements(child).some(el => el.tagName === 'button'), false, 'subagent lines must not have action buttons')
     }
