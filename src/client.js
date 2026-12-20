@@ -39,6 +39,9 @@ window.__ModuleLoader__.load({
       '.sesdel-trash-meta{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#666);}',
       '.sesdel-trash-note{font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary,#555);margin:0 0 8px;}',
       '.sesdel-trash-note:last-child{margin-bottom:0;}',
+      '.sesdel-trash-progress{display:flex;align-items:center;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#666);margin:0;}',
+      '.sesdel-trash-spinner{display:inline-block;flex:0 0 auto;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sesdel-trash-spin .7s linear infinite;margin-right:8px;}',
+      '@keyframes sesdel-trash-spin{to{transform:rotate(360deg);}}',
     ].join('\n')
 
     const DICT = {
@@ -316,7 +319,8 @@ window.__ModuleLoader__.load({
                 + (spec.primary ? ' sesdel-trash-btn-primary' : '')
                 + (spec.danger ? ' sesdel-trash-btn-danger' : '')
               button.textContent = spec.label
-              button.addEventListener('click', spec.onClick)
+              if (spec.disabled === true) button.disabled = true
+              if (typeof spec.onClick === 'function') button.addEventListener('click', spec.onClick)
               footer.appendChild(button)
               if (spec.focus === true) button.focus()
             }
@@ -331,7 +335,7 @@ window.__ModuleLoader__.load({
         const run = async () => {
           if (busy) return
           busy = true
-          modal.setButtons([{ label: t('working'), onClick() {} }])
+          modal.setButtons([{ label: t('working'), disabled: true }])
           modal.setError('')
           const res = await cfg.run()
           busy = false
@@ -350,6 +354,35 @@ window.__ModuleLoader__.load({
           { label: cfg.confirmLabel, primary: true, danger: cfg.danger !== false, onClick: run },
         ])
         return modal
+      }
+
+      function renderDeletePending(modal, title) {
+        const body = modal.body
+        while (body.firstChild !== null) body.removeChild(body.firstChild)
+
+        const card = document.createElement('div')
+        card.className = 'sesdel-trash-card'
+        const eyebrow = document.createElement('div')
+        eyebrow.className = 'sesdel-trash-eyebrow'
+        eyebrow.textContent = t('sessionLabel')
+        const name = document.createElement('div')
+        name.className = 'sesdel-trash-session'
+        name.textContent = title
+        name.title = title
+        card.appendChild(eyebrow)
+        card.appendChild(name)
+        body.appendChild(card)
+
+        const progress = document.createElement('div')
+        progress.className = 'sesdel-trash-progress'
+        progress.setAttribute('role', 'status')
+        const spinner = document.createElement('span')
+        spinner.className = 'sesdel-trash-spinner'
+        const label = document.createElement('span')
+        label.textContent = t('measuring')
+        progress.appendChild(spinner)
+        progress.appendChild(label)
+        body.appendChild(progress)
       }
 
       function renderDeleteOverview(modal, title, est) {
@@ -392,8 +425,12 @@ window.__ModuleLoader__.load({
 
       function openDeleteFlow(target) {
         const title = typeof target.displayTitle === 'string' && target.displayTitle !== '' ? target.displayTitle : target.sessionId
-        const modal = openModal({ title: t('delTitle'), body: t('measuring') })
-        modal.setButtons([{ label: t('cancel'), onClick: () => modal.close() }])
+        const modal = openModal({ title: t('delTitle') })
+        renderDeletePending(modal, title)
+        modal.setButtons([
+          { label: t('cancel'), onClick: () => modal.close(), focus: true },
+          { label: t('moveToTrash'), primary: true, danger: true, disabled: true },
+        ])
 
         callApi('estimate', { sessionId: target.sessionId }).then(est => {
           if (!est.ok) {
@@ -409,7 +446,7 @@ window.__ModuleLoader__.load({
           const confirm = async () => {
             if (busy) return
             busy = true
-            modal.setButtons([{ label: t('working'), onClick() {} }])
+            modal.setButtons([{ label: t('working'), disabled: true }])
             modal.setError('')
             const operationId = newOperationId()
             const res = await callApi('delete', { sessionId: target.sessionId, operationId, title })
@@ -430,7 +467,7 @@ window.__ModuleLoader__.load({
               {
                 label: t('undo'), primary: true,
                 onClick: async () => {
-                  modal.setButtons([{ label: t('working'), onClick() {} }])
+                  modal.setButtons([{ label: t('working'), disabled: true }])
                   modal.setError('')
                   const undone = await callApi('undo', { operationId: res.operationId })
                   if (!undone.ok) {

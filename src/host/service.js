@@ -25,7 +25,7 @@ import { createTrashStore } from './trash-store.js'
 import { createAuditLog } from './audit.js'
 import {
   closeWriteHandle, emitAdded, emitRemoved, evictSession, persistenceOf,
-  registryOf, reopenWriteHandle, sessionActivity, sessionsOf, workspaceById, workspaceOf,
+  registryOf, reopenWriteHandle, serviceOf, sessionActivity, sessionsOf, workspaceById, workspaceOf,
 } from './runtime.js'
 
 /** Directory name this plugin owns under `$DSH_HOME/plugin-data/`. */
@@ -135,6 +135,25 @@ export function createSessionDeleteService(ctx, config = {}, options = {}) {
         }
       } catch {
         // A failing live list is not fatal; persistence still contributes.
+      }
+    }
+    // Fast path: the unified session query keeps every stored header indexed,
+    // so listing headers through it avoids asking persistence to scan and
+    // decompress every session log. Fall back to persistence.list() when the
+    // service is absent, fails, or yields nothing.
+    const sessionQuery = serviceOf(ctx, 'sessionQuery')
+    if (sessionQuery !== undefined && typeof sessionQuery.listSessions === 'function') {
+      try {
+        const records = await sessionQuery.listSessions()
+        for (const record of records ?? []) {
+          const header = record?.header
+          if (header !== undefined && typeof header.id === 'string' && !headers.has(header.id)) {
+            headers.set(header.id, header)
+          }
+        }
+        if (headers.size > 0) return headers
+      } catch {
+        // Query unavailable or failed: fall through to the persistence scan.
       }
     }
     const persistence = persistenceOf(ctx)

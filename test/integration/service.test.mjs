@@ -423,3 +423,30 @@ test('reconcile adopts an orphan trash directory and refuses to restore it (unkn
   assert.equal(rows[0].unreadable, true)
   await expectRejectCode(service.restoreEntries({ entryIds: [entryId] }), 'unreadable')
 })
+test('fast header path: sessionQuery.listSessions is used instead of scanning persistence.list', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const parent = await addSession({ home, id: 'session-fast-parent' })
+  const child = await addSession({ home, id: 'session-fast-child', origin: 'subagent', parentSession: 'session-fast-parent' })
+  const { ctx } = makeCtx({ snapshots: [parent, child] })
+  let persistedListCalls = 0
+  ctx.sessionPersistence.list = async () => { persistedListCalls += 1; throw new Error('slow scan must not be used') }
+  const sessionQuery = {
+    listSessions: async () => [{ header: parent.snapshot.header }, { header: child.snapshot.header }],
+  }
+  const baseGet = ctx.get
+  ctx.get = name => (name === 'sessionQuery' ? sessionQuery : baseGet(name))
+
+  const service = makeService(ctx, home)
+  await service.init()
+  const estimate = await service.estimate({ sessionId: 'session-fast-parent' })
+  assert.equal(estimate.ok, true)
+  assert.equal(estimate.targetCount, 2)
+  assert.equal(persistedListCalls, 0)
+
+  const deleted = await service.trashSession({ sessionId: 'session-fast-parent' })
+  assert.equal(deleted.entries.length, 2)
+  assert.equal(persistedListCalls, 0)
+  assert.equal(await pathExists(parent.dir), false)
+  assert.equal(await pathExists(child.dir), false)
+})
