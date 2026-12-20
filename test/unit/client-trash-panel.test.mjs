@@ -256,6 +256,78 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
   }
 })
 
+test('session ID is shown once: identifier titles get no duplicate ID line, human titles get one', async () => {
+  const now = Date.now()
+  const bareUuid = '75d329ec-868f-4cde-8420-c808ede9a406'
+  const head = new MiniElement('head')
+  const body = new MiniElement('body')
+  globalThis.document = {
+    head, body,
+    createElement: tag => new MiniElement(tag),
+    createElementNS: (_ns, tag) => new MiniElement(tag),
+    addEventListener() {}, removeEventListener() {},
+  }
+  let factory = null
+  globalThis.window = { __ModuleLoader__: { load(descriptor) { factory = descriptor.factory } } }
+  const menuRegistrations = []
+  const payload = {
+    ok: true,
+    entries: [
+      { entryId: 'tr_human_root', sessionId: 'session-human-root', title: 'Root notes', deletedAt: now + 5000, sizeBytes: 300 * 1024 },
+      { entryId: 'tr_auto_root', sessionId: bareUuid, title: bareUuid, deletedAt: now, sizeBytes: 100 * 1024 },
+      { entryId: 'tr_family_root', sessionId: 'session-family-human', title: 'Mixed family', deletedAt: now + 1000, sizeBytes: 300 * 1024 },
+      { entryId: 'tr_auto_child', sessionId: 'session-' + bareUuid, title: bareUuid, deletedAt: now + 1001, sizeBytes: 100 * 1024, parentSessionId: 'session-family-human' },
+      { entryId: 'tr_named_child', sessionId: 'session-readable-child', title: 'Readable subagent', deletedAt: now + 1002, sizeBytes: 50 * 1024, parentSessionId: 'session-family-human' },
+    ],
+  }
+  globalThis.fetch = async () => ({ async json() { return payload } })
+  try {
+    await import('../../src/client.js?family-dedupe=1')
+    const client = factory(name => {
+      if (name === 'react') return { createElement: () => null }
+      throw new Error(`unexpected require ${name}`)
+    })
+    client.apply({
+      contextMenus: { register(definition) { menuRegistrations.push(definition); return () => {} } },
+      slots: { inject(_name, generator) { for (const _ of generator()) {} }, register() { return () => {} } },
+      get(name) { return name === 'locale' ? { getLocale: () => 'en' } : undefined },
+      effect(fn) { return fn() },
+    })
+
+    const workspace = menuRegistrations.find(entry => entry.target === 'workspace')
+    workspace.resolve({ workspaceId: 'ws-1' })[0].run()
+    await new Promise(resolve => setTimeout(resolve, 20))
+
+    const families = byClass(body, 'sesdel-trash-family')
+    const findFamily = text => families.find(family => allElements(family).some(el => el._text === text))
+
+    // Human-readable root title -> full ID strip is useful and present.
+    const humanRoot = findFamily('Root notes')
+    assert.deepEqual(byClass(humanRoot, 'sesdel-trash-idline-value').map(el => el._text), ['session-human-root'])
+
+    // Root title already is its session identifier -> show it once, no ID strip.
+    const autoRoot = families.find(family => byClass(family, 'sesdel-trash-row-title')[0]?._text === bareUuid)
+    assert.equal(byClass(autoRoot, 'sesdel-trash-idline-value').length, 0, 'auto-ID root must not repeat its identifier')
+    assert.equal(byClass(autoRoot, 'sesdel-trash-row-title')[0]._text, bareUuid)
+
+    // Mixed family: root gets its strip; UUID-titled child does NOT; human-titled child DOES.
+    const mixed = findFamily('Mixed family')
+    assert.deepEqual(byClass(mixed, 'sesdel-trash-idline-value').map(el => el._text), ['session-family-human'])
+    const items = byClass(mixed, 'sesdel-trash-child-item')
+    assert.equal(items.length, 2)
+    assert.equal(byClass(items[0], 'sesdel-trash-child-title')[0]._text, bareUuid)
+    assert.equal(byClass(items[0], 'sesdel-trash-child-id').length, 0, 'UUID-titled subagent must not get a duplicate ID line')
+    assert.equal(byClass(items[0], 'sesdel-trash-child-tag')[0]._text, 'Subagent')
+    assert.equal(byClass(items[1], 'sesdel-trash-child-title')[0]._text, 'Readable subagent')
+    assert.deepEqual(byClass(items[1], 'sesdel-trash-child-id-value').map(el => el._text), ['session-readable-child'])
+    assert.equal(byClass(items[1], 'sesdel-trash-child-id-label')[0]._text, 'ID')
+  } finally {
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.fetch
+  }
+})
+
 test('trash panel groups a session family under its root: children are read-only and actions follow the family', async () => {
   const now = Date.now()
   const DAY = 86400000
@@ -324,6 +396,18 @@ test('trash panel groups a session family under its root: children are read-only
     assert.equal(childRows[1].style.paddingLeft, undefined, 'depth indent must not shift the whole row')
     const grandchildBranch = byClass(childRows[1], 'sesdel-trash-child-branch')[0]
     assert.equal(grandchildBranch.style.marginLeft, '14px', 'grandchild branch is indented without moving tag/size columns')
+    const childItems = byClass(familyCard, 'sesdel-trash-child-item')
+    assert.equal(childItems.length, 3)
+    assert.deepEqual(byClass(familyCard, 'sesdel-trash-child-id-value').map(el => el._text), [
+      'session-family-child-one',
+      'session-family-grandchild',
+      'session-family-child-two',
+    ])
+    for (const childId of byClass(familyCard, 'sesdel-trash-child-id-value')) {
+      assert.equal(childId._text.startsWith('…'), false, 'child ID must be shown in full')
+    }
+    assert.equal(byClass(childItems[0], 'sesdel-trash-child-id')[0].style.marginLeft, '17px')
+    assert.equal(byClass(childItems[1], 'sesdel-trash-child-id')[0].style.marginLeft, '31px', 'grandchild ID aligns with grandchild title')
     for (const child of byClass(familyCard, 'sesdel-trash-child')) {
       assert.equal(allElements(child).some(el => el.tagName === 'button'), false, 'subagent lines must not have action buttons')
     }

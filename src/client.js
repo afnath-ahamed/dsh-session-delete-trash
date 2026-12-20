@@ -41,12 +41,16 @@ window.__ModuleLoader__.load({
       '.sesdel-trash-row-actions .sesdel-trash-btn{box-sizing:border-box;min-width:0;width:100%;padding:0 6px;white-space:nowrap;}',
       '.sesdel-trash-titleline{display:flex;align-items:center;gap:8px;min-width:0;}',
       '.sesdel-trash-family-count{flex:0 0 auto;min-width:76px;box-sizing:border-box;text-align:center;font-size:10px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:1px 7px;background:rgba(245,158,11,.14);color:#f59e0b;white-space:nowrap;}',
-      '.sesdel-trash-children{display:flex;flex-direction:column;gap:4px;padding:7px 12px 9px 56px;border-top:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.22));}',
+      '.sesdel-trash-children{display:flex;flex-direction:column;gap:8px;padding:7px 12px 9px 56px;border-top:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.22));}',
+      '.sesdel-trash-child-item{display:flex;flex-direction:column;gap:1px;min-width:0;}',
       '.sesdel-trash-child{display:flex;align-items:center;gap:7px;min-width:0;font-size:12px;line-height:17px;color:var(--dsw-alias-label-secondary,#999);}',
-      '.sesdel-trash-child-branch{flex:0 0 auto;opacity:.65;}',
+      '.sesdel-trash-child-branch{flex:0 0 10px;width:10px;text-align:center;opacity:.65;}',
       '.sesdel-trash-child-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}',
       '.sesdel-trash-child-tag{flex:0 0 64px;width:64px;box-sizing:border-box;text-align:center;white-space:nowrap;overflow:hidden;font-size:9px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;border-radius:999px;padding:1px 0;background:rgba(245,158,11,.12);color:#f59e0b;}',
       '.sesdel-trash-child-size{flex:0 0 62px;width:62px;margin-left:0;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary,#888);}',
+      '.sesdel-trash-child-id{display:flex;align-items:baseline;gap:4px;min-width:0;font-size:9px;line-height:14px;white-space:nowrap;}',
+      '.sesdel-trash-child-id-label{flex:0 0 auto;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--dsw-alias-label-secondary,#777);}',
+      '.sesdel-trash-child-id-value{flex:0 1 auto;min-width:0;font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:10px;letter-spacing:.02em;color:var(--dsw-alias-label-secondary,#aaa);white-space:normal;overflow-wrap:anywhere;}',
       '.sesdel-trash-summary{display:flex;justify-content:space-between;gap:12px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#666);margin:2px 0 2px;}',
       '.sesdel-trash-hint{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#666);margin:0 0 12px;}',
       '.sesdel-trash-btn-quiet-danger{background:transparent;border-color:transparent;color:#f87171;}',
@@ -251,6 +255,12 @@ window.__ModuleLoader__.load({
       } catch {
         return String(milliseconds)
       }
+    }
+
+    function sameSessionIdentifier(title, sessionId) {
+      if (typeof title !== 'string' || typeof sessionId !== 'string') return false
+      const normalize = value => value.trim().toLowerCase().replace(/^session-/, '')
+      return title.trim() !== '' && normalize(title) === normalize(sessionId)
     }
 
     function domGlyph(paths) {
@@ -907,7 +917,8 @@ window.__ModuleLoader__.load({
           row.appendChild(info)
           row.appendChild(actions)
           family.appendChild(row)
-          if (typeof entry.sessionId === 'string' && entry.sessionId !== '') {
+          if (typeof entry.sessionId === 'string' && entry.sessionId !== ''
+            && !sameSessionIdentifier(rootTitle, entry.sessionId)) {
             const idLine = document.createElement('div')
             idLine.className = 'sesdel-trash-idline'
             const idLabel = document.createElement('span')
@@ -934,7 +945,8 @@ window.__ModuleLoader__.load({
               if (item.depth > 1) branch.style.marginLeft = `${(item.depth - 1) * 14}px`
               const childTitle = document.createElement('span')
               childTitle.className = 'sesdel-trash-child-title'
-              childTitle.textContent = (child.title !== undefined && child.title !== '') ? child.title : child.sessionId
+              const childDisplayTitle = (child.title !== undefined && child.title !== '') ? child.title : child.sessionId
+              childTitle.textContent = childDisplayTitle
               childTitle.title = child.sessionId || ''
               const tag = document.createElement('span')
               tag.className = 'sesdel-trash-child-tag'
@@ -946,7 +958,25 @@ window.__ModuleLoader__.load({
               childRow.appendChild(childTitle)
               childRow.appendChild(tag)
               childRow.appendChild(childSize)
-              children.appendChild(childRow)
+              const childItem = document.createElement('div')
+              childItem.className = 'sesdel-trash-child-item'
+              childItem.appendChild(childRow)
+              if (typeof child.sessionId === 'string' && child.sessionId !== ''
+                && !sameSessionIdentifier(childDisplayTitle, child.sessionId)) {
+                const childIdLine = document.createElement('div')
+                childIdLine.className = 'sesdel-trash-child-id'
+                childIdLine.style.marginLeft = `${17 + (item.depth - 1) * 14}px`
+                const childIdLabel = document.createElement('span')
+                childIdLabel.className = 'sesdel-trash-child-id-label'
+                childIdLabel.textContent = t('sessionIdLabel')
+                const childIdValue = document.createElement('span')
+                childIdValue.className = 'sesdel-trash-child-id-value'
+                childIdValue.textContent = child.sessionId
+                childIdLine.appendChild(childIdLabel)
+                childIdLine.appendChild(childIdValue)
+                childItem.appendChild(childIdLine)
+              }
+              children.appendChild(childItem)
             }
             family.appendChild(children)
           }
