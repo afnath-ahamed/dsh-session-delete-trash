@@ -32,7 +32,7 @@ import {
 /** Directory name this plugin owns under `$DSH_HOME/plugin-data/`. */
 export const PLUGIN_DIR_NAME = 'dsh-session-delete-trash'
 /** Plugin version stamped into audited records. */
-export const PLUGIN_VERSION = '0.1.0'
+export const PLUGIN_VERSION = '0.2.0'
 
 const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
 

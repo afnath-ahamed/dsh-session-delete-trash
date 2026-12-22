@@ -1,7 +1,6 @@
 {
   "meta": {
     "title": "Session delete trash",
-    "description": "Move DSH sessions to a recoverable trash with undo, then delete permanently only after a second confirmation. Activity-gated and crash-safe.",
-    "detail": "docs/DETAIL.md"
+    "description": "Move DSH sessions to a recoverable trash with undo, then delete permanently only after a second confirmation. Activity-gated and crash-safe."
   }
 }

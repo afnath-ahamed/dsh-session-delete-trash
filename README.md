@@ -16,7 +16,7 @@ Status: early. Core move/restore/undo/purge and the safety gates are implemented
 ## Install
 
 ```bash
-dsh plugin --profile <profile> add @afnath-ahamed/dsh-session-delete-trash
+dsh plugin --profile <profile> add dsh-session-delete-trash
 ```
 
 Or install a local checkout through **Plugins → Add plugin**. Restart DSH after installing.

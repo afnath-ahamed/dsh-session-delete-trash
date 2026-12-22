@@ -33,5 +33,5 @@ Where to look on disk:
 - `$DSH_HOME/plugin-data/dsh-session-delete-trash/journal/`
 - `$DSH_HOME/plugin-data/dsh-session-delete-trash/audit/audit.jsonl`
 
-Remove the plugin with `dsh plugin --profile <profile> remove @afnath-ahamed/dsh-session-delete-trash`.
+Remove the plugin with `dsh plugin --profile <profile> remove dsh-session-delete-trash`.
 Plugin data stays in the directory above; delete it by hand to reclaim the space.

@@ -1,5 +1,5 @@
 /**
- * Host entry point for @afnath-ahamed/dsh-session-delete-trash.
+ * Host entry point for dsh-session-delete-trash.
  *
  * The plugin hard-depends on the Connection (the authenticated transport) only;
  * every other host service is read through feature-detected adapters so a

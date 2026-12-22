@@ -9,7 +9,7 @@
  * `window.__ModuleLoader__.load`; the id must equal the package name.
  */
 window.__ModuleLoader__.load({
-  id: '@afnath-ahamed/dsh-session-delete-trash',
+  id: 'dsh-session-delete-trash',
   factory(require) {
     const API = '/api/dsh-session-delete-trash'
 
