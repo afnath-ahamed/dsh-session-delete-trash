@@ -36,6 +36,28 @@ export const PLUGIN_VERSION = '0.1.0'
 
 const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
 
+function projectTitleFromPath(path) {
+  const trimmed = path.replace(/[/\\]+$/u, '')
+  const cut = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'))
+  return trimmed.slice(cut + 1) || trimmed || path
+}
+
+function projectKeyForPath(path) {
+  const normalized = path.replace(/\\/gu, '/').replace(/\/+$/u, '') || '/'
+  const windowsStyle = /^(?:[A-Za-z]:(?:\/|$)|\/\/)/u.test(normalized)
+  return `path:${windowsStyle ? normalized.toLowerCase() : normalized}`
+}
+
+function projectKeyWithoutPath(projectDir) {
+  return `unassigned:${typeof projectDir === 'string' && projectDir !== '' ? projectDir : 'unknown'}`
+}
+
+function projectTitleWithoutPath(projectDir) {
+  if (typeof projectDir !== 'string' || projectDir === '' || projectDir === '_no-cwd') return ''
+  return projectDir.replace(/^--/u, '').replace(/--$/u, '')
+    .replace(/~([0-9A-Fa-f]{4})/gu, (_match, hex) => String.fromCharCode(Number.parseInt(hex, 16)))
+}
+
 /**
  * Rename a directory with retries for the transient Windows sharing failures.
  * @param {string} from - existing directory.
@@ -123,6 +145,40 @@ export function createSessionDeleteService(ctx, config = {}, options = {}) {
       return typeof parsed.id === 'string' ? parsed : undefined
     } catch {
       return undefined
+    }
+  }
+
+  /**
+   * Resolve the project shown above a trash entry. The authoritative path
+   * comes from the live workspace record, or the moved session's own header
+   * when the workspace was deleted. No path is guessed from the lossy projectDir.
+   */
+  async function projectInfoForEntry(entry) {
+    let workspace
+    if (typeof entry.workspaceId === 'string' && entry.workspaceId !== '') {
+      try {
+        workspace = workspaceById(ctx, entry.workspaceId)
+      } catch {
+        // A registry read failure falls back to the session header below.
+      }
+    }
+    let path = typeof workspace?.path === 'string' ? workspace.path : ''
+    const title = typeof workspace?.title === 'string' && workspace.title.trim() !== '' ? workspace.title : ''
+    if (path === '') {
+      const header = await readHeaderFromEntry(entry.entryId)
+      if (typeof header?.cwd === 'string' && header.cwd !== '') path = header.cwd
+    }
+    if (path !== '') {
+      return {
+        projectKey: projectKeyForPath(path),
+        projectName: title || projectTitleFromPath(path),
+        projectPath: path,
+      }
+    }
+    return {
+      projectKey: projectKeyWithoutPath(entry.projectDir),
+      projectName: projectTitleWithoutPath(entry.projectDir),
+      projectPath: '',
     }
   }
 
@@ -788,7 +844,11 @@ export function createSessionDeleteService(ctx, config = {}, options = {}) {
   async function listTrash() {
     return withLock(async () => {
       const entries = await trash.reconcile({ readHeader: readHeaderFromEntry })
-      return entries.map(entry => ({
+      // Resolve every project lookup first, then build the rows: one Promise.all
+      // over the entries avoids allocating a closure per row, and keeps the
+      // project I/O from interleaving with the reconcile lock.
+      const projects = await Promise.all(entries.map(entry => projectInfoForEntry(entry)))
+      return entries.map((entry, index) => ({
         entryId: entry.entryId,
         sessionId: entry.sessionId,
         title: entry.title ?? '',
@@ -796,6 +856,7 @@ export function createSessionDeleteService(ctx, config = {}, options = {}) {
         sizeBytes: entry.sizeBytes,
         origin: entry.origin ?? 'user',
         parentSessionId: entry.parentSessionId ?? null,
+        ...projects[index],
         unreadable: entry.unreadable === true,
       }))
     })

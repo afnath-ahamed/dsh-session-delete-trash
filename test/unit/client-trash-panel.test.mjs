@@ -90,6 +90,12 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
       get(name) { return name === 'locale' ? { getLocale: () => 'en' } : undefined },
       effect(fn) { return fn() },
     })
+    const style = head.children.find(el => el.attributes['data-plugin'] === 'dsh-session-delete-trash')
+    const footerRule = style.textContent.match(/^\.sesdel-trash-idline\{([^}]*)\}/m)?.[1] ?? ''
+    assert.match(footerRule, /(?:^|;)padding:9px 12px 10px 56px(?:;|$)/)
+    assert.match(footerRule, /(?:^|;)border-top:1px solid var\(--dsw-alias-border-l1,/)
+    assert.match(footerRule, /(?:^|;)line-height:16px(?:;|$)/)
+
 
     const workspace = menuRegistrations.find(entry => entry.target === 'workspace')
     workspace.resolve({ workspaceId: 'ws-1' })[0].run()
@@ -100,11 +106,13 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
     assert.ok(overlay, 'panel overlay must be mounted')
     const texts = elements.map(el => el._text).filter(Boolean)
     assert.ok(texts.includes('Session trash'))
-    assert.ok(texts.includes('4 sessions · 2.0 MB'), `summary text missing: ${texts.join(' | ')}`)
+    assert.ok(texts.includes('1 project · 4 sessions · 2.0 MB'), `summary text missing: ${texts.join(' | ')}`)
     assert.ok(texts.includes('Restore a session to bring it back to the sidebar. Deleting permanently cannot be undone.'))
 
     let rows = byClass(body, 'sesdel-trash-row')
     assert.equal(rows.length, 4)
+    assert.deepEqual(byClass(body, 'sesdel-trash-project-name').map(el => el._text), ['Unknown project'])
+    assert.equal(byClass(body, 'sesdel-trash-project-path').length, 0)
     assert.deepEqual(titles(body), ['Zeta planning', 'Greeting', 'Alpha notes', 'Greeting'])
     for (const row of rows) {
       const inside = allElements(row.parentNode)
@@ -141,7 +149,7 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
     const search = byClass(body, 'sesdel-trash-search')[0]
     const results = byClass(body, 'sesdel-trash-results')[0]
     assert.ok(search && results)
-    assert.equal(search.placeholder, 'Search by title or session ID…')
+    assert.equal(search.placeholder, 'Search by title, session ID, or project…')
     assert.equal(results.hidden, true, 'result-count row is hidden until a control is active')
 
     search.value = 'greeting'
@@ -454,6 +462,122 @@ test('trash panel groups a session family under its root: children are read-only
     const confirmBody = byClass(body, 'sesdel-trash-body')[0]
     assert.ok(confirmBody)
     assert.ok(confirmBody._text.includes('Permanently delete “Family Root” and its 3 subagent sessions from the trash?'))
+  } finally {
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.fetch
+  }
+})
+
+test('trash separates families into project sections with visible counts, project search and scoped sorting', async () => {
+  const now = Date.now()
+  const DAY = 86400000
+  const alpha = { projectKey: 'path:c:/work/alpha', projectName: 'Alpha app', projectPath: 'C:\\work\\alpha' }
+  const beta = { projectKey: 'path:d:/work/beta', projectName: 'Beta docs', projectPath: 'D:\\work\\beta' }
+  const other = { projectKey: 'path:d:/other/alpha', projectName: 'Alpha app', projectPath: 'D:\\other\\alpha' }
+  const head = new MiniElement('head')
+  const body = new MiniElement('body')
+  globalThis.document = {
+    head, body,
+    createElement: tag => new MiniElement(tag),
+    createElementNS: (_ns, tag) => new MiniElement(tag),
+    addEventListener() {}, removeEventListener() {},
+  }
+  let factory = null
+  globalThis.window = { __ModuleLoader__: { load(descriptor) { factory = descriptor.factory } } }
+  const menuRegistrations = []
+  const payload = {
+    ok: true,
+    entries: [
+      { entryId: 'tr_pa_new', sessionId: 'session-a-new', title: 'Alpha newest', deletedAt: now, sizeBytes: 100 * 1024, ...alpha },
+      { entryId: 'tr_pa_old', sessionId: 'session-a-old', title: 'Alpha older', deletedAt: now - 10 * DAY, sizeBytes: 2 * 1024 * 1024, ...alpha },
+      { entryId: 'tr_pa_child', sessionId: 'session-a-child', title: 'Research helper', deletedAt: now - 10 * DAY + 1000, sizeBytes: 300 * 1024, parentSessionId: 'session-a-old', ...alpha },
+      { entryId: 'tr_pb_notes', sessionId: 'session-b-notes', title: 'Beta notes', deletedAt: now - DAY, sizeBytes: 3 * 1024 * 1024, ...beta },
+      { entryId: 'tr_pb_decisions', sessionId: 'session-b-decisions', title: 'Beta decisions', deletedAt: now - 2 * DAY, sizeBytes: 800 * 1024, ...beta },
+      { entryId: 'tr_pc_overview', sessionId: 'session-c-overview', title: 'Client overview', deletedAt: now - 3 * DAY, sizeBytes: 100 * 1024, ...other },
+    ],
+  }
+  globalThis.fetch = async () => ({ async json() { return payload } })
+  try {
+    await import('../../src/client.js?project-sections=1')
+    const client = factory(name => {
+      if (name === 'react') return { createElement: () => null }
+      throw new Error(`unexpected require ${name}`)
+    })
+    client.apply({
+      contextMenus: { register(definition) { menuRegistrations.push(definition); return () => {} } },
+      slots: { inject(_name, generator) { for (const _ of generator()) {} }, register() { return () => {} } },
+      get(name) { return name === 'locale' ? { getLocale: () => 'en' } : undefined },
+      effect(fn) { return fn() },
+    })
+    const workspace = menuRegistrations.find(entry => entry.target === 'workspace')
+    workspace.resolve({ workspaceId: 'ws-1' })[0].run()
+    await new Promise(resolve => setTimeout(resolve, 20))
+
+    const sections = () => byClass(body, 'sesdel-trash-project').map(section => ({
+      name: byClass(section, 'sesdel-trash-project-name')[0]._text,
+      path: byClass(section, 'sesdel-trash-project-path')[0]?._text ?? '',
+      count: byClass(section, 'sesdel-trash-project-count')[0]._text,
+      titles: byClass(section, 'sesdel-trash-row-title').map(el => el._text),
+    }))
+    const search = byClass(body, 'sesdel-trash-search')[0]
+    const select = byClass(body, 'sesdel-trash-select')[0]
+    const results = byClass(body, 'sesdel-trash-results')[0]
+    const chip = label => allElements(body).find(el => el.tagName === 'button' && el._text === label)
+    const clearButton = byClass(body, 'sesdel-trash-linkbtn')[0]
+
+    assert.equal(byClass(body, 'sesdel-trash-summary')[0]._text, '3 projects · 5 groups · 6 sessions · 6.3 MB')
+    assert.deepEqual(sections(), [
+      { name: 'Alpha app', path: 'C:\\work\\alpha', count: '3 sessions', titles: ['Alpha newest', 'Alpha older'] },
+      { name: 'Beta docs', path: 'D:\\work\\beta', count: '2 sessions', titles: ['Beta notes', 'Beta decisions'] },
+      { name: 'Alpha app', path: 'D:\\other\\alpha', count: '1 session', titles: ['Client overview'] },
+    ])
+    const projectElements = byClass(body, 'sesdel-trash-project')
+    assert.equal(byClass(projectElements[0], 'sesdel-trash-project-name')[0].tagName, 'h3')
+    assert.equal(projectElements[0].attributes['aria-label'], 'Alpha app')
+    assert.equal(byClass(projectElements[0], 'sesdel-trash-family').length, 2)
+    assert.deepEqual(byClass(projectElements[0], 'sesdel-trash-child-title').map(el => el._text), ['Research helper'])
+    assert.equal(byClass(projectElements[0], 'sesdel-trash-project-icon')[0].children[0].children.length, 1)
+
+    search.value = 'beta docs'; search.trigger('input')
+    assert.deepEqual(sections().map(section => section.path), ['D:\\work\\beta'])
+    assert.equal(results.children[0]._text, '2 of 5 shown')
+    search.value = 'd:\\other'; search.trigger('input')
+    assert.deepEqual(sections().map(section => section.titles), [['Client overview']], 'project path search must not merge same-named projects')
+    assert.equal(results.children[0]._text, '1 of 5 shown')
+    search.value = 'no such project'; search.trigger('input')
+    assert.equal(sections().length, 0)
+    assert.equal(results.children[0]._text, '0 of 5 shown')
+    clearButton.trigger('click')
+    assert.equal(sections().length, 3)
+
+    chip('Last 7 days').trigger('click')
+    assert.deepEqual(sections().map(section => [section.path, section.count, section.titles]), [
+      ['C:\\work\\alpha', '1 session', ['Alpha newest']],
+      ['D:\\work\\beta', '2 sessions', ['Beta notes', 'Beta decisions']],
+      ['D:\\other\\alpha', '1 session', ['Client overview']],
+    ], 'counts include only the visible members and empty projects disappear')
+    clearButton.trigger('click')
+    chip('Large 1 MB+').trigger('click')
+    assert.deepEqual(sections().map(section => [section.path, section.count, section.titles]), [
+      ['D:\\work\\beta', '1 session', ['Beta notes']],
+      ['C:\\work\\alpha', '2 sessions', ['Alpha older']],
+    ], 'family size includes descendants; counts and ordering are recomputed for the filtered view')
+    clearButton.trigger('click')
+
+    select.value = 'oldest'; select.trigger('change')
+    assert.deepEqual(sections().map(section => [section.path, section.titles]), [
+      ['C:\\work\\alpha', ['Alpha older', 'Alpha newest']],
+      ['D:\\other\\alpha', ['Client overview']],
+      ['D:\\work\\beta', ['Beta decisions', 'Beta notes']],
+    ], 'oldest sorts projects by earliest deletion and sessions inside each project oldest-first')
+    select.value = 'largest'; select.trigger('change')
+    assert.deepEqual(sections().map(section => [section.path, section.titles]), [
+      ['D:\\work\\beta', ['Beta notes', 'Beta decisions']],
+      ['C:\\work\\alpha', ['Alpha older', 'Alpha newest']],
+      ['D:\\other\\alpha', ['Client overview']],
+    ], 'largest sorts projects by visible total bytes and sessions inside each project largest-first')
+    assert.deepEqual(titles(body), ['Beta notes', 'Beta decisions', 'Alpha older', 'Alpha newest', 'Client overview'])
   } finally {
     delete globalThis.window
     delete globalThis.document

@@ -529,3 +529,36 @@ test('family purge from either root or child updates and removes the whole famil
   assert.equal((await auditRecords(home)).at(-1).action, 'purge')
   assert.equal((await auditRecords(home)).at(-1).sessions.length, 2)
 })
+
+test('trash listing enriches entries with workspace identity or original project path from the moved log', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const alpha = await addSession({ home, id: 'session-project-alpha', cwd: 'C:\\work\\alpha', projectKey: '--C-work-alpha--' })
+  const beta = await addSession({ home, id: 'session-project-beta', cwd: 'D:\\work\\beta', projectKey: '--D-work-beta--' })
+  const unassigned = await addSession({ home, id: 'session-project-unassigned', cwd: '', projectKey: '_no-cwd' })
+  const workspace = makeWorkspace('ws-project-alpha', ['session-project-alpha'], 'C:\\work\\alpha')
+  workspace.title = 'Alpha app'
+  const { ctx } = makeCtx({ snapshots: [alpha, beta, unassigned], workspaces: [workspace] })
+  const service = makeService(ctx, home)
+  await service.init()
+
+  for (const sessionId of ['session-project-alpha', 'session-project-beta', 'session-project-unassigned']) {
+    await service.trashSession({ sessionId })
+  }
+  const rows = await service.listTrash()
+  const row = sessionId => rows.find(entry => entry.sessionId === sessionId)
+  assert.equal(row('session-project-alpha').projectKey, 'path:c:/work/alpha')
+  assert.equal(row('session-project-alpha').projectName, 'Alpha app')
+  assert.equal(row('session-project-alpha').projectPath, 'C:\\work\\alpha')
+  assert.equal(row('session-project-beta').projectKey, 'path:d:/work/beta')
+  assert.equal(row('session-project-beta').projectName, 'beta', 'a removed workspace falls back to the original header cwd basename')
+  assert.equal(row('session-project-beta').projectPath, 'D:\\work\\beta')
+  assert.equal(row('session-project-beta').title, '')
+  assert.equal(row('session-project-unassigned').projectKey, 'unassigned:_no-cwd')
+  assert.equal(row('session-project-unassigned').projectName, '')
+  assert.equal(row('session-project-unassigned').projectPath, '')
+
+  workspace.title = 'Alpha renamed'
+  assert.equal((await service.listTrash()).find(entry => entry.sessionId === 'session-project-alpha').projectName, 'Alpha renamed',
+    'a workspace rename is reflected without moving or rewriting trash')
+})

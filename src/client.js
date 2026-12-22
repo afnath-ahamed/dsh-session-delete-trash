@@ -28,6 +28,14 @@ window.__ModuleLoader__.load({
       '.sesdel-trash-btn-danger,.sesdel-trash-btn-danger:hover{background:#d92d20;border-color:#d92d20;color:#fff;}',
       '.sesdel-trash-btn-danger:hover{background:#b91c1c;border-color:#b91c1c;}',
       '.sesdel-trash-list{display:flex;flex-direction:column;gap:8px;margin-top:12px;}',
+      '.sesdel-trash-project{display:flex;flex-direction:column;gap:8px;min-width:0;}',
+      '.sesdel-trash-project + .sesdel-trash-project{margin-top:8px;}',
+      '.sesdel-trash-project-header{display:flex;align-items:center;gap:8px;min-width:0;padding:2px 2px 0;}',
+      '.sesdel-trash-project-icon{flex:0 0 16px;width:16px;height:16px;display:flex;align-items:center;justify-content:center;color:var(--dsw-alias-label-secondary,#6b7280);}',
+      '.sesdel-trash-project-identity{flex:1 1 auto;min-width:0;}',
+      '.sesdel-trash-project-name{margin:0;font-size:13px;font-weight:600;line-height:18px;color:var(--dsw-alias-label-primary,#1a1a1a);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+      '.sesdel-trash-project-path{font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:10px;line-height:15px;color:var(--dsw-alias-label-secondary,#777);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+      '.sesdel-trash-project-count{flex:0 0 auto;font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary,#777);font-variant-numeric:tabular-nums;white-space:nowrap;}',
       '.sesdel-trash-family{border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.32));border-radius:10px;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.08));overflow:hidden;--sesdel-tag-w:78px;}',
       '.sesdel-trash-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 12px;}',
       '.sesdel-trash-row-icon{flex:0 0 32px;width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.06));color:var(--dsw-alias-label-secondary,#888);}',
@@ -35,7 +43,7 @@ window.__ModuleLoader__.load({
       '.sesdel-trash-row-title{flex:1 1 auto;min-width:0;font-weight:600;font-size:13px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
       '.sesdel-trash-row-meta{line-height:16px;color:var(--dsw-alias-label-secondary,#666);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
       '.sesdel-trash-idline,.sesdel-trash-child-id{display:flex;align-items:baseline;gap:6px;min-width:0;font-size:9px;line-height:14px;}',
-      '.sesdel-trash-idline{padding:0 12px 10px 56px;}',
+      '.sesdel-trash-idline{padding:9px 12px 10px 56px;border-top:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.22));line-height:16px;}',
       '.sesdel-trash-child-id{margin-left:17px;}',
       '.sesdel-trash-idline-label,.sesdel-trash-child-id-label{flex:0 0 auto;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--dsw-alias-label-secondary,#777);}',
       '.sesdel-trash-idline-value,.sesdel-trash-child-id-value{flex:1 1 auto;min-width:0;font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:10px;letter-spacing:.02em;color:var(--dsw-alias-label-secondary,#aaa);white-space:normal;overflow-wrap:anywhere;}',
@@ -117,18 +125,20 @@ window.__ModuleLoader__.load({
         undoDone: title => `“${title}” was restored from the trash.`,
         trashTitle: 'Session trash',
         loading: 'Reading the trash…',
-        trashSummary: (groups, sessions, bytes) => groups === sessions
-          ? `${sessions} ${sessions === 1 ? 'session' : 'sessions'} · ${bytes}`
-          : `${groups} ${groups === 1 ? 'group' : 'groups'} · ${sessions} sessions · ${bytes}`,
+        trashSummary: (projects, groups, sessions, bytes) => groups === sessions
+          ? `${projects} ${projects === 1 ? 'project' : 'projects'} · ${sessions} ${sessions === 1 ? 'session' : 'sessions'} · ${bytes}`
+          : `${projects} ${projects === 1 ? 'project' : 'projects'} · ${groups} ${groups === 1 ? 'group' : 'groups'} · ${sessions} sessions · ${bytes}`,
         trashHint: 'Restore a session to bring it back to the sidebar. Deleting permanently cannot be undone.',
         trashMeta: (date, bytes) => `${date} · ${bytes}`,
         sessionIdLabel: 'ID',
         untitledSession: 'Untitled session',
+        unknownProject: 'Unknown project',
+        projectSessions: n => `${n} ${n === 1 ? 'session' : 'sessions'}`,
         subagentCount: n => `${n} subagent${n === 1 ? '' : 's'}`,
         subagentTag: 'Subagent',
         trashEmptyTitle: 'Trash is empty',
         trashEmptyBody: 'Sessions you move to trash will appear here, ready to restore.',
-        searchPlaceholder: 'Search by title or session ID…',
+        searchPlaceholder: 'Search by title, session ID, or project…',
         sortLabel: 'Sort by',
         sortNewest: 'Newest first', sortOldest: 'Oldest first',
         sortLargest: 'Largest first', sortSmallest: 'Smallest first', sortTitle: 'Title A–Z',
@@ -175,18 +185,20 @@ window.__ModuleLoader__.load({
         undoDone: title => `“${title}”已从回收站恢复。`,
         trashTitle: '会话回收站',
         loading: '正在读取回收站…',
-        trashSummary: (groups, sessions, bytes) => groups === sessions
-          ? `${sessions} 个会话 · ${bytes}`
-          : `${groups} 组 · ${sessions} 个会话 · ${bytes}`,
+        trashSummary: (projects, groups, sessions, bytes) => groups === sessions
+          ? `${projects} 个项目 · ${sessions} 个会话 · ${bytes}`
+          : `${projects} 个项目 · ${groups} 组 · ${sessions} 个会话 · ${bytes}`,
         trashHint: '恢复会把会话放回侧栏；彻底删除后无法撤销。',
         trashMeta: (date, bytes) => `${date} · ${bytes}`,
         sessionIdLabel: 'ID',
         untitledSession: '未命名会话',
+        unknownProject: '未知项目',
+        projectSessions: n => `${n} 个会话`,
         subagentCount: n => `${n} 个子代理`,
         subagentTag: '子代理',
         trashEmptyTitle: '回收站是空的',
         trashEmptyBody: '被移入回收站的会话会出现在这里，随时可以恢复。',
-        searchPlaceholder: '按标题或会话 ID 搜索…',
+        searchPlaceholder: '按标题、会话 ID 或项目搜索…',
         sortLabel: '排序方式',
         sortNewest: '最新优先', sortOldest: '最旧优先',
         sortLargest: '最大优先', sortSmallest: '最小优先', sortTitle: '标题 A–Z',
@@ -329,6 +341,9 @@ window.__ModuleLoader__.load({
           'M2.6 5l.4 6.4c.04.55.5 1 1.05 1h1.9c.55 0 1.01-.45 1.05-1L7.4 5',
           'M12 12.6V6.3',
           'M9.9 8.4 12 6.3l2.1 2.1',
+        ],
+        project: [
+          'M1.75 4.83c0-.6.48-1.08 1.08-1.08h3.08l1.28 1.5h6.98c.6 0 1.08.48 1.08 1.08v5.84c0 .6-.48 1.08-1.08 1.08H2.83c-.6 0-1.08-.48-1.08-1.08z',
         ],
       }
 
@@ -704,8 +719,10 @@ window.__ModuleLoader__.load({
         const query = state.query.trim().toLowerCase()
         if (query !== '') {
           const members = [group.root, ...group.children.map(item => item.entry)]
+          const project = projectOf(group.root)
           const hit = members.some(entry => String(entry.title || '').toLowerCase().includes(query)
             || String(entry.sessionId || '').toLowerCase().includes(query))
+            || project.name.toLowerCase().includes(query) || project.path.toLowerCase().includes(query)
           if (!hit) return false
         }
         const deletedAt = Number(group.root.deletedAt) || 0
@@ -733,6 +750,44 @@ window.__ModuleLoader__.load({
           default: sorted.sort((a, b) => (b.root.deletedAt || 0) - (a.root.deletedAt || 0))
         }
         return sorted
+      }
+
+      const UNKNOWN_PROJECT = '\u0000unknown'
+
+      function projectOf(root) {
+        const key = typeof root.projectKey === 'string' && root.projectKey !== '' ? root.projectKey : UNKNOWN_PROJECT
+        const name = typeof root.projectName === 'string' && root.projectName.trim() !== '' ? root.projectName : t('unknownProject')
+        const path = typeof root.projectPath === 'string' ? root.projectPath : ''
+        return { key, name, path }
+      }
+
+      function buildProjectSections(groups, mode) {
+        const byProject = new Map()
+        for (const group of groups) {
+          const project = projectOf(group.root)
+          let section = byProject.get(project.key)
+          if (section === undefined) {
+            section = { ...project, groups: [], totalSessions: 0, totalBytes: 0, latest: 0, earliest: Infinity }
+            byProject.set(project.key, section)
+          }
+          const deletedAt = Number(group.root.deletedAt) || 0
+          section.groups.push(group)
+          section.totalSessions += group.totalSessions
+          section.totalBytes += Number(group.totalBytes) || 0
+          section.latest = Math.max(section.latest, deletedAt)
+          section.earliest = Math.min(section.earliest, deletedAt)
+        }
+        return [...byProject.values()].sort((a, b) => {
+          const aUnknown = a.key === UNKNOWN_PROJECT
+          const bUnknown = b.key === UNKNOWN_PROJECT
+          if (aUnknown !== bUnknown) return aUnknown ? 1 : -1
+          let order = 0
+          if (mode === 'oldest') order = a.earliest - b.earliest
+          else if (mode === 'largest') order = b.totalBytes - a.totalBytes
+          else if (mode === 'smallest') order = a.totalBytes - b.totalBytes
+          else if (mode !== 'title') order = b.latest - a.latest
+          return order || a.name.localeCompare(b.name) || a.path.localeCompare(b.path) || b.latest - a.latest
+        })
       }
 
       function renderTrashEmpty(modal) {
@@ -986,6 +1041,41 @@ window.__ModuleLoader__.load({
           return family
         }
 
+        function buildProjectSection(section) {
+          const element = document.createElement('section')
+          element.className = 'sesdel-trash-project'
+          element.setAttribute('aria-label', section.name)
+          const header = document.createElement('div')
+          header.className = 'sesdel-trash-project-header'
+          const icon = document.createElement('span')
+          icon.className = 'sesdel-trash-project-icon'
+          icon.setAttribute('aria-hidden', 'true')
+          icon.appendChild(domGlyph(ICONS.project))
+          const identity = document.createElement('div')
+          identity.className = 'sesdel-trash-project-identity'
+          const name = document.createElement('h3')
+          name.className = 'sesdel-trash-project-name'
+          name.textContent = section.name
+          name.title = section.name
+          identity.appendChild(name)
+          if (section.path !== '') {
+            const path = document.createElement('div')
+            path.className = 'sesdel-trash-project-path'
+            path.textContent = section.path
+            path.title = section.path
+            identity.appendChild(path)
+          }
+          const count = document.createElement('span')
+          count.className = 'sesdel-trash-project-count'
+          count.textContent = t('projectSessions', section.totalSessions)
+          header.appendChild(icon)
+          header.appendChild(identity)
+          header.appendChild(count)
+          element.appendChild(header)
+          for (const group of section.groups) element.appendChild(buildFamilyCard(group))
+          return element
+        }
+
         function apply() {
           const active = state.query.trim() !== '' || state.filter !== 'all' || state.sort !== 'newest'
           results.hidden = !active
@@ -1014,7 +1104,7 @@ window.__ModuleLoader__.load({
             listHost.appendChild(box)
             return
           }
-          for (const group of visible) listHost.appendChild(buildFamilyCard(group))
+          for (const section of buildProjectSections(visible, state.sort)) listHost.appendChild(buildProjectSection(section))
         }
 
         function clearFilters() {
@@ -1034,7 +1124,9 @@ window.__ModuleLoader__.load({
           setEntries(nextEntries) {
             entries = Array.isArray(nextEntries) ? nextEntries : []
             const totalBytes = entries.reduce((sum, entry) => sum + (Number(entry.sizeBytes) || 0), 0)
-            summary.textContent = t('trashSummary', buildTrashGroups(entries).length, entries.length, formatBytes(totalBytes))
+            const groups = buildTrashGroups(entries)
+            const projectCount = new Set(groups.map(group => projectOf(group.root).key)).size
+            summary.textContent = t('trashSummary', projectCount, groups.length, entries.length, formatBytes(totalBytes))
             apply()
           },
         }
