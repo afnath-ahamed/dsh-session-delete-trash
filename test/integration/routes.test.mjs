@@ -156,3 +156,35 @@ test('apply() registers the routes and disposes them; boot init stays inside DSH
     else process.env.DSH_HOME = previous
   }
 })
+
+test('disposing before the deferred boot init fires leaves the profile untouched', async (t) => {
+  // Init is deferred off the boot critical path, so a reload can tear the fiber
+  // down before the deferred tick runs. Without the `disposed` guard, that late
+  // init would create directories in a profile that no longer owns the service.
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const previous = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  try {
+    const { default: plugin } = await import('../../src/index.js')
+    const { connection, routes } = fakeConnection()
+    const disposers = []
+    const ctx = {
+      connection,
+      get: () => undefined,
+      effect(fn) { const disposer = fn(); if (typeof disposer === 'function') disposers.push(disposer); return () => {} },
+    }
+    plugin.apply(ctx)
+    assert.equal(routes.size, 7)
+
+    // Tear the fiber down in the same tick, before setTimeout(..., 0) can run.
+    for (const disposer of disposers.reverse()) await disposer()
+    await new Promise(resolve => setTimeout(resolve, 150))
+
+    const { pathExists } = await import('../../src/host/paths.js')
+    assert.equal(await pathExists(`${home}/plugin-data/dsh-session-delete-trash/trash`), false)
+  } finally {
+    if (previous === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = previous
+  }
+})

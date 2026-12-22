@@ -85,6 +85,8 @@ export function createSessionDeleteService(ctx, config = {}, options = {}) {
   let activeOperation = false
   const busySessions = new Set()
   let initPromise
+  /** Set once the owning fiber is torn down; a deferred init must then no-op. */
+  let disposed = false
 
   async function withLock(run) {
     if (activeOperation) {
@@ -866,6 +868,10 @@ export function createSessionDeleteService(ctx, config = {}, options = {}) {
   }
 
   async function init() {
+    // Init is deferred off the boot critical path, so a plugin reload can tear
+    // the fiber down before the deferred tick runs. Doing the work then would
+    // write into a profile that no longer owns this service.
+    if (disposed) return
     if (initPromise !== undefined) return initPromise
     initPromise = (async () => {
       await mkdir(trash.entriesRoot, { recursive: true })
@@ -896,6 +902,10 @@ export function createSessionDeleteService(ctx, config = {}, options = {}) {
     status,
     replay,
     closeWriteHandle: sessionId => closeWriteHandle(ctx, sessionId),
-    dispose() {},
+    dispose() {
+      // Mark first so a deferred init() that has not started yet stays a no-op.
+      disposed = true
+      initPromise = undefined
+    },
   }
 }

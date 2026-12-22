@@ -30,7 +30,9 @@
   "files": [
     "src",
     "locale",
-    "docs",
+    "docs/DETAIL.md",
+    "docs/DETAIL.zh.md",
+    "docs/TESTING.md",
     "icon.svg",
     "cordis.patch.yml",
     "README.md",

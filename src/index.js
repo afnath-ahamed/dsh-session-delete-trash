@@ -31,10 +31,16 @@ export function apply(ctx, config = {}) {
 
   ctx.effect(() => () => service.dispose(), 'dsh-session-delete-trash: service')
 
-  // Boot-time reconciliation and journal replay must never prevent the plugin
-  // from loading; failures are logged and every later operation still refuses
-  // loudly on its own.
-  void service.init()
+  // Boot-time reconciliation and journal replay must never sit on DSH's startup
+  // critical path: `loader.await()` blocks the app until every plugin's
+  // activation settles, so starting this work inside apply() would delay launch.
+  // Deferring it is safe because no operation depends on it having run first —
+  // listTrash() reconciles on its own, and the trash store and journal create
+  // their directories and tolerate a missing one. It is a catch-up pass, not a
+  // prerequisite, and service.init() still memoizes so it only ever runs once.
+  const startInit = () => { void service.init() }
+  if (typeof setTimeout === 'function') setTimeout(startInit, 0)
+  else startInit()
 }
 
 export default { name, inject, apply }

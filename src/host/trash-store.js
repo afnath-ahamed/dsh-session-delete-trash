@@ -43,6 +43,12 @@ export function createTrashStore({ dir, logger = console }) {
   const manifestPath = join(dir, 'manifest.json')
   const entriesRoot = join(dir, 'entries')
   let chain = Promise.resolve()
+  /**
+   * Text last written or read from disk. Every writer runs readManifest() first,
+   * so this is reset on each read and can only skip a write when the content on
+   * disk is known to be identical. A missing or unreadable manifest clears it.
+   */
+  let manifestTextOnDisk
 
   /** Run one manifest mutation exclusively. */
   function exclusive(run) {
@@ -53,15 +59,21 @@ export function createTrashStore({ dir, logger = console }) {
 
   async function readManifest() {
     try {
-      const parsed = JSON.parse(await readFile(manifestPath, 'utf8'))
+      const text = await readFile(manifestPath, 'utf8')
+      const parsed = JSON.parse(text)
       if (parsed === null || typeof parsed !== 'object' || !Array.isArray(parsed.entries)) {
         throw new TypeError('manifest has no entries array')
       }
+      // Trust this text only because it came from disk on this call.
+      manifestTextOnDisk = text
       return {
         schemaVersion: Number.isSafeInteger(parsed.schemaVersion) ? parsed.schemaVersion : 1,
         entries: parsed.entries.filter(entry => isEntryId(entry?.entryId) && isSessionId(entry?.sessionId)),
       }
     } catch (error) {
+      // Missing, unreadable, or malformed: the cached text is no longer known to
+      // match the disk, so the next write must go through.
+      manifestTextOnDisk = undefined
       if (error !== null && typeof error === 'object' && error.code === 'ENOENT') return emptyManifest()
       logger.warn?.(`trash: unreadable manifest, starting empty: ${String(error)}`)
       return emptyManifest()
@@ -69,8 +81,15 @@ export function createTrashStore({ dir, logger = console }) {
   }
 
   async function writeManifest(manifest) {
+    const text = JSON.stringify(manifest, null, 2)
+    // Skip the write when this exact content is already on disk: reconcile runs
+    // on every boot and every list, and rewriting an unchanged manifest is pure
+    // I/O. readManifest() runs first in every writer, so this only skips when the
+    // on-disk bytes are known to be identical.
+    if (text === manifestTextOnDisk) return
     await mkdir(entriesRoot, { recursive: true })
-    await writeAtomic(manifestPath, JSON.stringify(manifest, null, 2))
+    await writeAtomic(manifestPath, text)
+    manifestTextOnDisk = text
   }
 
   /**
