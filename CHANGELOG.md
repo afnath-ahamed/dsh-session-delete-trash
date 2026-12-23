@@ -15,6 +15,7 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ### Fixed
 
+- **`npm test` now works on Node 24.** The script passed bare directories to `node --test` (`test/unit test/integration`). Node 26 expands those to the test files inside, but Node 24 treats each one as a module path and dies with `Cannot find module .../test/unit` before running a single test. It now uses explicit globs (`"test/unit/*.test.mjs" "test/integration/*.test.mjs"`), which behave the same on both. This affected the published 0.2.0 package for anyone on Node 24, which `engines.node` explicitly allows. Found by the new CI job, whose first run failed in under a second because no test had actually started.
 - **The completion state is shown instead of a stuck busy dialog.** After a permanent delete finished, the dialog could stay on its busy state with no way forward.
 - **The trash page no longer crashes on a function-valued locale string.** Locale copy that resolves to a function is now called rather than rendered as a value.
 - **The last trash row has room below it**, so the final entry is not flush against the panel edge.

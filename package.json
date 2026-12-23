@@ -44,7 +44,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node --test test/unit test/integration",
+    "test": "node --test \"test/unit/*.test.mjs\" \"test/integration/*.test.mjs\"",
     "check": "node --check src/index.js && node --check src/client.js",
     "verify": "npm run test && npm run check && npm pack --dry-run"
   },
