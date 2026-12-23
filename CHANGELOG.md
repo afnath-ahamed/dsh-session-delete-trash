@@ -7,6 +7,12 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ## Unreleased
 
+## 0.2.1 — 2026-12-24
+
+A patch release. It fixes a test script that could not run on a Node version
+the package claims to support, and roughly halves the plugin's startup import
+cost. There are no changes to how deletion, restore, or purge behave.
+
 ### Performance
 
 - **Startup cost cut roughly in half.** The plugin ships as a bundle, so DSH imports `src/index.js` before the window appears. That entry pulled in 13 ES modules, and Node charges a fixed resolution-and-link cost per module that dominated the plugin's own work. All 11 host modules and 2 shared modules are now inlined into `src/index.js` in dependency order; bodies are unchanged and the internal surface is still re-exported so the test suite exercises it directly. Measured cold import, median of 5: **10.252 ms → 5.563 ms (-45.7%)**. The merged file is 84,663 B in one module, so Node still parses all of it — only the per-module overhead disappeared, which is why the saving is smaller than a naive one-module floor suggests.
