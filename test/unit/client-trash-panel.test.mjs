@@ -773,3 +773,78 @@ test('malformed entries with non-string titles and fields still render', async (
     delete globalThis.fetch
   }
 })
+
+test('purge confirms completion instead of staying on Working for a row and for Empty trash', async () => {
+  const now = Date.now()
+  const head = new MiniElement('head')
+  const body = new MiniElement('body')
+  globalThis.document = {
+    head, body,
+    createElement: tag => new MiniElement(tag),
+    createElementNS: (_ns, tag) => new MiniElement(tag),
+    addEventListener() {}, removeEventListener() {},
+  }
+  let factory = null
+  globalThis.window = { __ModuleLoader__: { load(descriptor) { factory = descriptor.factory } } }
+  let entries = [
+    { entryId: 'tr_done_0001', sessionId: 'session-1111aaaa2222bbbb', title: 'First to go', deletedAt: now, sizeBytes: 1024 },
+    { entryId: 'tr_done_0002', sessionId: 'session-2222bbbb3333cccc', title: 'Last to go', deletedAt: now - 1000, sizeBytes: 2048 },
+  ]
+  const requests = []
+  globalThis.fetch = async (url, init) => {
+    const name = String(url).split('/').pop()
+    const parsed = init?.body ? JSON.parse(init.body) : {}
+    requests.push({ name, body: parsed })
+    if (name === 'purge') {
+      const gone = parsed.all === true
+        ? entries
+        : entries.filter(entry => parsed.entryIds.includes(entry.entryId))
+      entries = entries.filter(entry => !gone.some(member => member.entryId === entry.entryId))
+      return { async json() { return { ok: true, purged: gone.length, freedBytes: 3072, operationId: 'op_probe' } } }
+    }
+    return { async json() { return { ok: true, entries } } }
+  }
+
+  const button = (root, label) => allElements(root).find(el => el.tagName === 'button' && el._text === label)
+  const overlay = () => byClass(body, 'sesdel-trash-overlay')[0]
+  const dialogButtons = () => allElements(overlay()).filter(el => el.tagName === 'button')
+  const pause = () => new Promise(resolve => setTimeout(resolve, 20))
+  try {
+    await import('../../src/client.js?purge-completion=1')
+    mountTrashPage(factory, body)
+    await pause()
+    assert.equal(byClass(body, 'sesdel-trash-row').length, 2)
+
+    // One row: confirm, then the API succeeds; the dialog must leave its busy state.
+    button(body, 'Delete permanently').trigger('click')
+    assert.ok(overlay(), 'the row confirmation dialog opens')
+    button(overlay(), 'Delete permanently').trigger('click')
+    assert.ok(byText(overlay(), 'Working…'), 'the request shows a busy state while it is in flight')
+    await pause()
+    assert.ok(overlay(), 'the completed purge keeps its dialog open for acknowledgement')
+    assert.ok(byText(overlay(), 'Permanently deleted 1 session(s).'), `completion copy missing: ${overlay().textContent}`)
+    assert.equal(byText(overlay(), 'Working…'), undefined, 'the busy label must be replaced after success')
+    assert.deepEqual(dialogButtons().map(el => [el._text, el.disabled]), [['Close', false]])
+    assert.equal(requests.filter(request => request.name === 'purge').at(-1).body.entryIds[0], 'tr_done_0001')
+    assert.deepEqual(titles(body), ['Last to go'], 'the list refreshed behind the dialog')
+    button(overlay(), 'Close').trigger('click')
+    assert.equal(overlay(), undefined, 'Close dismisses the completed dialog')
+
+    // Empty trash: the second entry and the same confirmation flow must finish the same way.
+    button(body, 'Empty trash…').trigger('click')
+    button(overlay(), 'Empty trash…').trigger('click')
+    await pause()
+    assert.ok(overlay())
+    assert.ok(byText(overlay(), 'Permanently deleted 1 session(s).'), `empty-trash completion copy missing: ${overlay().textContent}`)
+    assert.equal(byText(overlay(), 'Working…'), undefined)
+    assert.deepEqual(dialogButtons().map(el => [el._text, el.disabled]), [['Close', false]])
+    assert.equal(requests.filter(request => request.name === 'purge').at(-1).body.all, true)
+    assert.ok(byClass(body, 'sesdel-trash-empty')[0], 'the list behind the dialog refreshed to the empty state')
+    button(overlay(), 'Close').trigger('click')
+    assert.equal(overlay(), undefined)
+  } finally {
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.fetch
+  }
+})

@@ -1001,6 +1001,17 @@ window.__ModuleLoader__.load({
         host.body.appendChild(results)
         host.body.appendChild(listHost)
 
+        // A purge is irreversible, so its confirmation is also where the result is reported.
+        // Replace the busy state with the outcome and a single Close action; the list refreshes
+        // behind the dialog. Purging a family counts every removed member in `result.purged`.
+        function finishPurge(result, modal) {
+          trashCache = null
+          refresh()
+          modal.setBody(t('purgeDone', result.purged))
+          modal.setError('')
+          modal.setButtons([{ label: t('close'), primary: true, onClick: () => modal.close(), focus: true }])
+        }
+
         // A page has no footer: its only action sits in the page head, next to the title.
         while (host.actions.firstChild !== null) host.actions.removeChild(host.actions.firstChild)
         const emptyButton = document.createElement('button')
@@ -1013,7 +1024,7 @@ window.__ModuleLoader__.load({
             body: t('purgeAllBody'),
             confirmLabel: t('emptyTrash'),
             run: () => callApi('purge', { all: true }),
-            onSuccess: () => { trashCache = null; refresh() },
+            onSuccess: finishPurge,
           })
         })
         host.actions.appendChild(emptyButton)
@@ -1080,10 +1091,7 @@ window.__ModuleLoader__.load({
               body: hasChildren ? t('purgeFamilyBody', rootTitle, group.children.length) : t('purgeBody', rootTitle),
               confirmLabel: t('deleteForever'),
               run: () => callApi('purge', { entryIds: [entry.entryId] }),
-              onSuccess: () => {
-                trashCache = null
-                refresh()
-              },
+              onSuccess: finishPurge,
             })
           })
           actions.appendChild(purgeButton)
