@@ -133,9 +133,17 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
 
     const style = head.children.find(el => el.attributes['data-plugin'] === 'dsh-session-delete-trash')
     const footerRule = style.textContent.match(/^\.sesdel-trash-idline\{([^}]*)\}/m)?.[1] ?? ''
+    const pageRule = style.textContent.match(/^\.sesdel-trash-page\{([^}]*)\}/m)?.[1] ?? ''
+    const bodyRule = style.textContent.match(/^\.sesdel-trash-pagebody\{([^}]*)\}/m)?.[1] ?? ''
     assert.match(footerRule, /(?:^|;)padding:9px 12px 10px 56px(?:;|$)/)
     assert.match(footerRule, /(?:^|;)border-top:1px solid var\(--dsw-alias-border-l1,/)
     assert.match(footerRule, /(?:^|;)line-height:16px(?:;|$)/)
+    // The page is the scroll container. Its body must never flex-shrink below its content, or the
+    // last card sits flush on the viewport bottom and the page's bottom padding is lost to the
+    // scroll range. The padding also clears the floating bottom-right control.
+    assert.match(pageRule, /(?:^|;)padding:20px 24px 72px(?:;|$)/)
+    assert.match(bodyRule, /(?:^|;)flex:1 0 auto(?:;|$)/)
+    assert.doesNotMatch(bodyRule, /min-height:0/)
 
     const elements = allElements(body)
     assert.ok(page.pageRoot, 'trash page must be mounted')
