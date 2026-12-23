@@ -7,8 +7,9 @@ import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { encodeSegment } from '../src/shared/ids.js'
-import { createSessionDeleteService } from '../src/host/service.js'
+import {
+  PLUGIN_VERSION, createJournalStore, createSessionDeleteService, encodeSegment,
+} from '../src/index.js'
 
 export const silentLogger = { warn() {}, error() {}, info() {} }
 
@@ -158,7 +159,19 @@ export function makeCtx({ snapshots = [], lives = [], activity = new Map(), work
 }
 
 export function makeService(ctx, home, extra = {}) {
-  return createSessionDeleteService(ctx, {}, { home, logger: silentLogger, ...extra })
+  return createSessionDeleteService(ctx, {}, { home, logger: silentLogger, version: PLUGIN_VERSION, ...extra })
+}
+
+/**
+ * Unfinished journal records, read straight from the store.
+ * The service no longer exposes a diagnostics snapshot: the trash list and the
+ * journal are the supported surfaces, and tests assert on those.
+ * @param {string} home - temporary `$DSH_HOME`.
+ * @returns {Promise<object[]>} operations with neither a done nor a rolled-back marker.
+ */
+export async function unfinishedOperations(home) {
+  const store = createJournalStore({ dir: journalDir(home), logger: silentLogger })
+  return store.listUnfinished()
 }
 
 export async function expectRejectCode(promise, code) {

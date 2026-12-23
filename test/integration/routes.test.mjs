@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cleanup, addSession, makeCtx, makeHome, makeService, makeWorkspace } from '../helpers.mjs'
-import { API_PREFIX, registerRoutes } from '../../src/host/routes.js'
+import { API_PREFIX, registerRoutes } from '../../src/index.js'
 
 function fakeConnection() {
   const routes = new Map()
@@ -37,7 +37,7 @@ test('routes are exact POST routes under the authenticated /api prefix', async (
   const { connection, routes } = fakeConnection()
   const dispose = registerRoutes(connection, service)
 
-  assert.equal(routes.size, 7)
+  assert.equal(routes.size, 6)
   for (const [path, route] of routes) {
     assert.ok(path.startsWith('/api/dsh-session-delete-trash/'))
     assert.deepEqual(route.methods, ['POST'])
@@ -83,9 +83,9 @@ test('end-to-end over the route: estimate → delete → list → restore → pu
   assert.equal(purged.status, 200)
   assert.equal(purged.body.purged, 1)
 
-  const status = await call(routes, 'status', {})
-  assert.equal(status.status, 200)
-  assert.equal(status.body.trashEntries, 0)
+  const listedAfterPurge = await call(routes, 'list', {})
+  assert.equal(listedAfterPurge.status, 200)
+  assert.equal(listedAfterPurge.body.entries.length, 0)
 })
 
 test('a running session is refused with HTTP 409 and a retryable code', async (t) => {
@@ -145,9 +145,9 @@ test('apply() registers the routes and disposes them; boot init stays inside DSH
       effect(fn) { const disposer = fn(); if (typeof disposer === 'function') disposers.push(disposer); return () => {} },
     }
     plugin.apply(ctx)
-    assert.equal(routes.size, 7)
+    assert.equal(routes.size, 6)
     await new Promise(resolve => setTimeout(resolve, 150))
-    const { pathExists } = await import('../../src/host/paths.js')
+    const { pathExists } = await import('../../src/index.js')
     assert.equal(await pathExists(`${home}/plugin-data/dsh-session-delete-trash/trash`), true)
     for (const disposer of disposers.reverse()) await disposer()
     assert.equal(routes.size, 0)
@@ -175,13 +175,13 @@ test('disposing before the deferred boot init fires leaves the profile untouched
       effect(fn) { const disposer = fn(); if (typeof disposer === 'function') disposers.push(disposer); return () => {} },
     }
     plugin.apply(ctx)
-    assert.equal(routes.size, 7)
+    assert.equal(routes.size, 6)
 
     // Tear the fiber down in the same tick, before setTimeout(..., 0) can run.
     for (const disposer of disposers.reverse()) await disposer()
     await new Promise(resolve => setTimeout(resolve, 150))
 
-    const { pathExists } = await import('../../src/host/paths.js')
+    const { pathExists } = await import('../../src/index.js')
     assert.equal(await pathExists(`${home}/plugin-data/dsh-session-delete-trash/trash`), false)
   } finally {
     if (previous === undefined) delete process.env.DSH_HOME

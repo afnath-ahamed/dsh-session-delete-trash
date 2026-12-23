@@ -118,7 +118,6 @@ window.__ModuleLoader__.load({
     const DICT = {
       en: {
         menuDelete: 'Move session to trash…',
-        menuTrash: 'Session trash…',
         delTitle: 'Move session to trash',
         measuring: 'Measuring the session…',
         sessionLabel: 'Session',
@@ -158,13 +157,12 @@ window.__ModuleLoader__.load({
         noResultsTitle: 'No matching sessions',
         noResultsBody: 'Try a different search or filter.',
         restore: 'Restore', restoreAll: 'Restore all', deleteForever: 'Delete permanently', emptyTrash: 'Empty trash…',
-        restoreTitle: 'Restore session', restoreBody: 'Restore this session to its original project?',
+        restoreBody: 'Restore this session to its original project?',
         purgeTitle: 'Delete permanently',
         purgeBody: title => `Permanently delete “${title}” from the trash?\n\nThis cannot be undone.`,
         purgeFamilyBody: (title, n) => `Permanently delete “${title}” and its ${n} subagent ${n === 1 ? 'session' : 'sessions'} from the trash?\n\nThis cannot be undone.`,
         purgeAllBody: 'Permanently delete every session in the trash?\n\nThis cannot be undone.',
         purgeDone: n => `Permanently deleted ${n} session(s).`,
-        restoredOne: 'Session restored.',
         errNetwork: 'Request failed (service unreachable).',
         errLive: 'This session is still running. Stop it first, then try again.',
         errFamily: 'A subagent in this session’s family is still running. Stop it first; nothing was deleted.',
@@ -178,7 +176,6 @@ window.__ModuleLoader__.load({
       },
       zh: {
         menuDelete: '移入回收站…',
-        menuTrash: '会话回收站…',
         delTitle: '把会话移入回收站',
         measuring: '正在测量会话…',
         sessionLabel: '会话',
@@ -218,13 +215,12 @@ window.__ModuleLoader__.load({
         noResultsTitle: '没有匹配的会话',
         noResultsBody: '请尝试其他搜索词或筛选项。',
         restore: '恢复', restoreAll: '全部恢复', deleteForever: '彻底删除', emptyTrash: '清空回收站…',
-        restoreTitle: '恢复会话', restoreBody: '把这个会话恢复到原来的项目？',
+        restoreBody: '把这个会话恢复到原来的项目？',
         purgeTitle: '彻底删除',
         purgeBody: title => `从回收站永久删除“${title}”？\n\n此操作无法撤销。`,
         purgeFamilyBody: (title, n) => `永久删除“${title}”及其 ${n} 个子代理会话？\n\n此操作无法撤销。`,
         purgeAllBody: '永久删除回收站中的全部会话？\n\n此操作无法撤销。',
         purgeDone: n => `已永久删除 ${n} 个会话。`,
-        restoredOne: '会话已恢复。',
         errNetwork: '请求失败（服务不可达）。',
         errLive: '该会话仍在运行，请先停止后再试。',
         errFamily: '该会话家族中仍有子代理在运行，请先停止；没有删除任何内容。',
@@ -790,6 +786,8 @@ window.__ModuleLoader__.load({
         ['newest', 'sortNewest'], ['oldest', 'sortOldest'], ['largest', 'sortLargest'],
         ['smallest', 'sortSmallest'], ['title', 'sortTitle'],
       ]
+      /** Pause before a search keystroke triggers a full re-render. */
+      const SEARCH_DEBOUNCE_MS = 120
 
       function buildTrashGroups(entries) {
         const bySession = new Map()
@@ -1206,8 +1204,11 @@ window.__ModuleLoader__.load({
           const active = state.query.trim() !== '' || state.filter !== 'all' || state.sort !== 'newest'
           results.hidden = !active
           const groups = buildTrashGroups(entries)
-          resultsText.textContent = t('showingCount',
-            groups.filter(group => trashMatches(group, state, Date.now())).length, groups.length)
+          // One match pass and one clock read: the count line and the list used
+          // to run the same O(n) filter twice, with a different `now` each time.
+          const now = Date.now()
+          const matched = groups.filter(group => trashMatches(group, state, now))
+          resultsText.textContent = t('showingCount', matched.length, groups.length)
           for (const { key, chip } of chips) {
             const selected = key === state.filter
             chip.className = 'sesdel-trash-chip' + (selected ? ' sesdel-trash-chip-active' : '')
@@ -1215,8 +1216,7 @@ window.__ModuleLoader__.load({
           }
 
           while (listHost.firstChild !== null) listHost.removeChild(listHost.firstChild)
-          const now = Date.now()
-          const visible = trashSort(groups.filter(group => trashMatches(group, state, now)), state.sort)
+          const visible = trashSort(matched, state.sort)
           if (visible.length === 0) {
             const box = document.createElement('div')
             box.className = 'sesdel-trash-noresults'
@@ -1239,10 +1239,18 @@ window.__ModuleLoader__.load({
           state.sort = 'newest'
           search.value = ''
           sortSelect.value = 'newest'
+          clearTimeout(searchTimer)
           apply()
         }
 
-        search.addEventListener('input', () => { state.query = search.value; apply() })
+        // Typing re-renders every section; wait for a pause instead of one full
+        // rebuild per keystroke. Filter chips and sort stay synchronous.
+        let searchTimer
+        search.addEventListener('input', () => {
+          state.query = search.value
+          clearTimeout(searchTimer)
+          searchTimer = setTimeout(apply, SEARCH_DEBOUNCE_MS)
+        })
         sortSelect.addEventListener('change', () => { state.sort = sortSelect.value; apply() })
         clearButton.addEventListener('click', clearFilters)
 

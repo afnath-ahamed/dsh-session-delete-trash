@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createJournalStore } from '../../src/host/journal.js'
+import { createJournalStore } from '../../src/index.js'
 
 const silent = { warn() {} }
 
@@ -51,4 +51,27 @@ test('a corrupt journal record is reported but never returned as unfinished work
   assert.equal(warnings.length, 1)
   const names = await readdir(dir)
   assert.ok(names.includes('op_test_0003.json'))
+})
+test('update rewrites one record and stamps updatedAt without touching other operations', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-sdt-journal-update-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const journal = createJournalStore({ dir, logger: silent })
+
+  const first = await journal.begin({ operationId: 'op_alpha_0001', kind: 'trash', phase: 'planned' })
+  const second = await journal.begin({ operationId: 'op_beta_0002', kind: 'trash', phase: 'planned' })
+  const secondBefore = JSON.stringify(await journal.read(second.operationId))
+
+  // A phase transition is a single flush of the whole record, steps included.
+  first.phase = 'executing'
+  first.steps.push({ key: 'move-directory', target: 's1', state: 'done' })
+  await journal.update(first)
+
+  const stored = await journal.read('op_alpha_0001')
+  assert.equal(stored.phase, 'executing')
+  assert.equal(stored.steps.length, 1)
+  assert.equal(stored.steps[0].key, 'move-directory')
+  assert.equal(typeof stored.updatedAt, 'number')
+  assert.equal(JSON.stringify(await journal.read(second.operationId)), secondBefore,
+    'updating one operation must not rewrite another')
+  assert.equal((await readdir(dir)).filter(name => name.endsWith('.json')).length, 2)
 })

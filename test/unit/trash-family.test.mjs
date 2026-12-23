@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { expandTrashFamilies } from '../../src/host/trash-family.js'
+import { expandTrashFamilies } from '../../src/index.js'
 
 function entry(entryId, sessionId, parentSessionId = null) {
   return { entryId, sessionId, parentSessionId }

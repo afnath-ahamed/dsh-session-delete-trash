@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300">
+  <!-- Backdrop -->
+  <rect width="640" height="300" rx="20" fill="#f3f5f9"/>
+
+  <!-- Sidebar rail with the trash row selected -->
+  <rect x="32" y="32" width="128" height="236" rx="14" fill="#ffffff" stroke="#d6dde7" stroke-width="2"/>
+  <rect x="48" y="52" width="72" height="8" rx="4" fill="#d6dde7"/>
+  <rect x="48" y="74" width="96" height="8" rx="4" fill="#e6ebf2"/>
+  <rect x="48" y="94" width="84" height="8" rx="4" fill="#e6ebf2"/>
+  <rect x="40" y="118" width="112" height="34" rx="10" fill="#e8f1fb"/>
+  <!-- Trash glyph, matching icon.svg -->
+  <path d="M54 128h16M61 128v-3h7v3M59 128l1.4 13h8.2l1.4-13M63 132v6M68 132v6"
+        fill="none" stroke="#247bbf" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="76" y="129" width="60" height="8" rx="4" fill="#247bbf"/>
+  <rect x="48" y="168" width="88" height="8" rx="4" fill="#e6ebf2"/>
+  <rect x="48" y="188" width="64" height="8" rx="4" fill="#e6ebf2"/>
+
+  <!-- Main panel: summary + controls -->
+  <rect x="176" y="32" width="432" height="236" rx="14" fill="#ffffff" stroke="#d6dde7" stroke-width="2"/>
+  <rect x="198" y="52" width="150" height="12" rx="6" fill="#8b97a8"/>
+  <rect x="198" y="74" width="240" height="8" rx="4" fill="#e0e5ed"/>
+  <rect x="198" y="96" width="132" height="26" rx="13" fill="#eef2f7"/>
+  <rect x="342" y="96" width="80" height="26" rx="13" fill="#eef2f7"/>
+  <rect x="434" y="96" width="66" height="26" rx="13" fill="#e8f1fb" stroke="#247bbf" stroke-width="2"/>
+  <rect x="512" y="96" width="74" height="26" rx="13" fill="#fdeaea" stroke="#e05252" stroke-width="2"/>
+
+  <!-- Project section header -->
+  <rect x="198" y="140" width="110" height="8" rx="4" fill="#c3ccd8"/>
+  <rect x="536" y="140" width="50" height="8" rx="4" fill="#e0e5ed"/>
+
+  <!-- Session family: root row -->
+  <rect x="198" y="160" width="388" height="44" rx="12" fill="#f8fafc" stroke="#e2e8f0" stroke-width="2"/>
+  <rect x="214" y="172" width="128" height="8" rx="4" fill="#6b7a8f"/>
+  <rect x="214" y="186" width="86" height="7" rx="3.5" fill="#dfe6ee"/>
+  <rect x="486" y="172" width="40" height="20" rx="10" fill="#e8f1fb" stroke="#247bbf" stroke-width="2"/>
+  <rect x="534" y="172" width="38" height="20" rx="10" fill="#fdeaea" stroke="#e05252" stroke-width="2"/>
+
+  <!-- Child rows, indented and read-only -->
+  <path d="M216 210v6h8" fill="none" stroke="#c3ccd8" stroke-width="2" stroke-linecap="round"/>
+  <rect x="232" y="212" width="354" height="26" rx="10" fill="#fcfdfe" stroke="#e8eef5" stroke-width="2"/>
+  <rect x="248" y="221" width="96" height="7" rx="3.5" fill="#d5dde7"/>
+  <rect x="232" y="244" width="354" height="26" rx="10" fill="#fcfdfe" stroke="#e8eef5" stroke-width="2"/>
+  <rect x="248" y="253" width="72" height="7" rx="3.5" fill="#d5dde7"/>
+
+  <!-- Confirmation glyph on the destructive action -->
+  <path d="M520 252l4 4 7-8" fill="none" stroke="#e05252" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

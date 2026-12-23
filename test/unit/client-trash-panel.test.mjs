@@ -57,6 +57,19 @@ function titles(body) {
 }
 
 /**
+ * Type into the search box and wait out the render debounce.
+ * The panel waits for a typing pause before rebuilding the list, so a
+ * synchronous trigger would assert against the previous render.
+ * @param {MiniElement} input - search input element.
+ * @param {string} [type] - event name.
+ * @returns {Promise<void>} resolves after the panel re-renders.
+ */
+async function typeSearch(input, type = 'input') {
+  input.trigger(type)
+  await new Promise(resolve => setTimeout(resolve, 160))
+}
+
+/**
  * The trash screen is a main-panel page: a `sidebar.panellist` row plus a
  * `main` seat sharing one id. This harness captures the slot registrations and
  * renders the `main` component the way the panel host does, returning a
@@ -201,18 +214,18 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
     assert.equal(results.hidden, true, 'result-count row is hidden until a control is active')
 
     search.value = 'greeting'
-    search.trigger('input')
+    await typeSearch(search, 'input')
     assert.deepEqual(titles(body), ['Greeting', 'Greeting'])
     assert.equal(results.hidden, false)
     assert.equal(results.children[0]._text, '2 of 4 shown')
 
     search.value = 'CAFE'
-    search.trigger('input')
+    await typeSearch(search, 'input')
     assert.deepEqual(titles(body), ['Alpha notes'], 'search is case-insensitive and matches session id')
     assert.equal(results.children[0]._text, '1 of 4 shown')
 
     search.value = 'no-such-session'
-    search.trigger('input')
+    await typeSearch(search, 'input')
     assert.equal(byClass(body, 'sesdel-trash-row').length, 0)
     const noResults = byClass(body, 'sesdel-trash-noresults')[0]
     assert.ok(noResults, 'no-match state must render')
@@ -281,7 +294,7 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
     assert.deepEqual(titles(body), ['Alpha notes', 'Greeting', 'Greeting', 'Zeta planning'])
 
     // --- search + filter combine; reset restores all controls ---
-    search.value = 'greeting'; search.trigger('input')
+    search.value = 'greeting'; await typeSearch(search, 'input')
     assert.deepEqual(titles(body), ['Greeting', 'Greeting'])
     chip('Older than 30 days').trigger('click')
     assert.equal(titles(body).length, 1)
@@ -451,7 +464,7 @@ test('trash panel groups a session family under its root: children are read-only
     const search = byClass(body, 'sesdel-trash-search')[0]
     const results = byClass(body, 'sesdel-trash-results')[0]
     search.value = 'grandchild one'
-    search.trigger('input')
+    await typeSearch(search, 'input')
     assert.deepEqual(byClass(body, 'sesdel-trash-row-title').map(el => el._text), ['Family Root'], 'matching a subagent shows its parent card')
     assert.equal(byClass(body, 'sesdel-trash-child').length, 3, 'whole family is shown with the match')
     assert.equal(results.children[0]._text, '1 of 2 shown')
@@ -549,13 +562,13 @@ test('trash separates families into project sections with visible counts, projec
     assert.deepEqual(byClass(projectElements[0], 'sesdel-trash-child-title').map(el => el._text), ['Research helper'])
     assert.equal(byClass(projectElements[0], 'sesdel-trash-project-icon')[0].children[0].children.length, 1)
 
-    search.value = 'beta docs'; search.trigger('input')
+    search.value = 'beta docs'; await typeSearch(search, 'input')
     assert.deepEqual(sections().map(section => section.path), ['D:\\work\\beta'])
     assert.equal(results.children[0]._text, '2 of 5 shown')
-    search.value = 'd:\\other'; search.trigger('input')
+    search.value = 'd:\\other'; await typeSearch(search, 'input')
     assert.deepEqual(sections().map(section => section.titles), [['Client overview']], 'project path search must not merge same-named projects')
     assert.equal(results.children[0]._text, '1 of 5 shown')
-    search.value = 'no such project'; search.trigger('input')
+    search.value = 'no such project'; await typeSearch(search, 'input')
     assert.equal(sections().length, 0)
     assert.equal(results.children[0]._text, '0 of 5 shown')
     clearButton.trigger('click')

@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
-import { resolveSessionDirectory } from '../../src/host/paths.js'
-import { encodeSegment } from '../../src/shared/ids.js'
+import { writeFile } from 'node:fs/promises'
+import { encodeSegment, readFirstLine, resolveSessionDirectory } from '../../src/index.js'
 import { makeHome, cleanup, addSession } from '../helpers.mjs'
 
 test('resolveSessionDirectory accepts only <sessions>/<project>/<encoded id>/<log>', async (t) => {
@@ -33,4 +33,21 @@ test('resolveSessionDirectory accepts only <sessions>/<project>/<encoded id>/<lo
   }
   // encoded segment itself contains no separator
   assert.equal(encodeSegment('a/b').includes('/'), false)
+})
+test('readFirstLine keeps concurrent reads separate', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const files = []
+  for (let index = 0; index < 6; index += 1) {
+    const file = join(home, `h${index}.jsonl`)
+    await writeFile(file, `${JSON.stringify({ type: 'session', id: `s-${index}`, pad: 'x'.repeat(index * 7) })}\nsecond\n`, 'utf8')
+    files.push(file)
+  }
+  // One shared buffer would let the longest read clobber the shorter ones, so
+  // assert every concurrent result still matches its own file.
+  const lines = await Promise.all(files.map(file => readFirstLine(file)))
+  for (let index = 0; index < files.length; index += 1) {
+    assert.equal(JSON.parse(lines[index]).id, `s-${index}`, `file ${index} must return its own header`)
+  }
+  assert.equal(await readFirstLine(join(home, 'absent.jsonl')), undefined)
 })

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { encodeSegment, isEntryId, isOperationId, isSessionId, newEntryId, newOperationId } from '../../src/shared/ids.js'
+import { encodeSegment, isEntryId, isOperationId, isSessionId, newEntryId, newOperationId } from '../../src/index.js'
 
 test('encodeSegment leaves safe ids literal and escapes everything else', () => {
   assert.equal(encodeSegment('session-abc_123'), 'session-abc_123')

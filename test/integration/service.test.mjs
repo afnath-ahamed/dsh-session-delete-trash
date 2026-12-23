@@ -1,15 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import {
-  auditPath, cleanup, addSession, auditRecords, expectRejectCode, journalDir,
+  auditPath, cleanup, addSession, auditRecords, expectRejectCode, journalDir, unfinishedOperations,
   makeCtx, makeHome, makeService, makeWorkspace, manifestPath, pluginRoot, trashEntriesRoot,
 } from '../helpers.mjs'
-import { moveDirectoryWithRetry } from '../../src/host/service.js'
-import { pathExists } from '../../src/host/paths.js'
-import { createJournalStore } from '../../src/host/journal.js'
+import { moveDirectoryWithRetry } from '../../src/index.js'
+import { pathExists } from '../../src/index.js'
+import { createJournalStore } from '../../src/index.js'
 
 const silent = { warn() {} }
 
@@ -35,7 +35,7 @@ test('cold session: move to trash, detach workspace, emit removed, commit journa
   assert.equal(rows.length, 1)
   assert.equal(rows[0].title, 'Cold chat')
   assert.equal(rows[0].sessionId, 'session-cold-1')
-  assert.equal((await service.status()).unfinishedOperations.length, 0)
+  assert.equal((await unfinishedOperations(home)).length, 0)
 
   const audit = await auditRecords(home)
   assert.equal(audit.at(-1).action, 'trash')
@@ -101,7 +101,7 @@ test('activity gate: a running session is refused (live) and nothing is written'
   assert.equal(events.length, 0)
   assert.equal(await pathExists(trashEntriesRoot(home)), true)
   assert.equal((await service.listTrash()).length, 0)
-  assert.equal((await service.status()).unfinishedOperations.length, 0)
+  assert.equal((await unfinishedOperations(home)).length, 0)
 })
 
 test('a family with one active descendant is refused whole (family-protected)', async (t) => {
@@ -220,7 +220,7 @@ test('failure mid-batch rolls the already-moved member back and re-attaches it',
   assert.equal(await pathExists(child.dir), true, 'the child never moved')
   assert.ok(workspace.sessionIds.includes('session-parent-rb'), 'workspace accounting is restored')
   assert.equal((await service.listTrash()).length, 0)
-  assert.equal((await service.status()).unfinishedOperations.length, 0)
+  assert.equal((await unfinishedOperations(home)).length, 0)
   assert.equal(events.some(([event]) => event === 'api-session/removed'), false, 'a rolled-back operation announces nothing as deleted')
 })
 
@@ -264,7 +264,7 @@ test('crash replay: an executing journal is rolled back on the next startup', as
   assert.equal(await pathExists(session.dir), true, 'replay must put the directory back')
   assert.equal(await pathExists(entryDir), false)
   assert.ok(workspace.sessionIds.includes('session-crash-1'), 'replay must re-attach the workspace')
-  assert.equal((await service.status()).unfinishedOperations.length, 0)
+  assert.equal((await unfinishedOperations(home)).length, 0)
 })
 
 test('crash replay: a committed journal without its done marker is settled, not rolled back', async (t) => {
@@ -279,7 +279,7 @@ test('crash replay: a committed journal without its done marker is settled, not 
   }), 'utf8')
   const service = makeService(ctx, home)
   await service.init()
-  assert.equal((await service.status()).unfinishedOperations.length, 0)
+  assert.equal((await unfinishedOperations(home)).length, 0)
 })
 
 test('estimate reports the family and byte size; refuses politely when active', async (t) => {
@@ -561,4 +561,78 @@ test('trash listing enriches entries with workspace identity or original project
   workspace.title = 'Alpha renamed'
   assert.equal((await service.listTrash()).find(entry => entry.sessionId === 'session-project-alpha').projectName, 'Alpha renamed',
     'a workspace rename is reflected without moving or rewriting trash')
+})
+
+test('concurrent listing keeps each entry paired with its own header (shared read buffer regression)', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  // Enough rows that project resolution runs them through one Promise.all: a
+  // shared read buffer would let one entry's bytes leak into another's header.
+  const ids = []
+  const snapshots = []
+  for (let index = 0; index < 8; index += 1) {
+    const id = `session-parallel-${index}`
+    ids.push(id)
+    snapshots.push(await addSession({
+      home,
+      id,
+      cwd: `C:\\work\\p${index}`,
+      projectKey: `--C-work-p${index}--`,
+    }))
+  }
+  const { ctx } = makeCtx({ snapshots })
+  const service = makeService(ctx, home)
+  await service.init()
+  for (const sessionId of ids) await service.trashSession({ sessionId })
+
+  for (let round = 0; round < 3; round += 1) {
+    const rows = await service.listTrash()
+    assert.equal(rows.length, ids.length)
+    for (const row of rows) {
+      const index = ids.indexOf(row.sessionId)
+      assert.equal(row.projectKey, `path:c:/work/p${index}`, `${row.sessionId} must keep its own project on round ${round}`)
+      assert.equal(row.projectPath, `C:\\work\\p${index}`)
+    }
+  }
+})
+
+test('crash mid-purge: the next startup finishes removing the leftovers and clears the journal', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const first = await addSession({ home, id: 'session-resume-1' })
+  const second = await addSession({ home, id: 'session-resume-2' })
+  const { ctx } = makeCtx({ snapshots: [first, second] })
+  const service = makeService(ctx, home)
+  await service.init()
+  await service.trashSession({ sessionId: 'session-resume-1' })
+  await service.trashSession({ sessionId: 'session-resume-2' })
+  const rows = await service.listTrash()
+  assert.equal(rows.length, 2)
+
+  // Rewrite the journal as a purge that died after the first directory was
+  // removed but before the commit marker landed: entry one is already gone,
+  // entry two is still on disk and the manifest still lists both.
+  const [gone, leftover] = rows
+  const leftoverDir = join(trashEntriesRoot(home), leftover.entryId)
+  assert.equal(await pathExists(join(trashEntriesRoot(home), gone.entryId)), true)
+  await rm(join(trashEntriesRoot(home), gone.entryId), { recursive: true, force: true })
+  assert.equal(await pathExists(leftoverDir), true)
+
+  const crashed = {
+    schemaVersion: 1, operationId: 'op_resume_purge', kind: 'purge', phase: 'executing',
+    startedAt: Date.now(), updatedAt: Date.now(),
+    targets: rows.map(row => ({ sessionId: row.sessionId, entryId: row.entryId })),
+    steps: [],
+  }
+  await mkdir(journalDir(home), { recursive: true })
+  await writeFile(join(journalDir(home), 'op_resume_purge.json'), JSON.stringify(crashed), 'utf8')
+
+  const restarted = makeService(ctx, home)
+  await restarted.init()
+
+  assert.equal(await pathExists(leftoverDir), false, 'resume must remove the remaining trash directory')
+  assert.equal((await unfinishedOperations(home)).length, 0, 'resume must clear the journal')
+  const manifest = JSON.parse(await readFile(manifestPath(home), 'utf8'))
+  assert.deepEqual(manifest.entries, [], 'resume must drop every purged row from the manifest')
+  assert.equal((await restarted.listTrash()).length, 0)
 })

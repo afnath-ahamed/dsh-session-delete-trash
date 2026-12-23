@@ -3,30 +3,60 @@
 These tests use only sessions you create yourself. Do **not** pick an existing
 conversation for the first run.
 
-1. Install the plugin (local checkout is fine):
-   `dsh plugin --profile <profile> add link:<path-to-this-repo>` then restart DSH.
-2. Create a fresh throwaway conversation and send one short message. Note its title.
-3. Session row `…` menu → **Move session to trash…**
-   - The dialog should show the title, size, session count and file count.
-   - Confirm **Move to trash**.
-   - The row should disappear from the sidebar.
-   - The dialog should offer **Undo**.
-4. Click **Undo**. The row and the conversation should come back.
-5. Move the same session to trash again. This time close the dialog with **Close**.
-6. Workspace row menu → **Session trash…**
-   - The entry should be listed with its title, deletion time and size.
-   - Click **Restore**; the session should return.
-7. Move the session to trash once more, open the trash panel, click **Delete permanently**.
-   - Confirm the purge. The entry should disappear from the list.
-   - The session must not come back after a page refresh.
-8. Refusal test: start a prompt in a throwaway session so it is actively running,
-   and while it runs try **Move session to trash…** from its row menu.
-   - The dialog should say the session is still running; the row must stay and
-     nothing may move to the trash.
-9. Startup recovery: this is hard to trigger by hand; the automated suite covers
-   it with a simulated crash. No manual step is required.
+## Install
 
-Where to look on disk:
+Market install: open the plugin's details page in the DSH plugin manager and
+choose **Install**. The details page should show the feature image from
+`docs/preview.svg`; if the description renders without the image, the
+`docs/DETAIL*.md` files or their `files` entries did not ship.
+
+From a local checkout instead:
+`dsh plugin --profile <profile> add link:<path-to-this-repo>`, then restart DSH.
+
+Both paths need a DSH restart before the client bundle is served.
+
+## Trash and restore
+
+1. Create a fresh throwaway conversation and send one short message. Note its title.
+2. Session row `…` menu → **Move session to trash…**
+   - The dialog shows the title, size, session count and file count.
+   - Confirm **Move to trash**. The row disappears from the sidebar.
+   - The dialog offers **Undo**; clicking it brings the row and conversation back.
+3. Move the session to trash again and close the dialog with **Close**.
+4. Open the trash page from its **Session trash** row in the sidebar's plugin
+   list. It opens in the main panel, not as a dialog.
+   - The session is listed under its project section with title, deletion time
+     and size.
+   - **Restore** returns it; the sidebar row reappears.
+
+## Permanent delete
+
+5. Move the session to trash once more, open the trash page and click
+   **Delete permanently**. Confirm the second prompt.
+   - The entry disappears and the trash size shrinks.
+   - The session must not come back after a page refresh or a DSH restart.
+
+## Page behaviour
+
+6. Type in the search box. The list updates shortly after you stop typing
+   (a short debounce), and the count line reads `<n> of <m> shown`.
+7. Use the filter chips (**All**, **Today**, **7 days**, **30 days**, **Large**)
+   and the sort selector; **Clear** resets search, filter and sort at once.
+8. Search that matches nothing shows "No matching sessions", never "Trash is
+   empty".
+9. Family grouping: delete a session that has children. The family appears once,
+   children indented and read-only, and the actions apply to the whole family.
+
+## Refusal and recovery
+
+10. Refusal test: start a prompt in a throwaway session so it is actively
+    running, then try **Move session to trash…** from its row menu.
+    - The dialog says the session is still running; the row stays and nothing
+      moves to the trash.
+11. Startup recovery: hard to trigger by hand; the automated suite covers it with
+    a simulated crash mid-purge. No manual step is required.
+
+## Where to look on disk
 
 - `$DSH_HOME/plugin-data/dsh-session-delete-trash/trash/manifest.json`
 - `$DSH_HOME/plugin-data/dsh-session-delete-trash/trash/entries/`
