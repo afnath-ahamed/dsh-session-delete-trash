@@ -1,0 +1,87 @@
+name: Bug report
+description: Something broke, or a session was not moved/restored as expected.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please **do not paste session contents, prompts,
+        or credentials** — describe the problem instead.
+
+        If this is a security issue, stop and read
+        [SECURITY.md](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/SECURITY.md)
+        instead of filing a public issue.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you expected, and what actually happened.
+      placeholder: |
+        I expected the session to move to the trash.
+        Instead the dialog stayed on "Moving…" and the row stayed in the sidebar.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Numbered steps. Note whether the session had subagents.
+      placeholder: |
+        1. Create a throwaway session and send one message.
+        2. Session row "…" menu → Move session to trash…
+        3. Confirm.
+    validations:
+      required: true
+
+  - type: input
+    id: plugin-version
+    attributes:
+      label: Plugin version
+      description: Shown on the plugin page in DSH, or `npm view dsh-session-delete-trash version`.
+      placeholder: 0.2.0
+    validations:
+      required: true
+
+  - type: input
+    id: dsh-version
+    attributes:
+      label: DSH version
+      placeholder: 0.3.0-rc.4
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - Linux
+        - macOS
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log output
+      description: |
+        Any error from the DSH log or the browser console. Remove tokens, paths
+        containing your username, and anything private.
+      render: shell
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Before submitting
+      options:
+        - label: I am running the latest published version.
+          required: true
+        - label: I did not include session contents, prompts or credentials.
+          required: true

@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # The package has no runtime dependencies, so there is nothing to cache
+      # and no lockfile to install from: the suite runs on bare Node.
+      - run: npm test
+      - run: npm run check
+      # Proves the published file list stays what we think it is. The manifest
+      # uses a `files` allowlist, so a new runtime file that is not listed here
+      # would silently be left out of the tarball users install.
+      - run: npm pack --dry-run
+
+  # The suite above runs against temporary DSH_HOMEs it creates itself, so it
+  # proves the logic is right, not that the shipped package loads in the app.
+  # Those are different failures: a bad `engines.dsh` range or a broken bundle
+  # makes DSH refuse the plugin before any of its code runs, and every test
+  # would still pass. This job boots a real Harness web app on Linux with the
+  # plugin installed and confirms the host half registers and serves.
+  real-app:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install DeepSeek Harness and the local plugin
+        run: |
+          npm i -g @deepseek-ai/dsh@0.3.0-rc.4 pnpm
+          export DSH_HOME="$RUNNER_TEMP/dsh-home"
+          echo "DSH_HOME=$DSH_HOME" >> "$GITHUB_ENV"
+          mkdir -p "$DSH_HOME"
+          dsh plugin --profile web add "$PWD"
+      - name: Boot the app and verify the plugin loads
+        run: node scripts/ci/real-app-check.mjs

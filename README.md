@@ -1,6 +1,13 @@
 # dsh-session-delete-trash
 
+[![npm version](https://img.shields.io/npm/v/dsh-session-delete-trash?color=cb3837)](https://www.npmjs.com/package/dsh-session-delete-trash)
+[![npm downloads](https://img.shields.io/npm/dm/dsh-session-delete-trash)](https://www.npmjs.com/package/dsh-session-delete-trash)
+[![license](https://img.shields.io/npm/l/dsh-session-delete-trash?color=blue)](LICENSE)
+[![CI](https://github.com/afnath-ahamed/dsh-session-delete-trash/actions/workflows/ci.yml/badge.svg)](https://github.com/afnath-ahamed/dsh-session-delete-trash/actions/workflows/ci.yml)
+
 Delete DeepSeek Harness (DSH) sessions safely — recoverable trash, undo, and verified permanent delete.
+
+[Install](#install) · [Use](#use) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Privacy](PRIVACY.md)
 
 DSH ships archive only. This plugin adds a real delete with a safety net:
 
@@ -12,6 +19,22 @@ DSH ships archive only. This plugin adds a real delete with a safety net:
 - **Verified**: after every move the original path is re-checked for absence and the trash entry for presence; claimed and actual bytes are reported.
 
 Status: early. Core move/restore/undo/purge and the safety gates are implemented and tested against an isolated `DSH_HOME`; the policy engine, agent tool, selective-scope deletion, and attachment GC from the blueprint are not in this release yet.
+
+## Compatibility
+
+| | Tested | Notes |
+|---|---|---|
+| DSH | `0.3.0-rc.4` | `engines.dsh` is `>=0.3.0-rc.4 <0.4.0-0`. An older DSH refuses to load the plugin rather than failing at runtime. |
+| Node | 24 and 26 | `engines.node` is `>=24`. CI runs 24. |
+| Windows | Yes | Developed and used here. |
+| Linux | CI only | The suite and the real-app boot run on Linux in CI. |
+| macOS | Not verified | Nothing is known to break; nobody has run it. |
+
+The automated suite runs against temporary `DSH_HOME` directories it creates
+itself. CI additionally boots a real Harness with the plugin installed and
+calls its `list` route, because passing tests do not prove the shipped package
+loads — a wrong `engines` range or a file missing from `files` fails only in the
+app. See [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
 ## Install
 
@@ -48,12 +71,20 @@ Uninstalling the plugin leaves these directories in place; remove them manually 
 ## Development
 
 ```bash
-npm test      # unit + integration tests, isolated temp DSH_HOME only
-npm run check # syntax-check host and client entry points
+npm test       # unit + integration tests, isolated temp DSH_HOME only
+npm run check  # syntax-check host and client entry points
+npm run verify # test + check + packaging dry run — run this before a pull request
 ```
 
 Tests never touch a real `$DSH_HOME`: each test creates its own temporary home with fixture sessions.
+The package has no runtime dependencies, so there is nothing to install first.
+
+`src/index.js` is a single module on purpose: the plugin is imported before the
+window appears, and splitting it into many ES modules added a per-module cost
+that dominated its startup work. See [CHANGELOG.md](CHANGELOG.md) for the
+measurement. [CONTRIBUTING.md](CONTRIBUTING.md) covers the safety rules a pull
+request must preserve.
 
 ## License
 
-MIT
+MIT. This is an independent community plugin, not an official DeepSeek project.
