@@ -29,6 +29,10 @@ bump may include behaviour changes, so read the entry before upgrading.
 - A CI workflow with a test job and a real-app job that installs DSH on Linux, adds the plugin, and confirms it loads.
 - `npm run verify` to run the test suite, the syntax check, and a packaging dry run in one step.
 
+### Tooling
+
+- **The real-app CI job now proves the plugin actually loads.** It exchanges the launch token for the session cookie that plugin routes require (accepting the `303` a repeat exchange returns), and boots the `DSH_HOME` the workflow prepared rather than a fresh one, which never contained the plugin. The probe also stopped deleting that directory on exit: a caller-supplied home is not ours to remove, and removing it destroyed the profile the workflow had just installed into, so the first run poisoned every later one. npm is invoked through its own CLI script, which avoids a shell on every platform.
+
 ## 0.2.0 — 2026-12-22
 
 The first published release, and the version currently on npm.
