@@ -24,7 +24,7 @@ Or install a local checkout through **Plugins → Add plugin**. Restart DSH afte
 ## Use
 
 - Session row `…` menu → **Move session to trash…** — estimates size, shows the subagent family that moves with it, then confirms.
-- Workspace row menu → **Session trash…** — lists trashed sessions; restore or delete permanently, or empty the trash.
+- **Session trash** in the sidebar — a dedicated page (pinned by default, reorderable) lists trashed sessions with search, project sections, size and age filters; restore or delete permanently, or empty the trash.
 - While the confirmation dialog is open, **Undo** restores the batch as one operation.
 
 ## Where data lives

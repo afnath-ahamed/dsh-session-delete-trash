@@ -3,10 +3,11 @@ import assert from 'node:assert/strict'
 
 /**
  * Loads the browser bundle in a minimal DOM-less harness to verify that the
- * keyed contextMenu.icon slots and the menu contributions are registered and
- * that the glyph components build an <svg> of <path> nodes.
+ * keyed contextMenu.icon slot, the menu contribution, and the trash page's
+ * sidebar-row + main-panel slot pair are registered, and that every glyph
+ * component builds an <svg> of <path> nodes.
  */
-test('client registers both keyed icon slots and menu entries carry their icon key', async () => {
+test('client registers the icon slot, the menu entry, and the trash page slots', async () => {
   const menuRegistrations = []
   const slotRegistrations = []
   let factory = null
@@ -25,17 +26,18 @@ test('client registers both keyed icon slots and menu entries carry their icon k
     assert.equal(typeof factory, 'function')
     const fakeCreateElement = (type, props, ...children) => ({ type, props, children })
     const fakeRequire = name => {
-      if (name === 'react') return { createElement: fakeCreateElement }
+      if (name === 'react') return { createElement: fakeCreateElement, useEffect() {}, useRef() {} }
       throw new Error(`unexpected require ${name}`)
     }
     const client = factory(fakeRequire)
     assert.deepEqual(client.inject, ['contextMenus', 'slots'])
 
+    const slotNames = []
     const ctx = {
       contextMenus: { register(definition) { menuRegistrations.push(definition); return () => {} } },
       slots: {
         inject(name, generator) {
-          assert.equal(name, 'contextMenu.icon')
+          slotNames.push(name)
           for (const yielded of generator()) assert.equal(typeof yielded, 'function')
         },
         register(definition, component) { slotRegistrations.push({ definition, component }); return () => {} },
@@ -45,34 +47,65 @@ test('client registers both keyed icon slots and menu entries carry their icon k
     }
     client.apply(ctx)
 
-    assert.equal(slotRegistrations.length, 2)
-    assert.deepEqual(slotRegistrations.map(entry => entry.definition), [
+    assert.deepEqual(slotNames, ['contextMenu.icon', 'main', 'sidebar.panellist'])
+
+    assert.equal(slotRegistrations.length, 3)
+    const byName = name => slotRegistrations.filter(entry => entry.definition.name === name)
+    assert.deepEqual(byName('contextMenu.icon').map(entry => entry.definition), [
       { name: 'contextMenu.icon', key: 'dsh-session-delete-trash.delete' },
-      { name: 'contextMenu.icon', key: 'dsh-session-delete-trash.trash-panel' },
     ])
-    for (const { component } of slotRegistrations) {
-      const tree = component()
-      assert.equal(tree.type, 'svg')
-      assert.equal(tree.props.width, 16)
-      assert.equal(tree.props['aria-hidden'], 'true')
-      const paths = tree.children.flat(Infinity)
-      assert.equal(paths.length, 5)
-      for (const path of paths) {
-        assert.equal(path.type, 'path')
-        assert.equal(path.props.fill, 'none')
-        assert.equal(path.props.stroke, 'currentColor')
-        assert.equal(path.props.strokeWidth, 1.3)
-      }
+
+    // The sidebar row and the main panel are two entries sharing one id, so a
+    // row click selects the page the same way every built-in panel does.
+    const mainEntry = byName('main')[0]
+    const rowEntry = byName('sidebar.panellist')[0]
+    assert.equal(mainEntry.definition.key, 'sessions-trash')
+    assert.equal(rowEntry.definition.id, 'sessions-trash')
+    assert.equal(rowEntry.definition.order, 20)
+    assert.equal(typeof rowEntry.definition.label, 'function')
+    assert.equal(typeof rowEntry.definition.label(), 'string')
+
+    // Both glyphs draw the same five paths on a 16px grid; they only differ in
+    // where the stroke props sit (per-path for the icon slot, on the <svg> for
+    // the sidebar row, matching each seat's own convention).
+    const glyphPaths = tree => tree.children.flat(Infinity)
+
+    const slotGlyph = byName('contextMenu.icon')[0].component()
+    assert.equal(slotGlyph.type, 'svg')
+    assert.equal(slotGlyph.props.width, 16)
+    assert.equal(slotGlyph.props['aria-hidden'], 'true')
+    const slotPaths = glyphPaths(slotGlyph)
+    assert.equal(slotPaths.length, 5)
+    for (const path of slotPaths) {
+      assert.equal(path.type, 'path')
+      assert.equal(path.props.fill, 'none')
+      assert.equal(path.props.stroke, 'currentColor')
+      assert.equal(path.props.strokeWidth, 1.3)
     }
 
+    const rowGlyph = rowEntry.component()
+    assert.equal(rowGlyph.type, 'svg')
+    assert.equal(rowGlyph.props.width, 16)
+    assert.equal(rowGlyph.props['aria-hidden'], 'true')
+    assert.equal(rowGlyph.props.fill, 'none')
+    assert.equal(rowGlyph.props.stroke, 'currentColor')
+    assert.equal(rowGlyph.props.strokeWidth, 1.3)
+    const rowPaths = glyphPaths(rowGlyph)
+    assert.equal(rowPaths.length, 5)
+    for (const path of rowPaths) assert.equal(path.type, 'path')
+
+    // The sidebar row is handed the host's size; the glyph has to follow it.
+    const sized = rowEntry.component({ size: 20 })
+    assert.equal(sized.props.width, 20)
+    assert.equal(sized.props.height, 20)
+
+    assert.equal(menuRegistrations.length, 1)
     const sessionMenu = menuRegistrations.find(registration => registration.target === 'session')
-    const workspaceMenu = menuRegistrations.find(registration => registration.target === 'workspace')
     const sessionItems = sessionMenu.resolve({ sessionId: 'session-1', displayTitle: 'Chat' })
     assert.equal(sessionItems[0].icon.key, 'dsh-session-delete-trash.delete')
     assert.equal(sessionItems[0].danger, true)
-    const workspaceItems = workspaceMenu.resolve({ workspaceId: 'ws-1' })
-    assert.equal(workspaceItems[0].icon.key, 'dsh-session-delete-trash.trash-panel')
-    assert.equal(workspaceItems[0].danger, true)
+    // The workspace right-click entry is gone: the sidebar row replaces it.
+    assert.equal(menuRegistrations.some(registration => registration.target === 'workspace'), false)
   } finally {
     delete globalThis.window
     delete globalThis.document
@@ -98,7 +131,7 @@ test('an unavailable slots service never prevents the menu contributions', async
     }
     Object.defineProperty(ctx, 'slots', { get() { throw new Error('service not injected') } })
     client.apply(ctx)
-    assert.equal(menuRegistrations.length, 2)
+    assert.equal(menuRegistrations.length, 1)
     const sessionItems = menuRegistrations.find(r => r.target === 'session').resolve({ sessionId: 's', displayTitle: 'T' })
     assert.equal(sessionItems[0].icon.key, 'dsh-session-delete-trash.delete')
   } finally {

@@ -56,6 +56,55 @@ function titles(body) {
   return byClass(body, 'sesdel-trash-row-title').map(el => el._text)
 }
 
+/**
+ * The trash screen is a main-panel page: a `sidebar.panellist` row plus a
+ * `main` seat sharing one id. This harness captures the slot registrations and
+ * renders the `main` component the way the panel host does, returning a
+ * `refresh()` handle with the same shape the tests used to get from the old
+ * workspace-menu entry.
+ */
+function mountTrashPage(factory, body) {
+  const menuRegistrations = []
+  const slotRegistrations = []
+  const effects = []
+  // Minimal hook runtime: one component instance, effects flushed once.
+  const fakeReact = {
+    createElement: (type, props, ...children) => ({ type, props, children }),
+    useRef(initial) { return { current: initial } },
+    useEffect(fn) { effects.push(fn) },
+  }
+  const ctx = {
+    contextMenus: { register(definition) { menuRegistrations.push(definition); return () => {} } },
+    slots: {
+      inject(_name, generator) { for (const _ of generator()) {} },
+      register(definition, component) { slotRegistrations.push({ definition, component }); return () => {} },
+    },
+    get(name) { return name === 'locale' ? { getLocale: () => 'en' } : undefined },
+    effect(fn) { return fn() },
+  }
+  factory(name => {
+    if (name === 'react') return fakeReact
+    throw new Error(`unexpected require ${name}`)
+  }).apply(ctx)
+
+  // Render the `main` seat the way the panel host does: the component returns a
+  // mount node, then its effect fills that node with the page root.
+  const pageEntry = slotRegistrations.find(entry => entry.definition.name === 'main')
+  const tree = pageEntry.component()
+  const holder = tree.props.ref
+  const mountNode = new MiniElement('div')
+  mountNode.className = 'sesdel-trash-mount'
+  holder.current = mountNode
+  body.appendChild(mountNode)
+  for (const effect of effects) effect()
+  const pageRoot = mountNode.children[0]
+
+  // The page exposes its re-read handle once its first fetch resolves, so read
+  // it lazily rather than capturing a stale value at mount time.
+  const refresh = () => pageRoot.refresh()
+  return { menuRegistrations, slotRegistrations, ctx, tree, mountNode, pageRoot, refresh }
+}
+
 test('trash panel renders summary, rows, actions, search, filters, sort, clear and empty states', async () => {
   const now = Date.now()
   const DAY = 86400000
@@ -69,7 +118,6 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
   }
   let factory = null
   globalThis.window = { __ModuleLoader__: { load(descriptor) { factory = descriptor.factory } } }
-  const menuRegistrations = []
   const fixtures = [
     { entryId: 'tr_one_0001', sessionId: 'session-1111aaaa2222bbbb', title: 'Zeta planning', deletedAt: now, sizeBytes: 1024 },
     { entryId: 'tr_two_0002', sessionId: 'session-abcdef1234567890', title: 'Greeting', deletedAt: now - 2 * DAY, sizeBytes: 2 * 1024 * 1024 },
@@ -80,30 +128,18 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
   globalThis.fetch = async () => ({ async json() { return payload } })
   try {
     await import('../../src/client.js')
-    const client = factory(name => {
-      if (name === 'react') return { createElement: () => null }
-      throw new Error(`unexpected require ${name}`)
-    })
-    client.apply({
-      contextMenus: { register(definition) { menuRegistrations.push(definition); return () => {} } },
-      slots: { inject(_name, generator) { for (const _ of generator()) {} }, register() { return () => {} } },
-      get(name) { return name === 'locale' ? { getLocale: () => 'en' } : undefined },
-      effect(fn) { return fn() },
-    })
+    const page = mountTrashPage(factory, body)
+    await new Promise(resolve => setTimeout(resolve, 20))
+
     const style = head.children.find(el => el.attributes['data-plugin'] === 'dsh-session-delete-trash')
     const footerRule = style.textContent.match(/^\.sesdel-trash-idline\{([^}]*)\}/m)?.[1] ?? ''
     assert.match(footerRule, /(?:^|;)padding:9px 12px 10px 56px(?:;|$)/)
     assert.match(footerRule, /(?:^|;)border-top:1px solid var\(--dsw-alias-border-l1,/)
     assert.match(footerRule, /(?:^|;)line-height:16px(?:;|$)/)
 
-
-    const workspace = menuRegistrations.find(entry => entry.target === 'workspace')
-    workspace.resolve({ workspaceId: 'ws-1' })[0].run()
-    await new Promise(resolve => setTimeout(resolve, 20))
-
     const elements = allElements(body)
-    const overlay = elements.find(el => el.className === 'sesdel-trash-overlay')
-    assert.ok(overlay, 'panel overlay must be mounted')
+    assert.ok(page.pageRoot, 'trash page must be mounted')
+    assert.equal(page.pageRoot.className, 'sesdel-trash-page')
     const texts = elements.map(el => el._text).filter(Boolean)
     assert.ok(texts.includes('Session trash'))
     assert.ok(texts.includes('1 project · 4 sessions · 2.0 MB'), `summary text missing: ${texts.join(' | ')}`)
@@ -142,8 +178,12 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
     }
     const emptyButton = buttons.find(button => button._text === 'Empty trash…')
     assert.equal(emptyButton.className, 'sesdel-trash-btn sesdel-trash-btn-primary sesdel-trash-btn-danger')
-    const closeButton = buttons.find(button => button._text === 'Close')
-    assert.equal(closeButton.className, 'sesdel-trash-btn')
+    // A page is navigated away from via its sidebar row, so it carries no Close button.
+    assert.equal(buttons.some(button => button._text === 'Close'), false, 'trash page must not render a Close button')
+    const pageActions = byClass(body, 'sesdel-trash-pageactions')[0]
+    assert.ok(pageActions, 'page header must own the action seat')
+    assert.equal(allElements(pageActions).includes(emptyButton), true, 'Empty trash… lives in the page header')
+    assert.equal(byClass(body, 'sesdel-trash-title')[0]._text, 'Session trash')
 
     // --- search ---
     const search = byClass(body, 'sesdel-trash-search')[0]
@@ -247,7 +287,7 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
 
     // --- true empty state (separate from no-results) ---
     payload = { ok: true, entries: [] }
-    workspace.resolve({ workspaceId: 'ws-1' })[0].run()
+    await page.refresh()
     await new Promise(resolve => setTimeout(resolve, 20))
     const empty = allElements(body).find(el => el.className === 'sesdel-trash-empty')
     assert.ok(empty, 'structured empty state must render')
@@ -277,7 +317,6 @@ test('session ID is always shown once: identifier titles use an Untitled session
   }
   let factory = null
   globalThis.window = { __ModuleLoader__: { load(descriptor) { factory = descriptor.factory } } }
-  const menuRegistrations = []
   const payload = {
     ok: true,
     entries: [
@@ -291,19 +330,7 @@ test('session ID is always shown once: identifier titles use an Untitled session
   globalThis.fetch = async () => ({ async json() { return payload } })
   try {
     await import('../../src/client.js?family-dedupe=1')
-    const client = factory(name => {
-      if (name === 'react') return { createElement: () => null }
-      throw new Error(`unexpected require ${name}`)
-    })
-    client.apply({
-      contextMenus: { register(definition) { menuRegistrations.push(definition); return () => {} } },
-      slots: { inject(_name, generator) { for (const _ of generator()) {} }, register() { return () => {} } },
-      get(name) { return name === 'locale' ? { getLocale: () => 'en' } : undefined },
-      effect(fn) { return fn() },
-    })
-
-    const workspace = menuRegistrations.find(entry => entry.target === 'workspace')
-    workspace.resolve({ workspaceId: 'ws-1' })[0].run()
+    mountTrashPage(factory, body)
     await new Promise(resolve => setTimeout(resolve, 20))
 
     const families = byClass(body, 'sesdel-trash-family')
@@ -351,7 +378,6 @@ test('trash panel groups a session family under its root: children are read-only
   }
   let factory = null
   globalThis.window = { __ModuleLoader__: { load(descriptor) { factory = descriptor.factory } } }
-  const menuRegistrations = []
   const requests = []
   const payload = {
     ok: true,
@@ -371,19 +397,7 @@ test('trash panel groups a session family under its root: children are read-only
   }
   try {
     await import('../../src/client.js?family-grouping=1')
-    const client = factory(name => {
-      if (name === 'react') return { createElement: () => null }
-      throw new Error(`unexpected require ${name}`)
-    })
-    client.apply({
-      contextMenus: { register(definition) { menuRegistrations.push(definition); return () => {} } },
-      slots: { inject(_name, generator) { for (const _ of generator()) {} }, register() { return () => {} } },
-      get(name) { return name === 'locale' ? { getLocale: () => 'en' } : undefined },
-      effect(fn) { return fn() },
-    })
-
-    const workspace = menuRegistrations.find(entry => entry.target === 'workspace')
-    workspace.resolve({ workspaceId: 'ws-1' })[0].run()
+    mountTrashPage(factory, body)
     await new Promise(resolve => setTimeout(resolve, 20))
 
     assert.ok(byClass(body, 'sesdel-trash-summary')[0]._text.includes('2 groups · 5 sessions · 1.3 MB'))
@@ -485,7 +499,6 @@ test('trash separates families into project sections with visible counts, projec
   }
   let factory = null
   globalThis.window = { __ModuleLoader__: { load(descriptor) { factory = descriptor.factory } } }
-  const menuRegistrations = []
   const payload = {
     ok: true,
     entries: [
@@ -500,18 +513,7 @@ test('trash separates families into project sections with visible counts, projec
   globalThis.fetch = async () => ({ async json() { return payload } })
   try {
     await import('../../src/client.js?project-sections=1')
-    const client = factory(name => {
-      if (name === 'react') return { createElement: () => null }
-      throw new Error(`unexpected require ${name}`)
-    })
-    client.apply({
-      contextMenus: { register(definition) { menuRegistrations.push(definition); return () => {} } },
-      slots: { inject(_name, generator) { for (const _ of generator()) {} }, register() { return () => {} } },
-      get(name) { return name === 'locale' ? { getLocale: () => 'en' } : undefined },
-      effect(fn) { return fn() },
-    })
-    const workspace = menuRegistrations.find(entry => entry.target === 'workspace')
-    workspace.resolve({ workspaceId: 'ws-1' })[0].run()
+    mountTrashPage(factory, body)
     await new Promise(resolve => setTimeout(resolve, 20))
 
     const sections = () => byClass(body, 'sesdel-trash-project').map(section => ({

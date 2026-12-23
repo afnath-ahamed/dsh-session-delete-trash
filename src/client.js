@@ -1,9 +1,10 @@
 /**
  * dsh-session-delete-trash — browser half.
  *
- * Registers context-menu contributions (session: move to trash; workspace:
- * open the trash panel) and renders plain-DOM dialogs. All state lives on the
- * Host; this file only calls the plugin's authenticated fetch routes.
+ * Registers a session context-menu entry (move to trash), a sidebar row plus
+ * its main-panel page (the trash screen), and renders plain-DOM dialogs. All
+ * state lives on the Host; this file only calls the plugin's authenticated
+ * fetch routes.
  *
  * Loaded by the DSH Web client as a `dsh.client` web bundle through
  * `window.__ModuleLoader__.load`; the id must equal the package name.
@@ -16,6 +17,12 @@ window.__ModuleLoader__.load({
     const STYLE = [
       '.sesdel-trash-overlay{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;}',
       '.sesdel-trash-modal{min-width:360px;max-width:560px;max-height:80vh;overflow:auto;background:var(--dsw-alias-button-elevated-fill,#fff);color:var(--dsw-alias-label-primary,#1a1a1a);border:1px solid var(--dsw-alias-border-l,rgba(0,0,0,.08));border-radius:12px;padding:20px;box-shadow:0 12px 40px rgba(0,0,0,.28);}',
+      '.sesdel-trash-mount{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;height:100%;}',
+      '.sesdel-trash-page{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;height:100%;overflow-y:auto;box-sizing:border-box;padding:20px 24px 28px;color:var(--dsw-alias-label-primary,#1a1a1a);}',
+      '.sesdel-trash-pagehead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px;}',
+      '.sesdel-trash-pagehead .sesdel-trash-title{flex:1 1 auto;min-width:0;margin:0;font-size:17px;line-height:24px;}',
+      '.sesdel-trash-pageactions{display:flex;align-items:center;gap:8px;flex:0 0 auto;margin-left:auto;}',
+      '.sesdel-trash-pagebody{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;}',
       '.sesdel-trash-title{font-size:16px;font-weight:600;margin:0 0 8px;}',
       '.sesdel-trash-body{font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary,#555);margin:0;white-space:pre-wrap;word-break:break-word;}',
       '.sesdel-trash-error{font-size:12px;line-height:18px;color:var(--dsw-alias-state-error-primary,#d92d20);margin:8px 0 0;white-space:pre-wrap;}',
@@ -105,6 +112,8 @@ window.__ModuleLoader__.load({
       '.sesdel-trash-skel-row{height:44px;border-radius:8px;border:1px solid var(--dsw-alias-border-l,rgba(0,0,0,.1));background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.06));animation:sesdel-trash-pulse 1.2s ease-in-out infinite;}',
       '@keyframes sesdel-trash-pulse{0%,100%{opacity:.5}50%{opacity:1}}',
     ].join('\n')
+
+    const LOCALE_NS = 'dshSessionDeleteTrash'
 
     const DICT = {
       en: {
@@ -296,9 +305,23 @@ window.__ModuleLoader__.load({
       return svg
     }
 
+    // A cordis ctx exposes services as plain properties; `get` is the older
+    // accessor. Either may be missing or throw, so every lookup is guarded and
+    // an unavailable optional service must never take the whole plugin down.
+    function readService(ctx, name) {
+      try {
+        if (ctx[name] !== undefined) return ctx[name]
+      } catch { /* fall through to the accessor */ }
+      try {
+        return typeof ctx.get === 'function' ? ctx.get(name) : undefined
+      } catch {
+        return undefined
+      }
+    }
+
     function apply(ctx) {
       if (typeof document === 'undefined' || document.body === null) return
-      const menus = ctx.contextMenus !== undefined ? ctx.contextMenus : (typeof ctx.get === 'function' ? ctx.get('contextMenus') : undefined)
+      const menus = readService(ctx, 'contextMenus')
       if (menus === undefined || menus === null) {
         console.error('[dsh-session-delete-trash] contextMenus service is unavailable; menu entries not registered')
         return
@@ -306,13 +329,37 @@ window.__ModuleLoader__.load({
 
       let lang = 'en'
       try {
-        const locale = typeof ctx.get === 'function' ? ctx.get('locale') : undefined
-        const snap = locale !== undefined && typeof locale.getLocale === 'function' ? locale.getLocale() : undefined
+        const locale = readService(ctx, 'locale')
+        const snap = locale !== undefined && locale !== null && typeof locale.getLocale === 'function' ? locale.getLocale() : undefined
         const id = typeof snap === 'string' ? snap : (snap !== null && snap !== undefined && typeof snap.id === 'string' ? snap.id : '')
         if (id.toLowerCase().indexOf('zh') === 0) lang = 'zh'
       } catch { /* default to English */ }
       const L = DICT[lang] || DICT.en
+      // The slot framework hands every registered entry a `t` bound to the
+      // namespace the registration names, so that namespace has to exist for
+      // the trash page's own texts. The dictionaries stay here in the bundle;
+      // only the framework seat reads them through the locale service.
+      const localeService = readService(ctx, 'locale')
+      const hasLocaleService = localeService !== undefined && localeService !== null
+        && typeof localeService.register === 'function'
+      if (hasLocaleService) {
+        try {
+          ctx.effect(() => localeService.register(LOCALE_NS, { en: DICT.en, zh: DICT.zh }), 'dsh-session-delete-trash: dictionaries')
+        } catch (error) {
+          console.error('[dsh-session-delete-trash] locale registration failed', error)
+        }
+      }
+      const boundT = hasLocaleService && typeof localeService.bind === 'function'
+        ? (() => { try { return localeService.bind(LOCALE_NS) } catch { return null } })()
+        : null
       function t(key, ...args) {
+        if (boundT !== null) {
+          const text = boundT(key)
+          if (text !== key) return args.length === 0 ? text : text.replace(/\{(\w+)\}/g, (match, name) => {
+            const index = Number(name)
+            return Number.isInteger(index) && index >= 0 && index < args.length ? String(args[index]) : match
+          })
+        }
         const value = L[key] !== undefined ? L[key] : DICT.en[key]
         return typeof value === 'function' ? value(...args) : (value !== undefined ? value : key)
       }
@@ -325,7 +372,6 @@ window.__ModuleLoader__.load({
       /* ---- menu icons: keyed `contextMenu.icon` slots, host glyph style ---- */
       const ICON_KEYS = {
         moveToTrash: 'dsh-session-delete-trash.delete',
-        trashPanel: 'dsh-session-delete-trash.trash-panel',
       }
       const ICONS = {
         moveToTrash: [
@@ -347,38 +393,70 @@ window.__ModuleLoader__.load({
         ],
       }
 
+      const slots = readService(ctx, 'slots')
+      const slotHost = slots !== undefined && slots !== null
+        && typeof slots.inject === 'function' && typeof slots.register === 'function'
+        ? slots
+        : null
+      let react = null
+      try {
+        react = require('react')
+      } catch {
+        react = null
+      }
+      const h = react !== null && typeof react.createElement === 'function' ? react.createElement : null
+      const useEffect = react !== null && typeof react.useEffect === 'function' ? react.useEffect : null
+      const useRef = react !== null && typeof react.useRef === 'function' ? react.useRef : null
+      const canRender = h !== null && useEffect !== null && useRef !== null
+
       // Icons are purely decorative: a failure here must never prevent the menu
       // entries below from registering.
       try {
-        const slots = ctx.slots !== undefined
-          ? ctx.slots
-          : (typeof ctx.get === 'function' ? ctx.get('slots') : undefined)
-        if (slots !== undefined && slots !== null
-          && typeof slots.inject === 'function' && typeof slots.register === 'function') {
-          let h = null
-          try {
-            h = require('react').createElement
-          } catch {
-            /* icons are optional; the menus still render without them */
+        if (slotHost !== null && h !== null) {
+          const glyph = (paths) => function Glyph() {
+            return h('svg', {
+              viewBox: '0 0 16 16', width: 16, height: 16,
+              'aria-hidden': 'true', style: { display: 'block' },
+            }, paths.map((d, index) => h('path', {
+              key: String(index), d, fill: 'none', stroke: 'currentColor',
+              strokeWidth: 1.3, strokeLinecap: 'round', strokeLinejoin: 'round',
+            })))
           }
-          if (h !== null) {
-            const glyph = (paths) => function Glyph() {
-              return h('svg', {
-                viewBox: '0 0 16 16', width: 16, height: 16,
-                'aria-hidden': 'true', style: { display: 'block' },
-              }, paths.map((d, index) => h('path', {
-                key: String(index), d, fill: 'none', stroke: 'currentColor',
-                strokeWidth: 1.3, strokeLinecap: 'round', strokeLinejoin: 'round',
-              })))
-            }
-            slots.inject('contextMenu.icon', function* () {
-              yield slots.register({ name: 'contextMenu.icon', key: ICON_KEYS.moveToTrash }, glyph(ICONS.moveToTrash))
-              yield slots.register({ name: 'contextMenu.icon', key: ICON_KEYS.trashPanel }, glyph(ICONS.trashPanel))
-            })
-          }
+          slotHost.inject('contextMenu.icon', function* () {
+            yield slotHost.register({ name: 'contextMenu.icon', key: ICON_KEYS.moveToTrash }, glyph(ICONS.moveToTrash))
+          })
         }
       } catch (error) {
         console.error('[dsh-session-delete-trash] icon slot registration failed', error)
+      }
+
+      // The trash screen is a main panel, not a modal: one seat opens it from the
+      // sidebar and one decorative glyph titles that sidebar row. Both are optional
+      // extras — a Host without the sidebar slot keeps the session menu working.
+      // One id for both entries: the sidebar row's id is what a click selects in
+      // `main`, exactly the way the built-in panels pair their row and their page.
+      const TRASH_PANEL = 'sessions-trash'
+      try {
+        if (slotHost !== null && canRender) {
+          slotHost.inject('main', function* () {
+            yield slotHost.register({
+              name: 'main',
+              key: TRASH_PANEL,
+              locale: LOCALE_NS,
+              inject: () => ({}),
+            }, TrashPage)
+          })
+          slotHost.inject('sidebar.panellist', function* () {
+            yield slotHost.register({
+              name: 'sidebar.panellist',
+              id: TRASH_PANEL,
+              order: 20,
+              label: () => t('trashTitle'),
+            }, TrashPanelIcon)
+          })
+        }
+      } catch (error) {
+        console.error('[dsh-session-delete-trash] trash page registration failed', error)
       }
 
       async function callApi(name, body) {
@@ -412,7 +490,11 @@ window.__ModuleLoader__.load({
       let trashCache = null
 
       function openModal(cfg) {
-        if (currentClose !== null) currentClose()
+        if (currentClose !== null) {
+          const previous = currentClose
+          currentClose = null
+          previous()
+        }
         const overlay = document.createElement('div')
         overlay.className = 'sesdel-trash-overlay'
         const modal = document.createElement('div')
@@ -790,8 +872,8 @@ window.__ModuleLoader__.load({
         })
       }
 
-      function renderTrashEmpty(modal) {
-        while (modal.body.firstChild !== null) modal.body.removeChild(modal.body.firstChild)
+      function renderTrashEmpty(host, clearBody) {
+        clearBody()
         const empty = document.createElement('div')
         empty.className = 'sesdel-trash-empty'
         const emptyIcon = document.createElement('div')
@@ -806,12 +888,15 @@ window.__ModuleLoader__.load({
         empty.appendChild(emptyIcon)
         empty.appendChild(emptyTitle)
         empty.appendChild(emptyBody)
-        modal.body.appendChild(empty)
-        modal.setButtons([{ label: t('close'), onClick: () => modal.close(), focus: true }])
+        host.body.appendChild(empty)
+        // A page has no Close button: the sidebar row is the way back.
+        if (host.actions !== undefined) {
+          while (host.actions.firstChild !== null) host.actions.removeChild(host.actions.firstChild)
+        }
       }
 
-      function mountTrashView(modal, refresh) {
-        while (modal.body.firstChild !== null) modal.body.removeChild(modal.body.firstChild)
+      function mountTrashView(host, refresh, clearBody) {
+        clearBody()
         const state = { query: '', filter: 'all', sort: 'newest' }
         let entries = []
 
@@ -877,28 +962,29 @@ window.__ModuleLoader__.load({
         const listHost = document.createElement('div')
         listHost.className = 'sesdel-trash-list'
 
-        modal.body.appendChild(summary)
-        modal.body.appendChild(hint)
-        modal.body.appendChild(toolbar)
-        modal.body.appendChild(filters)
-        modal.body.appendChild(results)
-        modal.body.appendChild(listHost)
+        host.body.appendChild(summary)
+        host.body.appendChild(hint)
+        host.body.appendChild(toolbar)
+        host.body.appendChild(filters)
+        host.body.appendChild(results)
+        host.body.appendChild(listHost)
 
-        modal.setButtons([
-          { label: t('close'), onClick: () => modal.close() },
-          {
-            label: t('emptyTrash'), primary: true, danger: true,
-            onClick: () => {
-              openConfirm({
-                title: t('purgeTitle'),
-                body: t('purgeAllBody'),
-                confirmLabel: t('emptyTrash'),
-                run: () => callApi('purge', { all: true }),
-                onSuccess: result => { trashCache = null; openTrashPanel() },
-              })
-            },
-          },
-        ])
+        // A page has no footer: its only action sits in the page head, next to the title.
+        while (host.actions.firstChild !== null) host.actions.removeChild(host.actions.firstChild)
+        const emptyButton = document.createElement('button')
+        emptyButton.type = 'button'
+        emptyButton.className = 'sesdel-trash-btn sesdel-trash-btn-primary sesdel-trash-btn-danger'
+        emptyButton.textContent = t('emptyTrash')
+        emptyButton.addEventListener('click', () => {
+          openConfirm({
+            title: t('purgeTitle'),
+            body: t('purgeAllBody'),
+            confirmLabel: t('emptyTrash'),
+            run: () => callApi('purge', { all: true }),
+            onSuccess: () => { trashCache = null; refresh() },
+          })
+        })
+        host.actions.appendChild(emptyButton)
 
         function buildFamilyCard(group) {
           const entry = group.root
@@ -944,10 +1030,10 @@ window.__ModuleLoader__.load({
             const restored = await callApi('restore', { entryIds: [entry.entryId] })
             if (!restored.ok) {
               restoreButton.disabled = false
-              modal.setError(messageFor(restored))
+              host.setError(messageFor(restored))
               return
             }
-            modal.setError('')
+            host.setError('')
             await refresh()
           })
           actions.appendChild(restoreButton)
@@ -962,9 +1048,9 @@ window.__ModuleLoader__.load({
               body: hasChildren ? t('purgeFamilyBody', rootTitle, group.children.length) : t('purgeBody', rootTitle),
               confirmLabel: t('deleteForever'),
               run: () => callApi('purge', { entryIds: [entry.entryId] }),
-              onSuccess: result => {
+              onSuccess: () => {
                 trashCache = null
-                openTrashPanel()
+                refresh()
               },
             })
           })
@@ -1132,9 +1218,9 @@ window.__ModuleLoader__.load({
         }
       }
 
-      function renderTrashPending(modal) {
-        const body = modal.body
-        while (body.firstChild !== null) body.removeChild(body.firstChild)
+      function renderTrashPending(host, clearBody) {
+        const body = host.body
+        clearBody()
         const progress = document.createElement('div')
         progress.className = 'sesdel-trash-progress'
         progress.setAttribute('role', 'status')
@@ -1156,41 +1242,110 @@ window.__ModuleLoader__.load({
         body.appendChild(skeleton)
       }
 
-      async function openTrashPanel() {
-        const modal = openModal({ title: t('trashTitle') })
-        modal.setButtons([{ label: t('close'), onClick: () => modal.close() }])
+      function createTrashPageHost() {
+        const root = document.createElement('div')
+        root.className = 'sesdel-trash-page'
+        const head = document.createElement('div')
+        head.className = 'sesdel-trash-pagehead'
+        const heading = document.createElement('h2')
+        heading.className = 'sesdel-trash-title'
+        heading.textContent = t('trashTitle')
+        head.appendChild(heading)
+        const actions = document.createElement('div')
+        actions.className = 'sesdel-trash-pageactions'
+        head.appendChild(actions)
+        const error = document.createElement('p')
+        error.className = 'sesdel-trash-error'
+        error.hidden = true
+        const body = document.createElement('div')
+        body.className = 'sesdel-trash-pagebody'
+        root.appendChild(head)
+        root.appendChild(error)
+        root.appendChild(body)
+        return { root, actions, body, error, host: { body, actions, setError: (message) => {
+          error.textContent = message
+          error.hidden = message === ''
+        } } }
+      }
+
+      async function mountTrashPage(page) {
         let view = null
+
+        function clearBody() {
+          while (page.body.firstChild !== null) page.body.removeChild(page.body.firstChild)
+        }
 
         const refresh = async () => {
           const res = await callApi('list', {})
           if (!res.ok) {
-            modal.setError(messageFor(res))
-            if (trashCache === null) modal.setBody('')
+            page.host.setError(messageFor(res))
+            if (trashCache === null) clearBody()
             return
           }
-          modal.setError('')
+          page.host.setError('')
           const entries = Array.isArray(res.entries) ? res.entries : []
           trashCache = entries
           if (entries.length === 0) {
             view = null
-            renderTrashEmpty(modal)
+            renderTrashEmpty(page.host, clearBody)
             return
           }
-          if (view === null) view = mountTrashView(modal, refresh)
+          if (view === null) view = mountTrashView(page.host, refresh, clearBody)
           view.setEntries(entries)
         }
 
+        // Exposed on both the host object and the DOM root so the panel host (and
+        // tests) can force a re-read without remounting; `refresh` is defined above.
+        page.refresh = refresh
+        page.root.refresh = refresh
         if (trashCache !== null) {
           if (trashCache.length === 0) {
-            renderTrashEmpty(modal)
+            renderTrashEmpty(page.host, clearBody)
           } else {
-            view = mountTrashView(modal, refresh)
+            view = mountTrashView(page.host, refresh, clearBody)
             view.setEntries(trashCache)
           }
         } else {
-          renderTrashPending(modal)
+          renderTrashPending(page.host, clearBody)
         }
         await refresh()
+      }
+
+      // The trash page is a main-panel seat: the sidebar row and the panel body are two slot entries
+      // sharing one id, so a row click selects the page the same way every other panel works.
+      function TrashPage() {
+        const holder = useRef(null)
+        useEffect(() => {
+          const node = holder.current
+          if (node === null) return undefined
+          const page = createTrashPageHost()
+          node.appendChild(page.root)
+          mountTrashPage(page).catch((error) => { page.host.setError(String(error)) })
+          return () => {
+            if (page.root.parentNode === node) node.removeChild(page.root)
+          }
+        }, [])
+        return h('div', {
+          className: 'sesdel-trash-mount',
+          ref: holder,
+        })
+      }
+
+      // Decorative glyph for the sidebar row: the sidebar owns the button and its label.
+      function TrashPanelIcon(props) {
+        const size = props !== null && props !== undefined && typeof props.size === 'number' ? props.size : 16
+        return h('svg', {
+          width: size,
+          height: size,
+          viewBox: '0 0 16 16',
+          'aria-hidden': 'true',
+          style: { display: 'block' },
+          strokeWidth: 1.3,
+          fill: 'none',
+          stroke: 'currentColor',
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+        }, ICONS.trashPanel.map((path, index) => h('path', { key: index, d: path })))
       }
 
       ctx.effect(() => menus.register({
@@ -1208,20 +1363,6 @@ window.__ModuleLoader__.load({
           }]
           : [],
       }), 'dsh-session-delete-trash: session menu')
-
-      ctx.effect(() => menus.register({
-        id: 'dsh-session-delete-trash.trash-panel',
-        target: 'workspace',
-        order: 900,
-        resolve: () => [{
-          id: 'open-trash',
-          label: t('menuTrash'),
-          icon: { key: ICON_KEYS.trashPanel },
-          danger: true,
-          separatorBefore: true,
-          run: () => { openTrashPanel() },
-        }],
-      }), 'dsh-session-delete-trash: workspace menu')
 
       ctx.effect(() => () => {
         if (currentClose !== null) currentClose()
