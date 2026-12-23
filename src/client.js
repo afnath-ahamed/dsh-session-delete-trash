@@ -271,6 +271,13 @@ window.__ModuleLoader__.load({
       return `${(value / (1024 * 1024 * 1024)).toFixed(2)} GB`
     }
 
+    // Entry fields come from a manifest on disk, so a hand-edited or older
+    // file can hold a null, a number or an object where text is expected.
+    // Only a string is text; anything else falls back to ''.
+    function entryText(value) {
+      return typeof value === 'string' ? value : ''
+    }
+
     function formatDate(milliseconds) {
       try {
         return new Date(milliseconds).toLocaleString()
@@ -342,9 +349,22 @@ window.__ModuleLoader__.load({
       const localeService = readService(ctx, 'locale')
       const hasLocaleService = localeService !== undefined && localeService !== null
         && typeof localeService.register === 'function'
+      // The registry stores dictionary values verbatim and `translate` hands
+      // them straight back, so a non-string entry escapes as a non-string and
+      // breaks every caller that treats a translation as text. Count-aware
+      // copy is a function here, so only the plain strings are published.
+      const stringDicts = {}
+      for (const localeId of Object.keys(DICT)) {
+        const strings = {}
+        for (const key of Object.keys(DICT[localeId])) {
+          const value = DICT[localeId][key]
+          if (typeof value === 'string') strings[key] = value
+        }
+        stringDicts[localeId] = strings
+      }
       if (hasLocaleService) {
         try {
-          ctx.effect(() => localeService.register(LOCALE_NS, { en: DICT.en, zh: DICT.zh }), 'dsh-session-delete-trash: dictionaries')
+          ctx.effect(() => localeService.register(LOCALE_NS, stringDicts), 'dsh-session-delete-trash: dictionaries')
         } catch (error) {
           console.error('[dsh-session-delete-trash] locale registration failed', error)
         }
@@ -353,15 +373,27 @@ window.__ModuleLoader__.load({
         ? (() => { try { return localeService.bind(LOCALE_NS) } catch { return null } })()
         : null
       function t(key, ...args) {
-        if (boundT !== null) {
-          const text = boundT(key)
-          if (text !== key) return args.length === 0 ? text : text.replace(/\{(\w+)\}/g, (match, name) => {
-            const index = Number(name)
-            return Number.isInteger(index) && index >= 0 && index < args.length ? String(args[index]) : match
-          })
-        }
+        const params = args.length === 0
+          ? undefined
+          : Object.fromEntries(args.map((value, index) => [String(index), String(value)]))
         const value = L[key] !== undefined ? L[key] : DICT.en[key]
-        return typeof value === 'function' ? value(...args) : (value !== undefined ? value : key)
+        // Count-aware copy carries its own per-locale wording, which a flat
+        // registry string cannot express; it resolves locally.
+        if (typeof value === 'function') return value(...args)
+        if (boundT !== null) {
+          let text
+          // A namespace registered by an earlier apply can still be holding
+          // the old entries, and a hostile translator can return anything, so
+          // the result is treated as untrusted rather than assumed to be text.
+          try {
+            text = boundT(key, params)
+          } catch {
+            text = undefined
+          }
+          if (typeof text === 'string' && text !== key) return text
+        }
+        if (typeof value !== 'string') return value !== undefined ? value : key
+        return params === undefined ? value : value.replace(/\{(\w+)\}/g, (match, name) => (name in params ? params[name] : match))
       }
 
       const styleTag = document.createElement('style')
@@ -989,7 +1021,7 @@ window.__ModuleLoader__.load({
         function buildFamilyCard(group) {
           const entry = group.root
           const hasChildren = group.children.length > 0
-          const rootTitle = (entry.title !== undefined && entry.title !== '') ? entry.title : entry.sessionId
+          const rootTitle = entryText(entry.title) !== '' ? entryText(entry.title) : entryText(entry.sessionId)
           const rootDisplayTitle = sameSessionIdentifier(rootTitle, entry.sessionId) ? t('untitledSession') : rootTitle
           const family = document.createElement('div')
           family.className = 'sesdel-trash-family'
@@ -1087,7 +1119,7 @@ window.__ModuleLoader__.load({
               if (item.depth > 1) branch.style.marginLeft = `${(item.depth - 1) * 14}px`
               const childTitle = document.createElement('span')
               childTitle.className = 'sesdel-trash-child-title'
-              const rawChildTitle = (child.title !== undefined && child.title !== '') ? child.title : ''
+              const rawChildTitle = entryText(child.title)
               const childDisplayTitle = rawChildTitle !== '' && !sameSessionIdentifier(rawChildTitle, child.sessionId)
                 ? rawChildTitle
                 : t('untitledSession')

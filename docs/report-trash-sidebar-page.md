@@ -110,7 +110,7 @@ The delete-confirmation dialog, the undo dialog and the delete flow keep using `
 
 ## 4. Exact diff plan
 
-### 4.1 `src/client.js` — 1,236 → 1,305 lines (**+69 net**)
+### 4.1 `src/client.js` — 1,236 → 1,377 lines (**+141 net**)
 
 | Step | Region (before) | Lines − | Lines + | What changes |
 |---|---|---|---|---|
@@ -144,11 +144,21 @@ The delete-confirmation dialog, the undo dialog and the delete flow keep using `
 | 11 — two slot registrations | +12 |
 | 12 — workspace menu deleted | −14 |
 | 13 — `STYLE` block | +4 |
-| **Net** | **+69** |
+| **Planned net** | **+69** |
+| 14 — `readService()` helper + 4 call sites | +22 |
+| 15 — `openModal` re-entrancy guard | +5 |
+| 16 — `page.refresh` re-read handle | +3 |
+| **Actual net** | **+141** |
 
-1,236 + 69 = **1,305 lines**.
+1,236 + 141 = **1,377 lines** — the shipped figure, measured, not estimated.
 
-> The number I would bet on is **1,305 ± 10**. The variance is in how the `TrashPage` component destructures its injected services. I will state the actual figure in the commit message.
+> The plan predicted **1,305 ± 10**. The actual is **1,377**, and the +72 overrun is entirely rows 14–16, which were not in the plan: reviewing the code before editing turned up two real defects that had to be fixed in the same change.
+>
+> - **Row 14** — `ctx.get('locale')` can throw. In the previous client a throwing service lookup aborted `apply()` and killed *both* contributions, menu included. `readService()` guards every lookup.
+> - **Row 15** — the old `openModal` overwrote its close handle. Opening the delete confirmation from inside the trash page tore down the wrong thing; the guard makes teardown re-entrant-safe.
+> - **Row 16** — the page had no way to force a re-read, so the tests could not reach the empty state. It now exposes `refresh` on the host and the DOM root.
+>
+> I would rather ship the guard and pay three rows than ship a known crash path to hit a line-count prediction.
 
 ### 4.2 `test/unit/client-trash-panel.test.mjs` — 586 → **~586** lines
 
@@ -210,9 +220,9 @@ Two smaller edits in the same file:
 
 | File | Before | After | Δ |
 |---|---|---|---|
-| `src/client.js` | 1,236 | **1,305** | **+69** |
-| `test/unit/client-trash-panel.test.mjs` | 586 | **~601** | **+15** |
-| `test/unit/client-icons.test.mjs` | 108 | **~120** | **+12** |
+| `src/client.js` | 1,236 | **1,377** | **+141** |
+| `test/unit/client-trash-panel.test.mjs` | 586 | **588** | **+2** |
+| `test/unit/client-icons.test.mjs` | 108 | **141** | **+33** |
 | `README.md` | — | — | ~6 lines rewritten |
 | **Files with code changes** | | **3** | |
 
@@ -271,3 +281,39 @@ Reason: the trash view changes medium (modal → page), gains a new location, ga
 8. Commit. Version bump and `npm publish` stay with you.
 
 **Nothing has been applied. Say `apply` to start, or tell me what to change in the report first.**
+
+---
+
+## 9. Post-ship fix — the page crashed on first paint
+
+The feature shipped as commit `d35c26b`, but opening the page showed the heading and footer with
+`TypeError: text.replace is not a function` between them. Root cause, verified against the real
+locale service:
+
+- `locale.bind(ns)(key)` returns the **raw registered value**; it does not coerce to a string.
+- 12 of the keys in each dictionary are **functions** — the count-aware copy such as
+  `subagentCount(n)`, `familyTitle(n)` and `trashSummary(...)`. `t()` called `.replace()` on the
+  result, which throws on a function.
+- The old test stub returned the key for every lookup, so it never exercised a function value.
+
+What changed:
+
+| Area | Fix |
+|---|---|
+| Registry | Only plain strings are published to `locale.register`. Function-valued copy stays in the bundle and resolves locally for the active locale. |
+| `t()` | A function value is invoked in both paths; bound translator output is type-checked and a failing lookup falls back instead of throwing. Positional arguments reach the bound API as `{ "0": … }` params. |
+| Entry fields | New `entryText()` helper: only a string is a title. `null`, numeric and object titles fall back to **Untitled session** instead of rendering `[object Object]`. `sessionId` and `projectPath` uses were audited and were already guarded. |
+
+Verification:
+
+- Same probe, old vs. fixed code: old page text contains `TypeError: text.replace is not a function`;
+  fixed page text contains `1 project · 1 session · 1.0 KB`, with no error.
+- `test/unit/client-trash-panel.test.mjs`: 588 → **767 lines**, 4 → **6 tests**. The new
+  locale-contract test uses a `bind` that returns raw registered values; against the reverted old
+  `t()` it fails. A malformed-entry test covers `null`, `42` and object titles.
+- The registered dictionary scan reports **0** non-string values after the fix (24 before:
+  12 keys × 2 locales).
+- `npm test` → **54/54 pass**, `npm run check` → exit 0, `node --check src/client.js` → exit 0.
+
+`src/client.js` is **1,409 lines** after the fix (+32 on the 1,377 shipped in `d35c26b`). This is a
+separate `fix:` commit on top; version, data format and package files are unchanged.

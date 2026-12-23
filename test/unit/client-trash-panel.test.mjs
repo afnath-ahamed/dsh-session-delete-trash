@@ -586,3 +586,182 @@ test('trash separates families into project sections with visible counts, projec
     delete globalThis.fetch
   }
 })
+
+/**
+ * The locale service stores dictionary values verbatim and its bound
+ * `translate` hands them straight back, so a count-aware entry that is a
+ * function escapes as a function. The trash page renders through that bound
+ * translator, and a page that assumes every translation is a string throws
+ * `text.replace is not a function` on first paint. This harness reproduces the
+ * real contract instead of stubbing `bind` to return the key.
+ */
+test('locale-bound translate returns plain strings: count-aware copy renders instead of throwing', async () => {
+  const now = Date.now()
+  const head = new MiniElement('head')
+  const body = new MiniElement('body')
+  globalThis.document = {
+    head, body,
+    createElement: tag => new MiniElement(tag),
+    createElementNS: (_ns, tag) => new MiniElement(tag),
+    addEventListener() {}, removeEventListener() {},
+  }
+  let factory = null
+  globalThis.window = { __ModuleLoader__: { load(descriptor) { factory = descriptor.factory } } }
+  const fixtures = [
+    { entryId: 'tr_fn_0001', sessionId: 'session-1111aaaa2222bbbb', title: 'Planner', deletedAt: now, sizeBytes: 1024 },
+    { entryId: 'tr_fn_0002', sessionId: 'session-2222bbbb3333cccc', title: 'Child one', deletedAt: now - 3600000, sizeBytes: 2048, parentSessionId: 'session-1111aaaa2222bbbb' },
+  ]
+  globalThis.fetch = async () => ({ async json() { return { ok: true, entries: fixtures } } })
+
+  // Registry mirroring the host: values are kept exactly as registered and
+  // `bind(ns)(key)` returns the raw stored value, not a coerced string.
+  const registry = {}
+  const boundCalls = []
+  const locale = {
+    getLocale: () => 'en',
+    getSnapshot: () => ({ active: 'en', locales: [], revision: 0 }),
+    subscribe: () => () => {},
+    register(ns, dicts) { registry[ns] = dicts; return () => {} },
+    bind(ns) {
+      return (key, params) => {
+        const template = registry[ns]?.['en']?.[key]
+        const value = template !== undefined ? template : key
+        boundCalls.push([key, typeof value])
+        // The host would throw here on a non-string; the page must never reach
+        // that state, so record it and fail loudly if it ever does.
+        if (typeof value !== 'string') throw new TypeError('text.replace is not a function')
+        if (!params) return value
+        return value.replace(/\{(\w+)\}/g, (match, name) => (name in params ? String(params[name]) : match))
+      }
+    },
+  }
+
+  const effects = []
+  const slotRegistrations = []
+  const fakeReact = {
+    createElement: (type, props, ...children) => ({ type, props, children }),
+    useRef(initial) { return { current: initial } },
+    useEffect(fn) { effects.push(fn) },
+  }
+  const ctx = {
+    contextMenus: { register() { return () => {} } },
+    slots: {
+      inject(_name, generator) { for (const _ of generator()) {} },
+      register(definition, component) { slotRegistrations.push({ definition, component }); return () => {} },
+    },
+    get(name) { return name === 'locale' ? locale : undefined },
+    effect(fn) { return fn() },
+  }
+
+  try {
+    await import('../../src/client.js?locale-contract=1')
+    factory(name => {
+      if (name === 'react') return fakeReact
+      throw new Error(`unexpected require ${name}`)
+    }).apply(ctx)
+
+    // Every registered value must be a string: the registry is a flat text map.
+    const registered = registry['dshSessionDeleteTrash']
+    assert.ok(registered, 'the plugin registers its dictionaries under its own namespace')
+    const offenders = []
+    for (const localeId of Object.keys(registered)) {
+      for (const [key, value] of Object.entries(registered[localeId])) {
+        if (typeof value !== 'string') offenders.push(`${localeId}.${key}: ${typeof value}`)
+      }
+    }
+    assert.deepEqual(offenders, [], 'no non-string value is published to the locale registry')
+
+    const pageEntry = slotRegistrations.find(entry => entry.definition.name === 'main')
+    const tree = pageEntry.component()
+    tree.props.ref.current = new MiniElement('div')
+    body.appendChild(tree.props.ref.current)
+    for (const effect of effects) effect()
+    const pageRoot = tree.props.ref.current.children[0]
+
+    // Let the first fetch resolve and paint.
+    for (let i = 0; i < 12; i += 1) await Promise.resolve()
+
+    const text = pageRoot.textContent
+    assert.ok(!/TypeError|is not a function/.test(text), 'the page never surfaces a formatter crash')
+    // Count-aware copy resolves locally and still interpolates its argument, so
+    // it proves the local resolver ran rather than a flat registry string.
+    assert.ok(text.includes('1 subagent'), `subagent count renders count-aware copy, got: ${text.slice(0, 400)}`)
+    assert.ok(text.includes('2 sessions'), `project count renders count-aware copy, got: ${text.slice(0, 400)}`)
+    assert.ok(byText(pageRoot, 'Planner'), 'the root row still renders')
+    assert.ok(boundCalls.every(([, type]) => type === 'string'), 'the bound translator was only ever handed strings')
+  } finally {
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.fetch
+  }
+})
+/**
+ * Trash entries come from a manifest on disk, so a hand-edited or older file
+ * can carry a null, numeric or object title. The render path must survive that
+ * instead of throwing while formatting a row.
+ */
+test('malformed entries with non-string titles and fields still render', async () => {
+  const now = Date.now()
+  const head = new MiniElement('head')
+  const body = new MiniElement('body')
+  globalThis.document = {
+    head, body,
+    createElement: tag => new MiniElement(tag),
+    createElementNS: (_ns, tag) => new MiniElement(tag),
+    addEventListener() {}, removeEventListener() {},
+  }
+  let factory = null
+  globalThis.window = { __ModuleLoader__: { load(descriptor) { factory = descriptor.factory } } }
+  const fixtures = [
+    { entryId: 'tr_bad_1', sessionId: 'session-1111aaaa2222bbbb', title: null, deletedAt: now, sizeBytes: 1024 },
+    { entryId: 'tr_bad_2', sessionId: 'session-2222bbbb3333cccc', title: 42, deletedAt: now - 1000, sizeBytes: 2048 },
+    { entryId: 'tr_bad_3', sessionId: 'session-3333cccc4444dddd', title: { text: 'object' }, deletedAt: now - 2000, sizeBytes: 4096 },
+    { entryId: 'tr_bad_4', sessionId: 'session-4444dddd5555eeee', title: 'Fine title', deletedAt: now - 3000, sizeBytes: 512 },
+  ]
+  globalThis.fetch = async () => ({ async json() { return { ok: true, entries: fixtures } } })
+  const effects = []
+  const slotRegistrations = []
+  const fakeReact = {
+    createElement: (type, props, ...children) => ({ type, props, children }),
+    useRef(initial) { return { current: initial } },
+    useEffect(fn) { effects.push(fn) },
+  }
+  const ctx = {
+    contextMenus: { register() { return () => {} } },
+    slots: {
+      inject(_name, generator) { for (const _ of generator()) {} },
+      register(definition, component) { slotRegistrations.push({ definition, component }); return () => {} },
+    },
+    get(name) { return name === 'locale' ? { getLocale: () => 'en' } : undefined },
+    effect(fn) { return fn() },
+  }
+  try {
+    await import('../../src/client.js?malformed-entries=1')
+    factory(name => {
+      if (name === 'react') return fakeReact
+      throw new Error(`unexpected require ${name}`)
+    }).apply(ctx)
+    const pageEntry = slotRegistrations.find(entry => entry.definition.name === 'main')
+    const tree = pageEntry.component()
+    tree.props.ref.current = new MiniElement('div')
+    body.appendChild(tree.props.ref.current)
+    for (const effect of effects) effect()
+    const pageRoot = tree.props.ref.current.children[0]
+    for (let i = 0; i < 15; i += 1) await Promise.resolve()
+
+    const text = pageRoot.textContent
+    assert.ok(!/TypeError|is not a function/.test(text), `malformed entries must not crash the page, got: ${text.slice(0, 300)}`)
+    assert.ok(text.includes('Fine title'), 'the well-formed entry still renders')
+    // Only a string is a title. A null, numeric or object title is not coerced
+    // into text: the row falls back to the same placeholder as an unnamed
+    // session, which is what a missing title already renders as.
+    const rowTitles = byClass(pageRoot, 'sesdel-trash-row-title').map(el => el._text)
+    assert.deepEqual(rowTitles, ['Untitled session', 'Untitled session', 'Untitled session', 'Fine title'],
+      'non-string titles fall back to the untitled placeholder instead of leaking their raw form')
+    assert.ok(!text.includes('[object Object]'), 'an object title is not stringified raw')
+  } finally {
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.fetch
+  }
+})
