@@ -69,6 +69,14 @@ async function typeSearch(input, type = 'input') {
   await new Promise(resolve => setTimeout(resolve, 160))
 }
 
+// Set by whichever test last mounted a page, so its `finally` can run the
+// effect cleanup. The page arms a poll timer and two window listeners; without
+// this teardown that timer would keep the test runner's event loop alive.
+let teardown = () => {}
+// Timers armed by the page under test. Tracked so a teardown can always disarm
+// them, and so a test can drive one tick on demand instead of sleeping.
+let liveTimers = []
+
 /**
  * The trash screen is a main-panel page: a `sidebar.panellist` row plus a
  * `main` seat sharing one id. This harness captures the slot registrations and
@@ -77,10 +85,17 @@ async function typeSearch(input, type = 'input') {
  * workspace-menu entry.
  */
 function mountTrashPage(factory, body) {
+  // Reset before mounting: if a previous test threw before its own teardown, the
+  // stale handle would otherwise be reused here and leak that page's timer into
+  // this test's counters.
+  teardown()
+  liveTimers = []
   const menuRegistrations = []
   const slotRegistrations = []
   const effects = []
-  // Minimal hook runtime: one component instance, effects flushed once.
+  // Minimal hook runtime: one component instance, effects flushed once, with the
+  // cleanup kept so a test can tear the page down the way React does.
+  const cleanups = []
   const fakeReact = {
     createElement: (type, props, ...children) => ({ type, props, children }),
     useRef(initial) { return { current: initial } },
@@ -92,7 +107,13 @@ function mountTrashPage(factory, body) {
       inject(_name, generator) { for (const _ of generator()) {} },
       register(definition, component) { slotRegistrations.push({ definition, component }); return () => {} },
     },
-    get(name) { return name === 'locale' ? { getLocale: () => 'en' } : undefined },
+    // Same shape the installed DSH locale service returns: the active language
+    // lives in `active`, not `id`.
+    get(name) {
+      return name === 'locale'
+        ? { getLocale: () => ({ active: 'en', locales: [], revision: 0 }) }
+        : undefined
+    },
     effect(fn) { return fn() },
   }
   factory(name => {
@@ -109,13 +130,53 @@ function mountTrashPage(factory, body) {
   mountNode.className = 'sesdel-trash-mount'
   holder.current = mountNode
   body.appendChild(mountNode)
-  for (const effect of effects) effect()
+  // The page arms its poll timer while the effect runs, so intercept the timer
+  // API across exactly that window. Recording the handle here means teardown can
+  // disarm it even when the component's own cleanup never reached `dispose`.
+  const realSetInterval = globalThis.setInterval
+  const realClearInterval = globalThis.clearInterval
+  globalThis.setInterval = (fn, ms) => {
+    const handle = { fn, ms, id: null }
+    handle.id = realSetInterval(() => { handle.fn() }, ms)
+    liveTimers.push(handle)
+    return handle
+  }
+  globalThis.clearInterval = (handle) => {
+    const index = liveTimers.indexOf(handle)
+    if (index >= 0) liveTimers.splice(index, 1)
+    if (handle && typeof handle === 'object') realClearInterval(handle.id)
+    else realClearInterval(handle)
+  }
+  try {
+    for (const effect of effects) {
+      const cleanup = effect()
+      if (typeof cleanup === 'function') cleanups.push(cleanup)
+    }
+  } finally {
+    globalThis.setInterval = realSetInterval
+    globalThis.clearInterval = realClearInterval
+  }
   const pageRoot = mountNode.children[0]
 
   // The page exposes its re-read handle once its first fetch resolves, so read
   // it lazily rather than capturing a stale value at mount time.
   const refresh = () => pageRoot.refresh()
-  return { menuRegistrations, slotRegistrations, ctx, tree, mountNode, pageRoot, refresh }
+  // Run one poll tick without waiting out the real interval, then let the read
+  // it started settle.
+  const tick = async () => {
+    for (const handle of [...liveTimers]) handle.fn()
+    await new Promise(resolve => setTimeout(resolve, 20))
+  }
+  // The page owns a poll timer and window listeners. A test that never ran the
+  // effect cleanup would leave that timer armed and keep the runner alive, so
+  // every mounting test calls this before it returns. Timers are tracked
+  // separately from the effect cleanups: a test that throws before assigning
+  // its teardown still has to disarm them.
+  const unmount = () => {
+    for (const cleanup of cleanups.splice(0)) cleanup()
+    for (const handle of liveTimers.splice(0)) realClearInterval(handle.id)
+  }
+  return { menuRegistrations, slotRegistrations, ctx, tree, mountNode, pageRoot, refresh, tick, unmount }
 }
 
 test('trash panel renders summary, rows, actions, search, filters, sort, clear and empty states', async () => {
@@ -142,6 +203,7 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
   try {
     await import('../../src/client.js')
     const page = mountTrashPage(factory, body)
+    teardown = page.unmount
     await new Promise(resolve => setTimeout(resolve, 20))
 
     const style = head.children.find(el => el.attributes['data-plugin'] === 'dsh-session-delete-trash')
@@ -176,7 +238,7 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
       const icon = inside.find(el => el.className === 'sesdel-trash-row-icon')
       assert.ok(icon, 'each row needs an icon tile')
       assert.equal(icon.children[0].tagName, 'svg')
-      assert.equal(icon.children[0].children.length, 5)
+      assert.equal(icon.children[0].children.length, 3, 'the row glyph is the three-path session bubble')
       const title = inside.find(el => el.className === 'sesdel-trash-row-title')
       assert.ok(title.title.startsWith('session-'))
       const idValue = inside.find(el => el.className === 'sesdel-trash-idline-value')
@@ -319,6 +381,7 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
     ])
     assert.equal(byClass(body, 'sesdel-trash-toolbar').length, 0, 'empty trash shows no search/filter controls')
   } finally {
+    teardown()
     delete globalThis.window
     delete globalThis.document
     delete globalThis.fetch
@@ -351,7 +414,7 @@ test('session ID is always shown once: identifier titles use an Untitled session
   globalThis.fetch = async () => ({ async json() { return payload } })
   try {
     await import('../../src/client.js?family-dedupe=1')
-    mountTrashPage(factory, body)
+    teardown = mountTrashPage(factory, body).unmount
     await new Promise(resolve => setTimeout(resolve, 20))
 
     const families = byClass(body, 'sesdel-trash-family')
@@ -380,6 +443,7 @@ test('session ID is always shown once: identifier titles use an Untitled session
     assert.deepEqual(byClass(items[1], 'sesdel-trash-child-id-value').map(el => el._text), ['session-readable-child'])
     assert.equal(byClass(items[1], 'sesdel-trash-child-id-label')[0]._text, 'ID')
   } finally {
+    teardown()
     delete globalThis.window
     delete globalThis.document
     delete globalThis.fetch
@@ -418,7 +482,7 @@ test('trash panel groups a session family under its root: children are read-only
   }
   try {
     await import('../../src/client.js?family-grouping=1')
-    mountTrashPage(factory, body)
+    teardown = mountTrashPage(factory, body).unmount
     await new Promise(resolve => setTimeout(resolve, 20))
 
     assert.ok(byClass(body, 'sesdel-trash-summary')[0]._text.includes('2 groups · 5 sessions · 1.3 MB'))
@@ -498,6 +562,7 @@ test('trash panel groups a session family under its root: children are read-only
     assert.ok(confirmBody)
     assert.ok(confirmBody._text.includes('Permanently delete “Family Root” and its 3 subagent sessions from the trash?'))
   } finally {
+    teardown()
     delete globalThis.window
     delete globalThis.document
     delete globalThis.fetch
@@ -534,7 +599,7 @@ test('trash separates families into project sections with visible counts, projec
   globalThis.fetch = async () => ({ async json() { return payload } })
   try {
     await import('../../src/client.js?project-sections=1')
-    mountTrashPage(factory, body)
+    teardown = mountTrashPage(factory, body).unmount
     await new Promise(resolve => setTimeout(resolve, 20))
 
     const sections = () => byClass(body, 'sesdel-trash-project').map(section => ({
@@ -602,6 +667,7 @@ test('trash separates families into project sections with visible counts, projec
     ], 'largest sorts projects by visible total bytes and sessions inside each project largest-first')
     assert.deepEqual(titles(body), ['Beta notes', 'Beta decisions', 'Alpha older', 'Alpha newest', 'Client overview'])
   } finally {
+    teardown()
     delete globalThis.window
     delete globalThis.document
     delete globalThis.fetch
@@ -696,7 +762,27 @@ test('locale-bound translate returns plain strings: count-aware copy renders ins
     const tree = pageEntry.component()
     tree.props.ref.current = new MiniElement('div')
     body.appendChild(tree.props.ref.current)
-    for (const effect of effects) effect()
+    // This test mounts through its own harness, so it arms the same teardown the
+    // shared one does. The page polls on a timer; leaving it armed would hold the
+    // runner's event loop open long after the test finished.
+    const armed = []
+    const realSetInterval = globalThis.setInterval
+    const realClearInterval = globalThis.clearInterval
+    globalThis.setInterval = (fn, ms) => { const handle = realSetInterval(fn, ms); armed.push({ id: handle }); return handle }
+    try {
+      for (const effect of effects) {
+        const cleanup = effect()
+        if (typeof cleanup === 'function') armed.push({ stop: cleanup })
+      }
+    } finally {
+      globalThis.setInterval = realSetInterval
+    }
+    teardown = () => {
+      for (const handle of armed.splice(0)) {
+        if (typeof handle.stop === 'function') handle.stop()
+        else realClearInterval(handle.id)
+      }
+    }
     const pageRoot = tree.props.ref.current.children[0]
 
     // Let the first fetch resolve and paint.
@@ -711,6 +797,7 @@ test('locale-bound translate returns plain strings: count-aware copy renders ins
     assert.ok(byText(pageRoot, 'Planner'), 'the root row still renders')
     assert.ok(boundCalls.every(([, type]) => type === 'string'), 'the bound translator was only ever handed strings')
   } finally {
+    teardown()
     delete globalThis.window
     delete globalThis.document
     delete globalThis.fetch
@@ -753,7 +840,13 @@ test('malformed entries with non-string titles and fields still render', async (
       inject(_name, generator) { for (const _ of generator()) {} },
       register(definition, component) { slotRegistrations.push({ definition, component }); return () => {} },
     },
-    get(name) { return name === 'locale' ? { getLocale: () => 'en' } : undefined },
+    // Same shape the installed DSH locale service returns: the active language
+    // lives in `active`, not `id`.
+    get(name) {
+      return name === 'locale'
+        ? { getLocale: () => ({ active: 'en', locales: [], revision: 0 }) }
+        : undefined
+    },
     effect(fn) { return fn() },
   }
   try {
@@ -766,7 +859,27 @@ test('malformed entries with non-string titles and fields still render', async (
     const tree = pageEntry.component()
     tree.props.ref.current = new MiniElement('div')
     body.appendChild(tree.props.ref.current)
-    for (const effect of effects) effect()
+    // This test mounts through its own harness, so it arms the same teardown the
+    // shared one does. The page polls on a timer; leaving it armed would hold the
+    // runner's event loop open long after the test finished.
+    const armed = []
+    const realSetInterval = globalThis.setInterval
+    const realClearInterval = globalThis.clearInterval
+    globalThis.setInterval = (fn, ms) => { const handle = realSetInterval(fn, ms); armed.push({ id: handle }); return handle }
+    try {
+      for (const effect of effects) {
+        const cleanup = effect()
+        if (typeof cleanup === 'function') armed.push({ stop: cleanup })
+      }
+    } finally {
+      globalThis.setInterval = realSetInterval
+    }
+    teardown = () => {
+      for (const handle of armed.splice(0)) {
+        if (typeof handle.stop === 'function') handle.stop()
+        else realClearInterval(handle.id)
+      }
+    }
     const pageRoot = tree.props.ref.current.children[0]
     for (let i = 0; i < 15; i += 1) await Promise.resolve()
 
@@ -781,6 +894,7 @@ test('malformed entries with non-string titles and fields still render', async (
       'non-string titles fall back to the untitled placeholder instead of leaking their raw form')
     assert.ok(!text.includes('[object Object]'), 'an object title is not stringified raw')
   } finally {
+    teardown()
     delete globalThis.window
     delete globalThis.document
     delete globalThis.fetch
@@ -824,7 +938,7 @@ test('purge confirms completion instead of staying on Working for a row and for 
   const pause = () => new Promise(resolve => setTimeout(resolve, 20))
   try {
     await import('../../src/client.js?purge-completion=1')
-    mountTrashPage(factory, body)
+    teardown = mountTrashPage(factory, body).unmount
     await pause()
     assert.equal(byClass(body, 'sesdel-trash-row').length, 2)
 
@@ -856,6 +970,622 @@ test('purge confirms completion instead of staying on Working for a row and for 
     button(overlay(), 'Close').trigger('click')
     assert.equal(overlay(), undefined)
   } finally {
+    teardown()
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.fetch
+  }
+})
+
+/**
+ * The trash list is a read-only view of durable host state, and sessions can be
+ * deleted from the sidebar, another window or the CLI while the panel is open.
+ * The host announces removals inside its own process, which never reaches a
+ * browser listener, so the panel re-reads on a timer. This drives the real
+ * interval rather than calling `refresh()` directly, which is the path that was
+ * missing: the list used to show whatever the mount-time fetch returned.
+ */
+test('trash list picks up deletions made elsewhere while the panel is open', async () => {
+  const now = Date.now()
+  const head = new MiniElement('head')
+  const body = new MiniElement('body')
+  globalThis.document = {
+    head, body,
+    visibilityState: 'visible',
+    createElement: tag => new MiniElement(tag),
+    createElementNS: (_ns, tag) => new MiniElement(tag),
+    addEventListener() {}, removeEventListener() {},
+  }
+  let factory = null
+  globalThis.window = {
+    __ModuleLoader__: { load(descriptor) { factory = descriptor.factory } },
+    addEventListener() {}, removeEventListener() {},
+  }
+  let entries = [
+    { entryId: 'tr_keep', sessionId: 'session-keep', title: 'Keep me', deletedAt: now, sizeBytes: 1024 },
+    { entryId: 'tr_doomed', sessionId: 'session-doomed', title: 'Deleted from sidebar', deletedAt: now - 1000, sizeBytes: 2048 },
+  ]
+  let listCalls = 0
+  globalThis.fetch = async () => { listCalls += 1; return { async json() { return { ok: true, entries } } } }
+  try {
+    await import('../../src/client.js?live-refresh=1')
+    const page = mountTrashPage(factory, body)
+    teardown = page.unmount
+    await new Promise(resolve => setTimeout(resolve, 20))
+    assert.deepEqual(titles(body).sort(), ['Deleted from sidebar', 'Keep me'])
+    const afterMount = listCalls
+
+    // Something outside this panel removes a session. No panel action runs.
+    entries = [entries[0]]
+    await page.tick()
+
+    assert.ok(listCalls > afterMount, 'the open panel re-reads the list on its own')
+    assert.deepEqual(titles(body), ['Keep me'], 'the row deleted elsewhere disappears without a remount')
+  } finally {
+    teardown()
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.fetch
+  }
+})
+
+/**
+ * A poll that lands mid-dialog would rebuild the rows underneath an open
+ * confirmation, and a poll over an unchanged list would rebuild them for no
+ * reason at all. Both are visible churn, so the timer stands down while a dialog
+ * is open and skips the repaint when the payload is identical.
+ */
+test('background refresh neither disturbs an open dialog nor repaints an unchanged list', async () => {
+  const now = Date.now()
+  const head = new MiniElement('head')
+  const body = new MiniElement('body')
+  globalThis.document = {
+    head, body,
+    visibilityState: 'visible',
+    createElement: tag => new MiniElement(tag),
+    createElementNS: (_ns, tag) => new MiniElement(tag),
+    addEventListener() {}, removeEventListener() {},
+  }
+  let factory = null
+  globalThis.window = {
+    __ModuleLoader__: { load(descriptor) { factory = descriptor.factory } },
+    addEventListener() {}, removeEventListener() {},
+  }
+  const entries = [
+    { entryId: 'tr_one', sessionId: 'session-one', title: 'Alpha', deletedAt: now, sizeBytes: 1024 },
+    { entryId: 'tr_two', sessionId: 'session-two', title: 'Beta', deletedAt: now - 1000, sizeBytes: 2048 },
+  ]
+  let listCalls = 0
+  globalThis.fetch = async () => { listCalls += 1; return { async json() { return { ok: true, entries } } } }
+  try {
+    await import('../../src/client.js?refresh-guards=1')
+    const page = mountTrashPage(factory, body)
+    teardown = page.unmount
+    await new Promise(resolve => setTimeout(resolve, 20))
+
+    // A quiet trash list costs no repaint: the rows are the same DOM nodes.
+    const rowsBefore = byClass(body, 'sesdel-trash-row')
+    const settled = listCalls
+    await page.tick()
+    assert.ok(listCalls > settled, 'the timer does read again')
+    assert.deepEqual(byClass(body, 'sesdel-trash-row'), rowsBefore, 'an unchanged list is not rebuilt')
+
+    // While a confirmation is open the timer must not read at all.
+    const button = (root, label) => allElements(root).find(el => el.tagName === 'button' && el._text === label)
+    button(body, 'Delete permanently').trigger('click')
+    const overlay = () => byClass(body, 'sesdel-trash-overlay')[0]
+    assert.ok(overlay(), 'the confirmation dialog is open')
+    const whileOpen = listCalls
+    await page.tick()
+    assert.equal(listCalls, whileOpen, 'no poll runs while a dialog owns the screen')
+    assert.ok(overlay(), 'the dialog survived the tick')
+    button(overlay(), 'Cancel').trigger('click')
+  } finally {
+    teardown()
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.fetch
+  }
+})
+
+/** Baseline globals for the optimization regressions below. */
+function stubPageGlobals() {
+  const now = Date.now()
+  const head = new MiniElement('head')
+  const body = new MiniElement('body')
+  globalThis.document = {
+    head, body,
+    visibilityState: 'visible',
+    createElement: tag => new MiniElement(tag),
+    createElementNS: (_ns, tag) => new MiniElement(tag),
+    addEventListener() {}, removeEventListener() {},
+  }
+  const state = { factory: null }
+  globalThis.window = {
+    __ModuleLoader__: { load(descriptor) { state.factory = descriptor.factory } },
+    addEventListener() {}, removeEventListener() {},
+  }
+  return { now, head, body, state }
+}
+
+test('a renamed project repaints while the entry ids stay the same', async () => {
+  const { now, body, state } = stubPageGlobals()
+  let entries = [{
+    entryId: 'tr_rename', sessionId: 'session-rename', title: 'Alpha', deletedAt: now, sizeBytes: 1024,
+    projectKey: 'p1', projectName: 'Old project name', projectPath: 'C:\\old',
+  }]
+  globalThis.fetch = async () => ({ async json() { return { ok: true, entries } } })
+  try {
+    await import('../../src/client.js?rename-refresh=1')
+    const page = mountTrashPage(state.factory, body)
+    teardown = page.unmount
+    await new Promise(resolve => setTimeout(resolve, 20))
+    assert.ok(byText(body, 'Old project name'), 'the original project name is shown')
+
+    // The host reads the project name live from the workspace registry, so a
+    // rename changes the payload without touching entryId or sessionId.
+    entries = [{ ...entries[0], projectName: 'New project name', projectPath: 'C:\\new' }]
+    await page.tick()
+    assert.ok(byText(body, 'New project name'), 'the renamed project is painted after a poll')
+    assert.equal(byText(body, 'Old project name'), undefined, 'the stale project name is gone')
+  } finally {
+    teardown()
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.fetch
+  }
+})
+
+test('entries caught in a parent cycle stay visible', async () => {
+  const { now, body, state } = stubPageGlobals()
+  const entries = [
+    { entryId: 'tr_cycle_a', sessionId: 'session-cycle-a', title: 'Cycle A', deletedAt: now, sizeBytes: 1024, parentSessionId: 'session-cycle-b' },
+    { entryId: 'tr_cycle_b', sessionId: 'session-cycle-b', title: 'Cycle B', deletedAt: now - 1000, sizeBytes: 1024, parentSessionId: 'session-cycle-a' },
+  ]
+  globalThis.fetch = async () => ({ async json() { return { ok: true, entries } } })
+  try {
+    await import('../../src/client.js?cycle-list=1')
+    const page = mountTrashPage(state.factory, body)
+    teardown = page.unmount
+    await new Promise(resolve => setTimeout(resolve, 20))
+    assert.deepEqual(titles(body), ['Cycle A'], 'one member of the cycle is shown as the group root')
+    assert.deepEqual(byClass(body, 'sesdel-trash-child-title').map(el => el._text), ['Cycle B'],
+      'the other member is still listed instead of disappearing')
+  } finally {
+    teardown()
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.fetch
+  }
+})
+
+test('a background poll stays quiet when the host is briefly busy', async () => {
+  const { now, body, state } = stubPageGlobals()
+  let entries = [
+    { entryId: 'tr_busy_one', sessionId: 'session-busy-one', title: 'One', deletedAt: now, sizeBytes: 1024 },
+    { entryId: 'tr_busy_two', sessionId: 'session-busy-two', title: 'Two', deletedAt: now - 1000, sizeBytes: 1024 },
+  ]
+  let busy = false
+  globalThis.fetch = async () => ({
+    async json() {
+      if (busy) return { ok: false, code: 'busy', message: 'another session operation is already running' }
+      return { ok: true, entries }
+    },
+  })
+  try {
+    await import('../../src/client.js?quiet-busy=1')
+    const page = mountTrashPage(state.factory, body)
+    teardown = page.unmount
+    await new Promise(resolve => setTimeout(resolve, 20))
+    assert.equal(titles(body).length, 2)
+
+    busy = true
+    await page.tick()
+    const error = byClass(body, 'sesdel-trash-error')[0]
+    assert.equal(error._text, '', 'a busy refusal from a background poll is not an error banner')
+    assert.equal(error.hidden, true)
+    assert.equal(titles(body).length, 2, 'the visible list survives the busy tick')
+
+    busy = false
+    entries = [entries[0]]
+    await page.tick()
+    assert.deepEqual(titles(body), ['One'])
+  } finally {
+    teardown()
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.fetch
+  }
+})
+
+test('a malformed listing containing a null row still renders the valid rows', async () => {
+  const { now, body, state } = stubPageGlobals()
+  globalThis.fetch = async () => ({
+    async json() {
+      return {
+        ok: true,
+        entries: [null, { entryId: 'tr_ok', sessionId: 'session-ok', title: 'Valid row', deletedAt: now, sizeBytes: 1024 }, 7],
+      }
+    },
+  })
+  try {
+    await import('../../src/client.js?null-entry=1')
+    const page = mountTrashPage(state.factory, body)
+    teardown = page.unmount
+    await new Promise(resolve => setTimeout(resolve, 20))
+    assert.deepEqual(titles(body), ['Valid row'])
+    assert.equal(byClass(body, 'sesdel-trash-error')[0]._text, '')
+  } finally {
+    teardown()
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.fetch
+  }
+})
+
+test('a user restore retries past a poll that holds the host lock for a moment', async () => {
+  const { now, body, state } = stubPageGlobals()
+  const entries = [{ entryId: 'tr_retry', sessionId: 'session-retry', title: 'Retry me', deletedAt: now, sizeBytes: 1024 }]
+  let restoreCalls = 0
+  globalThis.fetch = async (url) => ({
+    async json() {
+      if (String(url).endsWith('/restore')) {
+        restoreCalls += 1
+        if (restoreCalls === 1) return { ok: false, code: 'busy', message: 'another session operation is already running', retryable: true }
+        return { ok: true, restored: [] }
+      }
+      return { ok: true, entries }
+    },
+  })
+  try {
+    await import('../../src/client.js?busy-retry=1')
+    const page = mountTrashPage(state.factory, body)
+    teardown = page.unmount
+    await new Promise(resolve => setTimeout(resolve, 20))
+    const restore = allElements(body).find(el => el.tagName === 'button' && el._text === 'Restore')
+    restore.trigger('click')
+    // Wait for the retry itself rather than for one fixed wall-clock delay: the
+    // backoff is an implementation detail, the retried call is the contract.
+    const deadline = Date.now() + 5000
+    while (restoreCalls < 2 && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 10))
+    }
+    // Let the retried response and the refresh it triggers finish their microtasks.
+    for (let tick = 0; tick < 5; tick += 1) await new Promise(resolve => setImmediate(resolve))
+    assert.equal(restoreCalls, 2, 'the busy refusal was retried')
+    assert.equal(byClass(body, 'sesdel-trash-error')[0]._text, '', 'the user never saw the transient busy error')
+  } finally {
+    teardown()
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.fetch
+  }
+})
+
+/**
+ * The installed DSH locale service publishes an immutable snapshot
+ * `{ active, locales, revision }` and the slot renderer hands every entry a
+ * fresh `t` when that revision moves. The plugin used to read `snapshot.id`
+ * (which the real service never sets), so `lang` was always English and every
+ * count-aware string — summary, family count, deletion note — ignored the
+ * active language. It also captured the language once at apply, so switching
+ * language in Settings left the page in the boot language.
+ *
+ * This test reproduces the real contract: snapshots carry `active`, bound
+ * translations read it at call time, and the component is re-rendered with a
+ * new `t` after the switch. Effects follow React's dependency rules, so a
+ * component that does not depend on the locale would keep its old DOM.
+ */
+test('active locale snapshot drives count-aware copy and follows a live language switch', async () => {
+  const { now, body, state } = stubPageGlobals()
+  let active = 'en'
+  let revision = 0
+  const registry = {}
+  const snapshot = () => ({ active, locales: [{ id: 'en', label: 'English' }, { id: 'zh', label: '中文' }], revision })
+  const locale = {
+    getLocale: snapshot,
+    getSnapshot: snapshot,
+    subscribe: () => () => {},
+    register(ns, dicts) { registry[ns] = dicts; return () => {} },
+    bind(ns) {
+      return (key, params) => {
+        const dict = registry[ns]?.[active] ?? registry[ns]?.en ?? {}
+        const template = dict[key] !== undefined ? dict[key] : key
+        if (!params) return template
+        return template.replace(/\{(\w+)\}/g, (match, name) => (name in params ? String(params[name]) : match))
+      }
+    },
+  }
+  // React keeps one ref object and one effect slot list per mounted component.
+  const refCell = { current: null }
+  let pendingEffects = []
+  const effectSlots = []
+  let holderNode
+  const fakeReact = {
+    createElement: (type, props, ...children) => ({ type, props, children }),
+    useRef: () => refCell,
+    useEffect(fn, deps) { pendingEffects.push({ fn, deps }) },
+  }
+  /** Commit the effects queued by the latest render, following React's deps rules. */
+  function commitEffects() {
+    const batch = pendingEffects
+    pendingEffects = []
+    for (let index = 0; index < batch.length; index += 1) {
+      const { fn, deps } = batch[index]
+      const previous = effectSlots[index]
+      const changed = previous === undefined || deps === undefined || deps.length !== previous.deps.length
+        || deps.some((value, slot) => !Object.is(value, previous.deps[slot]))
+      if (!changed) continue
+      if (typeof previous?.cleanup === 'function') previous.cleanup()
+      effectSlots[index] = { deps: deps ?? [], cleanup: fn() }
+    }
+  }
+  let pageEntry
+  /** Re-render the registered trash page with the props the slot renderer supplies. */
+  function render(props) {
+    pageEntry.component(props)
+    if (holderNode === undefined) {
+      holderNode = new MiniElement('div')
+      holderNode.className = 'sesdel-trash-mount'
+      body.appendChild(holderNode)
+      refCell.current = holderNode
+    }
+    commitEffects()
+  }
+  const menuRegistrations = []
+  const slotRegistrations = []
+  const ctx = {
+    contextMenus: { register(definition) { menuRegistrations.push(definition); return () => {} } },
+    slots: {
+      inject(_name, generator) { for (const _ of generator()) {} },
+      register(definition, component) { slotRegistrations.push({ definition, component }); return () => {} },
+    },
+    get(name) { return name === 'locale' ? locale : undefined },
+    effect(fn) { return fn() },
+  }
+  const fixtures = [
+    { entryId: 'tr_locale_root', sessionId: 'session-locale-root', title: 'Planner', deletedAt: now, sizeBytes: 1024 },
+    {
+      entryId: 'tr_locale_child', sessionId: 'session-locale-child', title: 'Child one',
+      deletedAt: now - 1000, sizeBytes: 2048, parentSessionId: 'session-locale-root',
+    },
+  ]
+  globalThis.fetch = async () => ({ async json() { return { ok: true, entries: fixtures } } })
+  const realSetInterval = globalThis.setInterval
+  const realClearInterval = globalThis.clearInterval
+  globalThis.setInterval = (fn, ms) => ({ fn, ms })
+  globalThis.clearInterval = () => {}
+  try {
+    await import('../../src/client.js?locale-live=1')
+    state.factory(name => {
+      if (name === 'react') return fakeReact
+      throw new Error(`unexpected require ${name}`)
+    }).apply(ctx)
+    pageEntry = slotRegistrations.find(entry => entry.definition.name === 'main')
+    const pause = () => new Promise(resolve => setTimeout(resolve, 20))
+
+    // English boot: the real snapshot shape still resolves, so nothing is lost.
+    render({ t: () => 'en-seat' })
+    await pause()
+    assert.ok(byText(body, 'Session trash'), 'English heading renders')
+    assert.equal(byClass(body, 'sesdel-trash-summary')[0]._text, '1 project · 1 group · 2 sessions · 3.0 KB')
+    assert.ok(byText(body, '1 subagent'), 'English count-aware family copy renders')
+
+    // The user switches to Chinese in Settings. The renderer hands the page a
+    // new `t`; the snapshot now says active: 'zh'.
+    active = 'zh'
+    revision += 1
+    render({ t: () => 'zh-seat' })
+    await pause()
+    assert.ok(byText(body, '会话回收站'), `plain bound copy follows the switch: ${body.textContent.slice(0, 300)}`)
+    assert.equal(byClass(body, 'sesdel-trash-hint')[0]._text, '恢复会把会话放回侧栏；彻底删除后无法撤销。')
+    assert.equal(
+      byClass(body, 'sesdel-trash-summary')[0]._text,
+      '1 个项目 · 1 组 · 2 个会话 · 3.0 KB',
+      'count-aware summary follows the live active locale',
+    )
+    assert.ok(byText(body, '1 个子代理'), 'count-aware family copy is Chinese, not frozen English')
+    assert.ok(byText(body, '子代理'), 'the child tag uses the Chinese dictionary')
+    assert.equal(byText(body, 'Subagent'), undefined, 'no English count-aware copy is left behind')
+
+    // A dictionary-only revision bump (same active id) must NOT remount the
+    // page and discard the user's list state; the locale dependency is the id.
+    const rowsBefore = byClass(body, 'sesdel-trash-row')
+    revision += 1
+    render({ t: () => 'zh-seat-2' })
+    await pause()
+    assert.deepEqual(byClass(body, 'sesdel-trash-row'), rowsBefore, 'a same-language revision leaves the page mounted')
+
+    // Switching back must restore English just as dynamically.
+    active = 'en'
+    revision += 1
+    render({ t: () => 'en-seat-2' })
+    await pause()
+    assert.ok(byText(body, 'Session trash'), 'switching back restores the English heading')
+    assert.equal(byClass(body, 'sesdel-trash-summary')[0]._text, '1 project · 1 group · 2 sessions · 3.0 KB')
+    assert.ok(byText(body, '1 subagent'))
+  } finally {
+    for (const slot of effectSlots) {
+      try { if (typeof slot?.cleanup === 'function') slot.cleanup() } catch { /* already torn down */ }
+    }
+    globalThis.setInterval = realSetInterval
+    globalThis.clearInterval = realClearInterval
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.fetch
+  }
+})
+
+/**
+ * At narrow panel widths a bare flex wrap drops the row actions onto a second
+ * line and right-aligns them under the metadata. That reads as a broken row.
+ * The responsive rule makes the two-row card explicit and aligns the actions
+ * with the title/text column; wide rows keep their original inline layout.
+ * These static checks pin the shipped stylesheet contract (the rendered
+ * geometry is verified with the proposal previews at 518 px and 900 px).
+ */
+test('narrow trash panels get an intentional two-row card and wide rows stay inline', async () => {
+  const { head, body, state } = stubPageGlobals()
+  globalThis.fetch = async () => ({ async json() { return { ok: true, entries: [] } } })
+  try {
+    await import('../../src/client.js?narrow-layout-css=1')
+    const page = mountTrashPage(state.factory, body)
+    teardown = page.unmount
+    const style = head.children.find(el => el.attributes['data-plugin'] === 'dsh-session-delete-trash')
+    assert.ok(style, 'the plugin stylesheet is installed')
+    const css = style.textContent
+
+    // The page is the query container: cards follow the panel width they have,
+    // not the outer window width.
+    const pageRule = css.match(/^\.sesdel-trash-page\{([^}]*)\}/m)?.[1] ?? ''
+    assert.match(pageRule, /(?:^|;)container-type:inline-size(?:;|$)/)
+    assert.match(pageRule, /(?:^|;)container-name:sesdel-trash(?:;|$)/)
+
+    // Wide panels keep the original single-line row: actions inline, right aligned.
+    assert.match(css, /^\.sesdel-trash-row\{[^}]*display:flex;[^}]*flex-wrap:wrap;/m)
+    assert.match(css, /^\.sesdel-trash-row-actions\{[^}]*justify-content:end;[^}]*margin-left:auto;/m)
+
+    // Only inside the narrow container query do rows become an explicit grid:
+    // icon in column 1; text, then actions, in column 2 (one shared left edge).
+    const narrow = css.match(/@container sesdel-trash \(max-width:520px\)\{([\s\S]*?)\n\}/)?.[1] ?? ''
+    assert.ok(narrow !== '', 'the narrow container query is present')
+    assert.match(narrow, /\.sesdel-trash-row\{display:grid;grid-template-columns:32px minmax\(0,1fr\);align-items:start;gap:8px 12px;\}/)
+    assert.match(narrow, /\.sesdel-trash-row-icon\{grid-column:1;grid-row:1;\}/)
+    assert.match(narrow, /\.sesdel-trash-row-info\{grid-column:2;grid-row:1;\}/)
+    assert.match(narrow, /\.sesdel-trash-row-actions\{grid-column:2;grid-row:2;display:flex;flex-wrap:wrap;justify-content:flex-start;gap:6px 8px;margin-left:0;min-width:0;\}/)
+  } finally {
+    teardown()
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.fetch
+  }
+})
+
+/**
+ * The sidebar page icon, a trashed session's row icon, the menu action icon
+ * and the empty-state illustration each have a different job, so they must not
+ * all paint the same bin-with-arrow glyph. The sidebar names the Trash page
+ * (plain bin), a row stands for a trashed conversation (chat bubble), the
+ * empty state shows an opened bin with its lid lifted, and the "Move session
+ * to trash…" menu keeps the bin with an incoming arrow.
+ */
+test('sidebar, session row, empty state and menu each use a distinct fitted glyph', async () => {
+  const { now, body, state } = stubPageGlobals()
+  let entries = [
+    { entryId: 'tr_icon_row', sessionId: 'session-icon-row', title: 'hi', deletedAt: now, sizeBytes: 1024 },
+  ]
+  globalThis.fetch = async () => ({ async json() { return { ok: true, entries } } })
+  try {
+    await import('../../src/client.js?icon-roles=1')
+    const page = mountTrashPage(state.factory, body)
+    teardown = page.unmount
+    await new Promise(resolve => setTimeout(resolve, 20))
+
+    const vector = entry => entry.component()
+    const treePaths = tree => tree.children.flat(Infinity).map(node => node.props.d)
+    const registered = name => page.slotRegistrations.find(entry => entry.definition.name === name)
+    const sidebarPaths = treePaths(vector(registered('sidebar.panellist')))
+    const menuPaths = treePaths(vector(registered('contextMenu.icon')))
+    const rowIcon = byClass(body, 'sesdel-trash-row-icon')[0]
+    const rowPaths = rowIcon.children[0].children.map(path => path.attributes.d)
+
+    // Compact entry so the list renders its non-empty state, then empty it.
+    assert.deepEqual(titles(body), ['hi'])
+    entries = []
+    await page.refresh()
+    const emptyIcon = byClass(body, 'sesdel-trash-empty-icon')[0]
+    assert.ok(emptyIcon, 'the empty state renders after the last entry is gone')
+    const emptyPaths = emptyIcon.children[0].children.map(path => path.attributes.d)
+
+    assert.equal(sidebarPaths.length, 5, 'sidebar: plain five-element bin drawing')
+    assert.equal(menuPaths.length, 5, 'menu: the existing move-to-trash drawing')
+    assert.equal(rowPaths.length, 3, 'row: chat bubble outline plus two message lines')
+    assert.equal(emptyPaths.length, 4, 'empty state: lifted lid, handle, open rim and bin body')
+
+    const drawings = { sidebar: sidebarPaths, menu: menuPaths, row: rowPaths, empty: emptyPaths }
+    for (const [surface, paths] of Object.entries(drawings)) {
+      assert.ok(paths.every(d => typeof d === 'string' && d.length > 0), `${surface} draws only real path data`)
+    }
+    const names = Object.keys(drawings)
+    for (let a = 0; a < names.length; a += 1) {
+      for (let b = a + 1; b < names.length; b += 1) {
+        assert.notDeepEqual(
+          drawings[names[a]],
+          drawings[names[b]],
+          `${names[a]} and ${names[b]} must not share the same glyph`,
+        )
+      }
+    }
+    assert.match(sidebarPaths[0], /^M2\.4 4\.4h11\.2$/, 'sidebar is a plain trash can with no arrow')
+    assert.match(rowPaths[0], /^M3\.2 2\.4h9\.6/, 'row is a rounded chat bubble')
+    assert.match(emptyPaths[0], /^M2\.6 2\.7h10\.8$/, 'empty state is the lifted-lid bin')
+    assert.match(menuPaths[3], /^M8 6\.2v3\.9$/, 'menu keeps the incoming arrow')
+  } finally {
+    teardown()
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.fetch
+  }
+})
+
+/**
+ * An orphan trash directory adopted without a readable session log carries
+ * `unreadable: true`: the host has no original path, so restore is refused.
+ * The row must say so up front instead of offering a Restore action that only
+ * fails after a click. Permanent delete still works for such an entry, and a
+ * later listing that clears the flag must repaint to the enabled action.
+ */
+test('an unreadable recovered entry is marked, cannot be restored, and still allows permanent delete', async () => {
+  const { now, body, state } = stubPageGlobals()
+  let entries = [
+    {
+      entryId: 'tr_recovered_1', sessionId: 'session-recovered-1', title: 'Recovered entry',
+      deletedAt: now, sizeBytes: 1024, origin: 'recovered', unreadable: true,
+    },
+    { entryId: 'tr_normal_1', sessionId: 'session-normal-1', title: 'Normal entry', deletedAt: now - 1000, sizeBytes: 2048 },
+  ]
+  const requests = []
+  globalThis.fetch = async (url) => {
+    requests.push(String(url))
+    return { async json() { return { ok: true, entries } } }
+  }
+  try {
+    await import('../../src/client.js?unreadable-entry=1')
+    const page = mountTrashPage(state.factory, body)
+    teardown = page.unmount
+    await new Promise(resolve => setTimeout(resolve, 20))
+
+    const buttons = () => allElements(body).filter(el => el.tagName === 'button')
+    const blocked = buttons().find(button => button._text === 'Cannot restore')
+    assert.ok(blocked, 'the unreadable row replaces Restore with Cannot restore')
+    assert.equal(blocked.disabled, true, 'the blocked action cannot be clicked')
+    assert.match(blocked.title, /cannot be restored automatically/, 'the reason is attached to the disabled action')
+    const note = byClass(body, 'sesdel-trash-unreadable')[0]
+    assert.ok(note, 'the row shows a visible explanation')
+    assert.match(note._text, /recovered without its original path/i)
+    assert.equal(note.attributes.role, 'note')
+    assert.equal(byClass(body, 'sesdel-trash-unreadable').length, 1, 'only the unreadable row carries the note')
+
+    assert.ok(buttons().some(button => button._text === 'Restore' && button.disabled === false),
+      'a normal entry keeps its enabled Restore action')
+    assert.equal(buttons().filter(button => button._text === 'Delete permanently' && button.disabled === false).length, 2,
+      'permanent delete stays available for both entries, including the unreadable one')
+
+    // Even a synthetic click must not reach the restore route for the blocked row.
+    blocked.trigger('click')
+    await new Promise(resolve => setTimeout(resolve, 20))
+    assert.equal(requests.filter(url => url.endsWith('/restore')).length, 0)
+
+    // The flag is part of the repaint comparison: if a later listing clears it,
+    // the row must switch back to the enabled Restore action and drop the note.
+    entries = [{ ...entries[0], unreadable: false }, entries[1]]
+    await page.tick()
+    assert.equal(buttons().filter(button => button._text === 'Restore' && button.disabled === false).length, 2,
+      'clearing unreadable repaints both rows to enabled Restore actions')
+    assert.equal(buttons().some(button => button._text === 'Cannot restore'), false)
+    assert.equal(byClass(body, 'sesdel-trash-unreadable').length, 0)
+  } finally {
+    teardown()
     delete globalThis.window
     delete globalThis.document
     delete globalThis.fetch

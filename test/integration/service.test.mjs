@@ -9,7 +9,7 @@ import {
 } from '../helpers.mjs'
 import { moveDirectoryWithRetry } from '../../src/index.js'
 import { pathExists } from '../../src/index.js'
-import { createJournalStore } from '../../src/index.js'
+import { createJournalStore, workspaceDirectory } from '../../src/index.js'
 
 const silent = { warn() {} }
 
@@ -536,13 +536,18 @@ test('trash listing enriches entries with workspace identity or original project
   const alpha = await addSession({ home, id: 'session-project-alpha', cwd: 'C:\\work\\alpha', projectKey: '--C-work-alpha--' })
   const beta = await addSession({ home, id: 'session-project-beta', cwd: 'D:\\work\\beta', projectKey: '--D-work-beta--' })
   const unassigned = await addSession({ home, id: 'session-project-unassigned', cwd: '', projectKey: '_no-cwd' })
+  // Current DSH writes session.v4.jsonl.zstd; a moved log whose workspace is
+  // gone must still yield its original project from the compressed header.
+  const gamma = await addSession({
+    home, id: 'session-project-gamma', cwd: 'E:\\work\\gamma', projectKey: '--E-work-gamma--', compressed: true,
+  })
   const workspace = makeWorkspace('ws-project-alpha', ['session-project-alpha'], 'C:\\work\\alpha')
   workspace.title = 'Alpha app'
-  const { ctx } = makeCtx({ snapshots: [alpha, beta, unassigned], workspaces: [workspace] })
+  const { ctx } = makeCtx({ snapshots: [alpha, beta, unassigned, gamma], workspaces: [workspace] })
   const service = makeService(ctx, home)
   await service.init()
 
-  for (const sessionId of ['session-project-alpha', 'session-project-beta', 'session-project-unassigned']) {
+  for (const sessionId of ['session-project-alpha', 'session-project-beta', 'session-project-unassigned', 'session-project-gamma']) {
     await service.trashSession({ sessionId })
   }
   const rows = await service.listTrash()
@@ -557,6 +562,11 @@ test('trash listing enriches entries with workspace identity or original project
   assert.equal(row('session-project-unassigned').projectKey, 'unassigned:_no-cwd')
   assert.equal(row('session-project-unassigned').projectName, '')
   assert.equal(row('session-project-unassigned').projectPath, '')
+  assert.equal(row('session-project-gamma').projectKey, 'path:e:/work/gamma')
+  assert.equal(row('session-project-gamma').projectName, 'gamma',
+    'a compressed log header is decoded when its workspace is gone')
+  assert.equal(row('session-project-gamma').projectPath, 'E:\\work\\gamma')
+  assert.equal(row('session-project-gamma').title, '')
 
   workspace.title = 'Alpha renamed'
   assert.equal((await service.listTrash()).find(entry => entry.sessionId === 'session-project-alpha').projectName, 'Alpha renamed',
@@ -635,4 +645,45 @@ test('crash mid-purge: the next startup finishes removing the leftovers and clea
   const manifest = JSON.parse(await readFile(manifestPath(home), 'utf8'))
   assert.deepEqual(manifest.entries, [], 'resume must drop every purged row from the manifest')
   assert.equal((await restarted.listTrash()).length, 0)
+})
+
+test('workspace directory resolves through the DSH 0.4 environment store, with a legacy path fallback', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const session = await addSession({
+    home, id: 'session-env-live', cwd: 'C:\\work\\header-cwd', projectKey: '--C-work-header-cwd--',
+  })
+  // DSH 0.4 shape: the workspace entity has no `path` or `status`. Its main
+  // directory is the default environment's first resource, served only by the
+  // registry's environment store.
+  const workspace = makeWorkspace('ws-env-live', ['session-env-live'], 'F:\\work\\main')
+  workspace.title = 'Environment project'
+  assert.equal('path' in workspace, false, 'fixture must mirror DSH 0.4: Workspace no longer carries path')
+  const { ctx } = makeCtx({ snapshots: [session], workspaces: [workspace] })
+  const service = makeService(ctx, home)
+  await service.init()
+  await service.trashSession({ sessionId: 'session-env-live' })
+
+  let rows = await service.listTrash()
+  assert.equal(rows[0].projectPath, 'F:\\work\\main', 'the environment main directory wins over the session header cwd')
+  assert.equal(rows[0].projectKey, 'path:f:/work/main')
+  assert.equal(rows[0].projectName, 'Environment project')
+  workspace.title = 'Renamed environment project'
+  rows = await service.listTrash()
+  assert.equal(rows[0].projectName, 'Renamed environment project', 'the workspace title is still resolved live')
+
+  // Legacy registry (0.3): no environment store, directory on the entity.
+  const legacy = { id: 'ws-legacy', path: 'G:\\work\\legacy', title: 'Legacy project', sessionIds: [] }
+  assert.equal(workspaceDirectory({ get: () => ({ get: () => legacy }) }, legacy), 'G:\\work\\legacy')
+  // A failing environment lookup must not hide the legacy field.
+  const brokenStore = {
+    environments: { mainDirectory() { throw new Error('environment store unavailable') } },
+  }
+  assert.equal(
+    workspaceDirectory({ get: () => brokenStore }, { ...legacy, defaultEnvironmentId: 'env-legacy' }),
+    'G:\\work\\legacy',
+  )
+  // With neither source the caller must get '' and fall back to the log header.
+  assert.equal(workspaceDirectory({ get: () => ({}) }, { id: 'ws-no-path', title: 'No path' }), '')
+  assert.equal(workspaceDirectory({ get: () => ({}) }, undefined), '')
 })

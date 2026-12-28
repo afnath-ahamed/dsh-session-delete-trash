@@ -9,8 +9,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       # The package has no runtime dependencies, so there is nothing to cache
@@ -32,13 +32,13 @@ jobs:
     runs-on: ubuntu-latest
     needs: test
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       - name: Install DeepSeek Harness and the local plugin
         run: |
-          npm i -g @deepseek-ai/dsh@0.3.0-rc.4 pnpm
+          npm i -g @deepseek-ai/dsh@0.4.0-rc.1 pnpm
           export DSH_HOME="$RUNNER_TEMP/dsh-home"
           echo "DSH_HOME=$DSH_HOME" >> "$GITHUB_ENV"
           mkdir -p "$DSH_HOME"

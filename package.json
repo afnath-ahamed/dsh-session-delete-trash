@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-delete-trash",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Delete DeepSeek Harness sessions safely — recoverable trash, undo, and verified permanent delete.",
   "type": "module",
   "main": "src/index.js",
@@ -25,18 +25,16 @@
   },
   "engines": {
     "node": ">=24",
-    "dsh": ">=0.3.0-rc.4 <0.4.0-0"
+    "dsh": "^0.4.0-rc.1"
   },
   "files": [
     "src",
     "locale",
-    "docs/DETAIL.md",
-    "docs/DETAIL.zh.md",
-    "docs/preview.svg",
     "docs/TESTING.md",
     "icon.svg",
     "cordis.patch.yml",
     "README.md",
+    "README.zh-CN.md",
     "CHANGELOG.md",
     "CONTRIBUTING.md",
     "SECURITY.md",
