@@ -1,1 +1,0 @@
-![The trash page: a sidebar row opens a list of deleted sessions grouped by project, with child sessions indented under their root and Restore and Delete permanently actions on each family](preview.svg)

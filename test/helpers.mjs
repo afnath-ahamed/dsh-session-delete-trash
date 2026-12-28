@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { constants, zstdCompressSync } from 'node:zlib'
 import {
   PLUGIN_VERSION, createJournalStore, createSessionDeleteService, encodeSegment,
 } from '../src/index.js'
@@ -52,10 +53,11 @@ export async function addSession({
   parentSession,
   projectKey = '--C-proj-app--',
   extraFiles = [],
+  compressed = false,
 }) {
   const dir = join(home, 'sessions', projectKey, encodeSegment(id))
   await mkdir(dir, { recursive: true })
-  const logPath = join(dir, 'session.v4.jsonl')
+  const logPath = join(dir, compressed ? 'session.v4.jsonl.zstd' : 'session.v4.jsonl')
   const header = {
     type: 'session',
     version: 4,
@@ -67,7 +69,17 @@ export async function addSession({
     ...(parentSession === undefined ? {} : { parentSession }),
   }
   const body = JSON.stringify({ type: 'assistant/message', seq: 0, time: 1700000000001, data: { hello: 'world' } })
-  await writeFile(logPath, `${JSON.stringify(header)}\n${body}\n`, 'utf8')
+  if (compressed) {
+    // DSH's zstd container: one independently decodable, checksummed frame for
+    // the header line, followed by a frame for the event batch.
+    const options = { params: { [constants.ZSTD_c_checksumFlag]: 1 } }
+    await writeFile(logPath, Buffer.concat([
+      zstdCompressSync(Buffer.from(`${JSON.stringify(header)}\n`, 'utf8'), options),
+      zstdCompressSync(Buffer.from(`${body}\n`, 'utf8'), options),
+    ]))
+  } else {
+    await writeFile(logPath, `${JSON.stringify(header)}\n${body}\n`, 'utf8')
+  }
   await writeFile(join(dir, 'session.lock'), '', 'utf8')
   for (const name of extraFiles) {
     await writeFile(join(dir, name), `fixture ${name}`, 'utf8')
@@ -85,12 +97,19 @@ export async function addSession({
   }
 }
 
-/** A fake workspace entity that records detach/attach calls. */
+/**
+ * Main directory per fake workspace. DSH 0.4 no longer puts `path` on the
+ * Workspace entity; the registry's environment store serves it instead, so the
+ * fixture keeps the directory outside the entity too.
+ */
+const workspaceDirectories = new WeakMap()
+
+/** A fake DSH 0.4 workspace entity that records detach/attach calls. */
 export function makeWorkspace(id, sessionIds, path = 'C:\\proj\\app') {
   const calls = []
   const entity = {
     id,
-    path,
+    defaultEnvironmentId: `env-${id}`,
     title: id,
     sessionIds: [...sessionIds],
     calls,
@@ -104,8 +123,8 @@ export function makeWorkspace(id, sessionIds, path = 'C:\\proj\\app') {
       calls.push(['attach', sessionId])
     },
     getSessionHeaders() { return [] },
-    async status() { return 'ok' },
   }
+  workspaceDirectories.set(entity, path)
   return entity
 }
 
@@ -141,6 +160,14 @@ export function makeCtx({ snapshots = [], lives = [], activity = new Map(), work
   const registry = {
     list: () => workspaces,
     get: id => workspaces.find(workspace => workspace.id === id),
+    environments: {
+      mainDirectory(environmentId) {
+        const workspace = workspaces.find(entry => entry.defaultEnvironmentId === environmentId)
+        const directory = workspace === undefined ? undefined : workspaceDirectories.get(workspace)
+        if (directory === undefined) throw new Error(`unknown environment: ${environmentId}`)
+        return directory
+      },
+    },
   }
   const services = { sessionPersistence: persistence, sessions, workspaceRegistry: registry }
   const ctx = {

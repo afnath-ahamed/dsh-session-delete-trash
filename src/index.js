@@ -19,6 +19,7 @@ import { randomBytes } from 'node:crypto'
 import { appendFile, lstat, mkdir, open, readdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { zstdDecompressSync } from 'node:zlib'
 import manifest from '../package.json' with { type: 'json' }
 
 
@@ -36,20 +37,15 @@ import manifest from '../package.json' with { type: 'json' }
 /** HTTP status per public failure code. */
 const HTTP_STATUS = Object.freeze({
   'bad-request': 400,
-  'forbidden': 403,
   'not-found': 404,
   'live': 409,
   'family-protected': 409,
   'busy': 409,
-  'plan-mismatch': 409,
   'in-flight': 409,
-  'unsupported-store': 422,
   'unreadable': 422,
   'path-refused': 422,
-  'not-session-owned': 422,
   'not-materialized': 422,
   'activity-unavailable': 503,
-  'lease-held': 423,
   'io': 500,
   'internal': 500,
 })
@@ -57,27 +53,22 @@ const HTTP_STATUS = Object.freeze({
 /** Human-readable English defaults; the client may replace them per locale. */
 const MESSAGES = Object.freeze({
   'bad-request': 'The request is malformed.',
-  'forbidden': 'This request is not allowed from this origin.',
   'not-found': 'The session was not found.',
   'live': 'The session is still running; stop it before deleting.',
   'family-protected': 'A session in this subagent family is still running; nothing was deleted.',
   'busy': 'Another delete operation is already running.',
-  'plan-mismatch': 'The host would delete more sessions than you confirmed.',
   'in-flight': 'A session in this batch is already being processed.',
-  'unsupported-store': 'This session store does not expose a safe delete path.',
   'unreadable': 'The session log cannot be interpreted by this plugin.',
   'path-refused': 'The session path failed validation; nothing was deleted.',
-  'not-session-owned': 'The session directory holds unexpected entries; nothing was deleted.',
   'not-materialized': 'The session has no durable log yet; nothing was deleted.',
   'activity-unavailable': 'The host activity gate is unavailable, so deletion is refused.',
-  'lease-held': 'Another process holds this session open.',
   'io': 'A filesystem operation failed.',
   'internal': 'An internal error occurred.',
 })
 
 /** Codes for which retrying later can succeed. */
 const RETRYABLE_CODES = Object.freeze(new Set([
-  'live', 'family-protected', 'busy', 'plan-mismatch', 'in-flight', 'lease-held', 'io', 'internal',
+  'live', 'family-protected', 'busy', 'in-flight', 'io', 'internal',
 ]))
 
 /** A failure with a stable public code. */
@@ -439,6 +430,86 @@ async function readFirstLine(path, limit = 65536) {
   }
 }
 
+/** Little-endian Zstandard frame magic, as stored on disk. */
+const ZSTD_FRAME_MAGIC = 0xFD2FB528
+
+/** Upper bound on the prefix read to decode the header frame of a compressed log. */
+const ZSTD_HEADER_PREFIX_BYTES = 1024 * 1024
+
+/**
+ * Locate the end of the first structurally complete Zstandard frame.
+ *
+ * DSH's JSONL backend writes a concatenated-frame container: the session
+ * header is the first independently decodable frame and event batches follow.
+ * Walking the frame structure lets the header be decoded without inflating the
+ * whole event stream. Returns undefined for non-zstd input or an incomplete
+ * prefix; the caller then treats the header as unreadable.
+ * @param {Buffer} buffer - bytes read from the start of the stream.
+ * @returns {number | undefined} exclusive end of the first frame, or undefined.
+ */
+function firstZstdFrameEnd(buffer) {
+  if (buffer.length < 5) return undefined
+  if (buffer.readUInt32LE(0) !== ZSTD_FRAME_MAGIC) return undefined
+  let offset = 4
+  const descriptor = buffer.readUInt8(offset)
+  offset += 1
+  if ((descriptor & 0x18) !== 0) return undefined // reserved frame-header bits
+  const contentSizeFlag = descriptor >>> 6
+  const singleSegment = (descriptor & 0x20) !== 0
+  const checksum = (descriptor & 0x04) !== 0
+  const dictionaryFlag = descriptor & 0x03
+  const dictionaryBytes = dictionaryFlag === 3 ? 4 : dictionaryFlag
+  const contentSizeBytes = contentSizeFlag === 0
+    ? (singleSegment ? 1 : 0)
+    : 1 << contentSizeFlag
+  offset += (singleSegment ? 0 : 1) + dictionaryBytes + contentSizeBytes
+  if (offset > buffer.length) return undefined
+  for (;;) {
+    if (offset + 3 > buffer.length) return undefined
+    const blockHeader = buffer.readUIntLE(offset, 3)
+    offset += 3
+    const lastBlock = (blockHeader & 1) !== 0
+    const blockType = (blockHeader >>> 1) & 0x03
+    if (blockType === 0x03) return undefined // reserved block type
+    const payloadBytes = blockType === 0x01 ? 1 : blockHeader >>> 3
+    offset += payloadBytes
+    if (offset > buffer.length) return undefined
+    if (lastBlock) break
+  }
+  if (checksum) offset += 4
+  return offset <= buffer.length ? offset : undefined
+}
+
+/**
+ * Read the first line of a zstd-compressed session log.
+ *
+ * Only the first complete frame is decoded, so a large event stream costs the
+ * same as its header. Any structural or decoding failure returns undefined:
+ * the caller falls back to the lossy project directory, never to a guess.
+ * @param {string} path - compressed log path.
+ * @param {number} [limit] - maximum compressed prefix read.
+ * @returns {Promise<string | undefined>} the first line, or undefined.
+ */
+async function readCompressedFirstLine(path, limit = ZSTD_HEADER_PREFIX_BYTES) {
+  let handle
+  try {
+    handle = await open(path, 'r')
+    const buffer = Buffer.allocUnsafe(limit)
+    const { bytesRead } = await handle.read(buffer, 0, limit, 0)
+    if (bytesRead === 0) return undefined
+    const prefix = buffer.subarray(0, bytesRead)
+    const end = firstZstdFrameEnd(prefix)
+    if (end === undefined) return undefined
+    const text = zstdDecompressSync(prefix.subarray(0, end)).toString('utf8')
+    const newline = text.indexOf('\n')
+    return newline === -1 ? text : text.slice(0, newline)
+  } catch {
+    return undefined
+  } finally {
+    await handle?.close().catch(() => {})
+  }
+}
+
 
 // ---- former src/host/trash-family.js -------------------------------------------
 
@@ -504,8 +575,9 @@ function expandTrashFamilies(entries, selectedEntries) {
  * One JSON line per operation outcome. The trail is trimmed in place once it
  * grows past a bound: the file is rewritten with its most recent records, which
  * is acceptable because the audit exists for human review, not for compliance.
- * The bound is enforced by counting appends, so it can never be missed just
- * because a machine sees little traffic.
+ * The bound is enforced by a record count seeded from the file on the first
+ * append of each process and advanced on every later append, so a trail that
+ * grew large in earlier runs is trimmed as soon as this process writes to it.
  */
 
 
@@ -521,35 +593,55 @@ const MAX_RECORDS = 5000
 function createAuditLog({ dir, version, logger = console }) {
   const file = join(dir, 'audit.jsonl')
   /**
-   * Appends seen since this process started. A trail that already holds more
-   * than MAX_RECORDS is trimmed on the first append of a session because the
-   * counter cannot know how much history predates it.
+   * Records currently on disk, or undefined until the first append of this
+   * process reads the existing trail. Seeding from the file makes the bound
+   * hold across restarts; every append advances the count so the file is
+   * trimmed as soon as it exceeds MAX_RECORDS.
    */
-  let appended = 0
+  let records
+
+  /** Count the non-empty lines currently in the audit file; missing file = 0. */
+  async function countRecords() {
+    try {
+      const text = await readFile(file, 'utf8')
+      let count = 0
+      for (const line of text.split('\n')) {
+        if (line.trim().length > 0) count += 1
+      }
+      return count
+    } catch {
+      return 0
+    }
+  }
 
   async function trim() {
     let text
     try {
       text = await readFile(file, 'utf8')
     } catch {
+      records = 0
       return
     }
     const lines = text.split('\n').filter(line => line.trim().length > 0)
-    if (lines.length <= MAX_RECORDS) return
-    const kept = lines.slice(lines.length - MAX_RECORDS)
+    if (lines.length <= MAX_RECORDS) {
+      records = lines.length
+      return
+    }
+    const kept = lines.slice(-MAX_RECORDS)
     const temp = `${file}.${process.pid}.${Date.now()}.tmp`
     await writeFile(temp, `${kept.join('\n')}\n`, 'utf8')
     await rename(temp, file)
-    appended = 0
+    records = kept.length
   }
 
   async function append(record) {
     try {
       await mkdir(dir, { recursive: true })
+      if (records === undefined) records = await countRecords()
       const line = JSON.stringify({ at: Date.now(), pluginVersion: version, ...record })
       await appendFile(file, `${line}\n`, 'utf8')
-      appended += 1
-      if (appended > MAX_RECORDS) await trim()
+      records += 1
+      if (records > MAX_RECORDS) await trim()
     } catch (error) {
       logger.warn?.(`audit: append failed: ${String(error)}`)
     }
@@ -724,8 +816,6 @@ function createJournalStore({ dir, logger = console }) {
 /** Current on-disk schema version for the trash manifest. */
 const MANIFEST_SCHEMA_VERSION = 1
 
-/** Counter keeping temporary filenames unique within one millisecond. */
-
 function emptyManifest() {
   return { schemaVersion: MANIFEST_SCHEMA_VERSION, entries: [] }
 }
@@ -745,6 +835,12 @@ function createTrashStore({ dir, logger = console }) {
    * disk is known to be identical. A missing or unreadable manifest clears it.
    */
   let manifestTextOnDisk
+  /**
+   * Whether the manifest on disk needs reconciling to rewrite it: the last read
+   * had to drop malformed rows, or the file was missing or unreadable. Baseline
+   * rewrote in those cases, so a corrupt manifest still heals on the next list.
+   */
+  let manifestNeedsRewrite = false
 
   /** Run one manifest mutation exclusively. */
   function exclusive(run) {
@@ -762,14 +858,20 @@ function createTrashStore({ dir, logger = console }) {
       }
       // Trust this text only because it came from disk on this call.
       manifestTextOnDisk = text
+      const valid = parsed.entries.filter(entry => isEntryId(entry?.entryId) && isSessionId(entry?.sessionId))
+      manifestNeedsRewrite = valid.length !== parsed.entries.length
       return {
         schemaVersion: Number.isSafeInteger(parsed.schemaVersion) ? parsed.schemaVersion : 1,
-        entries: parsed.entries.filter(entry => isEntryId(entry?.entryId) && isSessionId(entry?.sessionId)),
+        entries: valid,
       }
     } catch (error) {
       // Missing, unreadable, or malformed: the cached text is no longer known to
       // match the disk, so the next write must go through.
       manifestTextOnDisk = undefined
+      // A missing or corrupt manifest was repaired with a clean write by every
+      // reconcile before the no-op skip existed. Keep that: the next reconcile
+      // (or mutation) writes a valid manifest instead of leaving the bad file.
+      manifestNeedsRewrite = true
       if (error !== null && typeof error === 'object' && error.code === 'ENOENT') return emptyManifest()
       logger.warn?.(`trash: unreadable manifest, starting empty: ${String(error)}`)
       return emptyManifest()
@@ -786,6 +888,7 @@ function createTrashStore({ dir, logger = console }) {
     await mkdir(entriesRoot, { recursive: true })
     await writeAtomic(manifestPath, text)
     manifestTextOnDisk = text
+    manifestNeedsRewrite = false
   }
 
   /**
@@ -898,7 +1001,12 @@ function createTrashStore({ dir, logger = console }) {
         }
       }
       const entries = [...kept, ...adopted].sort((left, right) => right.deletedAt - left.deletedAt)
-      await writeManifest({ schemaVersion: MANIFEST_SCHEMA_VERSION, entries })
+      // Only a reconcile that changed something needs to write. The common quiet
+      // list used to stringify the whole manifest just to learn the text was
+      // identical; the counts say whether rows changed, and the flag covers a
+      // last read that was malformed, missing, or unreadable and must be healed.
+      const changed = adopted.length > 0 || kept.length !== manifest.entries.length || manifestNeedsRewrite
+      if (changed) await writeManifest({ schemaVersion: MANIFEST_SCHEMA_VERSION, entries })
       return entries
     })
   }
@@ -998,6 +1106,39 @@ function workspaceById(ctx, workspaceId) {
   const registry = registryOf(ctx)
   if (registry === undefined || typeof registry.get !== 'function') return undefined
   return registry.get(workspaceId)
+}
+
+/**
+ * The main directory of a workspace, across DSH releases.
+ *
+ * DSH 0.4 moved a workspace's directory into its default environment:
+ * `workspace.path` is gone and `registry.environments.mainDirectory(id)` is
+ * authoritative. Earlier releases expose `workspace.path` directly. Read the
+ * current API first and keep the field as a fallback for older hosts or a
+ * registry whose environment store is unavailable.
+ * @param {object} ctx - plugin context.
+ * @param {object | undefined} workspace - the workspace entity.
+ * @returns {string} the main directory, or '' when it cannot be resolved.
+ */
+function workspaceDirectory(ctx, workspace) {
+  if (workspace === undefined || workspace === null) return ''
+  let registry
+  try {
+    registry = registryOf(ctx)
+  } catch {
+    registry = undefined
+  }
+  const environments = registry?.environments
+  if (typeof environments?.mainDirectory === 'function'
+    && typeof workspace.defaultEnvironmentId === 'string' && workspace.defaultEnvironmentId !== '') {
+    try {
+      const directory = environments.mainDirectory(workspace.defaultEnvironmentId)
+      if (typeof directory === 'string' && directory !== '') return directory
+    } catch {
+      // An environment lookup failure falls back to the legacy directory field.
+    }
+  }
+  return typeof workspace.path === 'string' ? workspace.path : ''
 }
 
 /**
@@ -1279,7 +1420,7 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
       return undefined
     }
     const logName = names.find(name => SESSION_LOG_FILE.test(name))
-    if (logName === undefined || logName.endsWith('.zstd')) return undefined
+    if (logName === undefined) return undefined
     const path = join(directory, logName)
     let stats
     try {
@@ -1290,16 +1431,17 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
     // One listing read per entry per process lifetime: listTrash asked for the
     // same header twice per row (reconcile adoption, then project resolution).
     // Keyed on size+mtime so a recycled entry id cannot serve a stale header.
+    // A header that could not be read is cached too: `has` distinguishes that
+    // negative result from a miss, so an unreadable log costs one parse.
     const key = `${path}|${stats.size}|${stats.mtimeMs}`
-    const cached = headerCache.get(key)
-    if (cached !== undefined) return cached
+    if (headerCache.has(key)) return headerCache.get(key)
     const header = await parseHeaderLine(path)
     headerCache.set(key, header)
     return header
   }
 
   async function parseHeaderLine(path) {
-    const line = await readFirstLine(path)
+    const line = path.endsWith('.zstd') ? await readCompressedFirstLine(path) : await readFirstLine(path)
     if (line === undefined || line === '') return undefined
     try {
       const parsed = JSON.parse(line)
@@ -1324,7 +1466,7 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
         // A registry read failure falls back to the session header below.
       }
     }
-    let path = typeof workspace?.path === 'string' ? workspace.path : ''
+    let path = workspaceDirectory(ctx, workspace)
     const title = typeof workspace?.title === 'string' && workspace.title.trim() !== '' ? workspace.title : ''
     if (path === '') {
       const header = await readHeaderFromEntry(entry.entryId)
@@ -2007,9 +2149,8 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
   async function listTrash() {
     return withLock(async () => {
       const entries = await trash.reconcile({ readHeader: readHeaderFromEntry })
-      // Resolve every project lookup first, then build the rows: one Promise.all
-      // over the entries avoids allocating a closure per row, and keeps the
-      // project I/O from interleaving with the reconcile lock.
+      // Resolve every project lookup first, then build the rows: awaiting them
+      // one by one would serialize independent registry reads and header reads.
       const projects = await Promise.all(entries.map(entry => projectInfoForEntry(entry)))
       return entries.map((entry, index) => ({
         entryId: entry.entryId,
@@ -2314,12 +2455,13 @@ export {
   resolveHome,
   SESSION_LOG_FILE, sessionsRoot, isInside, resolveSessionDirectory, pathExists,
   directoryStats, hasSessionLog, readFirstLine,
+  ZSTD_FRAME_MAGIC, ZSTD_HEADER_PREFIX_BYTES, firstZstdFrameEnd, readCompressedFirstLine,
   expandTrashFamilies,
-  createAuditLog,
+  MAX_RECORDS, createAuditLog,
   JOURNAL_SCHEMA_VERSION, createJournalStore,
   MANIFEST_SCHEMA_VERSION, createTrashStore,
   serviceOf, persistenceOf, sessionsOf, registryOf, sessionActivity, workspaceOf,
-  workspaceById, closeWriteHandle, evictSession, reopenWriteHandle, emitRemoved, emitAdded,
+  workspaceById, workspaceDirectory, closeWriteHandle, evictSession, reopenWriteHandle, emitRemoved, emitAdded,
   PLUGIN_DIR_NAME, moveDirectoryWithRetry, createSessionDeleteService,
   API_PREFIX, createHandlers, registerRoutes,
 }

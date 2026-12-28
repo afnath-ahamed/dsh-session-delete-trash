@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createTrashStore } from '../../src/index.js'
@@ -81,4 +81,45 @@ test('removeMany removes a large batch in one call and leaves no stale rows', as
   const rows = await store.list()
   assert.deepEqual(rows.map(row => row.entryId), [keep], 'only the unlisted entry survives the batch')
   assert.equal(JSON.parse(await readFile(store.manifestPath, 'utf8')).entries.length, 1)
+})
+
+test('reconcile cleans malformed rows and leaves an already-clean manifest untouched', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-sdt-clean-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const store = createTrashStore({ dir, logger: silent })
+  await mkdir(store.entryDir('tr_clean_0001'), { recursive: true })
+  const row = entry('tr_clean_0001', 's-clean')
+  await writeFile(store.manifestPath, JSON.stringify({
+    schemaVersion: 1,
+    entries: [row, { entryId: 'not-an-entry-id', sessionId: 's-bad' }, null],
+  }, null, 2))
+
+  const rows = await store.reconcile({})
+  assert.deepEqual(rows.map(item => item.entryId), ['tr_clean_0001'])
+  const cleaned = JSON.parse(await readFile(store.manifestPath, 'utf8'))
+  assert.deepEqual(cleaned.entries.map(item => item.entryId), ['tr_clean_0001'], 'malformed rows are dropped on disk')
+
+  // A quiet poll must not rewrite (or even re-stringify) a clean manifest.
+  const before = (await stat(store.manifestPath)).mtimeMs
+  await new Promise(resolve => setTimeout(resolve, 25))
+  await store.reconcile({})
+  assert.equal((await stat(store.manifestPath)).mtimeMs, before, 'an unchanged manifest is not rewritten')
+})
+
+test('reconcile heals a corrupt manifest and recreates a missing one', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-sdt-heal-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const store = createTrashStore({ dir, logger: silent })
+  await mkdir(store.entriesRoot, { recursive: true })
+  const readManifest = async () => JSON.parse(await readFile(store.manifestPath, 'utf8'))
+
+  // A corrupt manifest must not be left corrupt forever just because the
+  // in-memory view is empty: the first reconcile writes a clean manifest again.
+  await writeFile(store.manifestPath, '{ not json')
+  assert.deepEqual(await store.reconcile({}), [])
+  assert.deepEqual((await readManifest()).entries, [], 'corrupt manifest is replaced with a clean one')
+
+  await rm(store.manifestPath)
+  assert.deepEqual(await store.reconcile({}), [], 'a missing manifest still lists as empty')
+  assert.deepEqual((await readManifest()).entries, [], 'a missing manifest is recreated by reconcile')
 })

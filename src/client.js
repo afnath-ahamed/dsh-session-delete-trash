@@ -18,7 +18,7 @@ window.__ModuleLoader__.load({
       '.sesdel-trash-overlay{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;}',
       '.sesdel-trash-modal{min-width:360px;max-width:560px;max-height:80vh;overflow:auto;background:var(--dsw-alias-button-elevated-fill,#fff);color:var(--dsw-alias-label-primary,#1a1a1a);border:1px solid var(--dsw-alias-border-l,rgba(0,0,0,.08));border-radius:12px;padding:20px;box-shadow:0 12px 40px rgba(0,0,0,.28);}',
       '.sesdel-trash-mount{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;height:100%;}',
-      '.sesdel-trash-page{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;height:100%;overflow-y:auto;box-sizing:border-box;padding:20px 24px 72px;color:var(--dsw-alias-label-primary,#1a1a1a);}',
+      '.sesdel-trash-page{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;height:100%;overflow-y:auto;box-sizing:border-box;padding:20px 24px 72px;color:var(--dsw-alias-label-primary,#1a1a1a);container-type:inline-size;container-name:sesdel-trash;}',
       '.sesdel-trash-pagehead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 14px;}',
       '.sesdel-trash-pagehead .sesdel-trash-title{flex:1 1 auto;min-width:0;margin:0;font-size:17px;line-height:24px;}',
       '.sesdel-trash-pageactions{display:flex;align-items:center;gap:8px;flex:0 0 auto;margin-left:auto;}',
@@ -49,6 +49,7 @@ window.__ModuleLoader__.load({
       '.sesdel-trash-row-info{flex:1 1 180px;min-width:0;font-size:12px;line-height:17px;}',
       '.sesdel-trash-row-title{flex:1 1 auto;min-width:0;font-weight:600;font-size:13px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
       '.sesdel-trash-row-meta{line-height:16px;color:var(--dsw-alias-label-secondary,#666);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}',
+      '.sesdel-trash-unreadable{font-size:11px;line-height:16px;margin-top:2px;color:var(--dsw-alias-label-secondary,#888);}',
       '.sesdel-trash-idline,.sesdel-trash-child-id{display:flex;align-items:baseline;gap:6px;min-width:0;font-size:9px;line-height:14px;}',
       '.sesdel-trash-idline{padding:9px 12px 10px 56px;border-top:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.22));line-height:16px;}',
       '.sesdel-trash-child-id{margin-left:17px;}',
@@ -56,6 +57,13 @@ window.__ModuleLoader__.load({
       '.sesdel-trash-idline-value,.sesdel-trash-child-id-value{flex:1 1 auto;min-width:0;font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;font-size:10px;letter-spacing:.02em;color:var(--dsw-alias-label-secondary,#aaa);white-space:normal;overflow-wrap:anywhere;}',
       '.sesdel-trash-row-actions{display:grid;grid-template-columns:max-content max-content;justify-content:end;gap:6px;flex:0 0 auto;margin-left:auto;}',
       '.sesdel-trash-row-actions .sesdel-trash-btn{box-sizing:border-box;min-width:88px;width:auto;padding:0 14px;white-space:nowrap;}',
+      /* Narrow panels: actions stay in the text column instead of wrapping right. */
+      '@container sesdel-trash (max-width:520px){',
+      '.sesdel-trash-row{display:grid;grid-template-columns:32px minmax(0,1fr);align-items:start;gap:8px 12px;}',
+      '.sesdel-trash-row-icon{grid-column:1;grid-row:1;}',
+      '.sesdel-trash-row-info{grid-column:2;grid-row:1;}',
+      '.sesdel-trash-row-actions{grid-column:2;grid-row:2;display:flex;flex-wrap:wrap;justify-content:flex-start;gap:6px 8px;margin-left:0;min-width:0;}',
+      '}',
       '.sesdel-trash-titleline{display:flex;align-items:baseline;gap:8px;min-width:0;}',
       '.sesdel-trash-family-count{flex:0 0 var(--sesdel-tag-w);width:var(--sesdel-tag-w);box-sizing:border-box;min-width:0;height:16px;padding:0 7px;border-radius:999px;font-size:9px;line-height:16px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--dsw-alias-state-warn-tertiary,rgba(245,158,11,.14));color:var(--dsw-alias-state-warn-primary,#f59e0b);}',
       '.sesdel-trash-children{display:flex;flex-direction:column;gap:8px;padding:7px 12px 9px 56px;border-top:1px solid var(--dsw-alias-border-l1,rgba(128,128,128,.22));}',
@@ -115,6 +123,17 @@ window.__ModuleLoader__.load({
 
     const LOCALE_NS = 'dshSessionDeleteTrash'
 
+    // The trash page is a read-only view of durable host state, and sessions can
+    // leave the list from anywhere — this plugin's own menu, another plugin, a
+    // second window, or the CLI. The host announces `api-session/removed` inside
+    // its own process, which never reaches a browser listener, so the page stays
+    // correct by re-reading on a timer instead of trusting one mount-time read.
+    const TRASH_POLL_MS = 3000
+    /** Tries for a user action when a background read briefly holds the host lock. */
+    const BUSY_RETRY_ATTEMPTS = 3
+    /** First busy wait; each later attempt waits this many times longer. */
+    const BUSY_RETRY_BACKOFF_MS = 200
+
     const DICT = {
       en: {
         menuDelete: 'Move session to trash…',
@@ -156,8 +175,7 @@ window.__ModuleLoader__.load({
         clearFilters: 'Clear filters',
         noResultsTitle: 'No matching sessions',
         noResultsBody: 'Try a different search or filter.',
-        restore: 'Restore', restoreAll: 'Restore all', deleteForever: 'Delete permanently', emptyTrash: 'Empty trash…',
-        restoreBody: 'Restore this session to its original project?',
+        restore: 'Restore', restoreAll: 'Restore all', cannotRestore: 'Cannot restore', deleteForever: 'Delete permanently', emptyTrash: 'Empty trash…',
         purgeTitle: 'Delete permanently',
         purgeBody: title => `Permanently delete “${title}” from the trash?\n\nThis cannot be undone.`,
         purgeFamilyBody: (title, n) => `Permanently delete “${title}” and its ${n} subagent ${n === 1 ? 'session' : 'sessions'} from the trash?\n\nThis cannot be undone.`,
@@ -171,6 +189,7 @@ window.__ModuleLoader__.load({
         errPath: 'The session path failed validation; nothing was deleted.',
         errNotMaterialized: 'This session has no durable log yet; nothing was deleted.',
         errActivity: 'The host activity check is unavailable, so deletion is refused.',
+        errUnreadable: 'This trash entry was recovered without its original path and cannot be restored automatically.',
         errIo: 'A filesystem operation failed.',
         errUnknown: 'The operation failed.',
       },
@@ -214,8 +233,7 @@ window.__ModuleLoader__.load({
         clearFilters: '清除筛选',
         noResultsTitle: '没有匹配的会话',
         noResultsBody: '请尝试其他搜索词或筛选项。',
-        restore: '恢复', restoreAll: '全部恢复', deleteForever: '彻底删除', emptyTrash: '清空回收站…',
-        restoreBody: '把这个会话恢复到原来的项目？',
+        restore: '恢复', restoreAll: '全部恢复', cannotRestore: '无法恢复', deleteForever: '彻底删除', emptyTrash: '清空回收站…',
         purgeTitle: '彻底删除',
         purgeBody: title => `从回收站永久删除“${title}”？\n\n此操作无法撤销。`,
         purgeFamilyBody: (title, n) => `永久删除“${title}”及其 ${n} 个子代理会话？\n\n此操作无法撤销。`,
@@ -229,6 +247,7 @@ window.__ModuleLoader__.load({
         errPath: '会话路径未通过校验；没有删除任何内容。',
         errNotMaterialized: '该会话还没有落盘日志；没有删除任何内容。',
         errActivity: '宿主的活动检查不可用，因此拒绝删除。',
+        errUnreadable: '该回收站条目是在缺少原始路径的情况下恢复的，无法自动还原。',
         errIo: '文件系统操作失败。',
         errUnknown: '操作失败。',
       },
@@ -243,6 +262,7 @@ window.__ModuleLoader__.load({
       'path-refused': 'errPath',
       'not-materialized': 'errNotMaterialized',
       'activity-unavailable': 'errActivity',
+      'unreadable': 'errUnreadable',
       io: 'errIo',
     }
 
@@ -330,14 +350,6 @@ window.__ModuleLoader__.load({
         return
       }
 
-      let lang = 'en'
-      try {
-        const locale = readService(ctx, 'locale')
-        const snap = locale !== undefined && locale !== null && typeof locale.getLocale === 'function' ? locale.getLocale() : undefined
-        const id = typeof snap === 'string' ? snap : (snap !== null && snap !== undefined && typeof snap.id === 'string' ? snap.id : '')
-        if (id.toLowerCase().indexOf('zh') === 0) lang = 'zh'
-      } catch { /* default to English */ }
-      const L = DICT[lang] || DICT.en
       // The slot framework hands every registered entry a `t` bound to the
       // namespace the registration names, so that namespace has to exist for
       // the trash page's own texts. The dictionaries stay here in the bundle;
@@ -345,6 +357,50 @@ window.__ModuleLoader__.load({
       const localeService = readService(ctx, 'locale')
       const hasLocaleService = localeService !== undefined && localeService !== null
         && typeof localeService.register === 'function'
+
+      /**
+       * Read the active language from the live locale service. DSH's snapshot
+       * carries it in `active`; an older/simple host may hand back a string or
+       * an object with `id`. Nothing is cached: the user can switch language
+       * while the plugin is mounted.
+       * @param {unknown} value - snapshot, id string, or nothing.
+       * @returns {string} the active locale id, or '' when unavailable.
+       */
+      function localeIdFrom(value) {
+        if (typeof value === 'string') return value
+        if (value !== null && value !== undefined && typeof value === 'object') {
+          if (typeof value.active === 'string') return value.active
+          if (typeof value.id === 'string') return value.id
+        }
+        return ''
+      }
+
+      /** @returns {string} the host's active locale id, or '' when unreadable. */
+      function activeLocaleId() {
+        if (localeService === undefined || localeService === null) return ''
+        try {
+          if (typeof localeService.getLocale === 'function') {
+            const id = localeIdFrom(localeService.getLocale())
+            if (id !== '') return id
+          }
+        } catch { /* fall through to the snapshot accessor */ }
+        try {
+          return typeof localeService.getSnapshot === 'function' ? localeIdFrom(localeService.getSnapshot()) : ''
+        } catch {
+          return ''
+        }
+      }
+
+      /**
+       * The bundled dictionary for one locale id. Only the two baseline locales
+       * ship; every other active language follows the same English fallback the
+       * registered flat dictionaries use.
+       * @param {string} localeId - active locale id.
+       * @returns {object} the matching dictionary.
+       */
+      function dictionaryFor(localeId) {
+        return String(localeId).toLowerCase().indexOf('zh') === 0 ? DICT.zh : DICT.en
+      }
       // The registry stores dictionary values verbatim and `translate` hands
       // them straight back, so a non-string entry escapes as a non-string and
       // breaks every caller that treats a translation as text. Count-aware
@@ -372,6 +428,11 @@ window.__ModuleLoader__.load({
         const params = args.length === 0
           ? undefined
           : Object.fromEntries(args.map((value, index) => [String(index), String(value)]))
+        // Resolve the active dictionary at call time. The bound translator
+        // follows a live language switch for plain strings; count-aware copy
+        // carries its own wording function and must use the same language, not
+        // the one that happened to be active when the plugin loaded.
+        const L = dictionaryFor(activeLocaleId())
         const value = L[key] !== undefined ? L[key] : DICT.en[key]
         // Count-aware copy carries its own per-locale wording, which a flat
         // registry string cannot express; it resolves locally.
@@ -409,12 +470,26 @@ window.__ModuleLoader__.load({
           'M8 6.2v3.9',
           'M6.4 8.7 8 10.3l1.6-1.6',
         ],
+        /* Sidebar panel row: a plain bin names the destination page. */
         trashPanel: [
-          'M1.6 5h6.8',
-          'M4 5V3.7h2V5',
-          'M2.6 5l.4 6.4c.04.55.5 1 1.05 1h1.9c.55 0 1.01-.45 1.05-1L7.4 5',
-          'M12 12.6V6.3',
-          'M9.9 8.4 12 6.3l2.1 2.1',
+          'M2.4 4.4h11.2',
+          'M5.9 4.4V3.2A1.2 1.2 0 0 1 7.1 2h1.8a1.2 1.2 0 0 1 1.2 1.2v1.2',
+          'M3.55 4.4l.62 8.3a1.33 1.33 0 0 0 1.33 1.23h5a1.33 1.33 0 0 0 1.33-1.23l.62-8.3',
+          'M6.55 7.1v3.9',
+          'M9.45 7.1v3.9',
+        ],
+        /* One trashed session row: a chat bubble for the session itself. */
+        trashRow: [
+          'M3.2 2.4h9.6a1.65 1.65 0 0 1 1.65 1.65v5.7a1.65 1.65 0 0 1-1.65 1.65H7.65L4.75 13.9v-2.5H3.2a1.65 1.65 0 0 1-1.65-1.65v-5.7A1.65 1.65 0 0 1 3.2 2.4z',
+          'M4.7 6h6.6',
+          'M4.7 8.5h4.3',
+        ],
+        /* Empty trash: an open bin with its lid lifted off. */
+        trashEmpty: [
+          'M2.6 2.7h10.8',
+          'M6 2.7V1.85a.85.85 0 0 1 .85-.85h2.3a.85.85 0 0 1 .85.85V2.7',
+          'M3.1 6.1c0 1.05 2.2 1.75 4.9 1.75s4.9-.7 4.9-1.75',
+          'M3.1 6.1l.7 6.35A1.3 1.3 0 0 0 5.1 13.6h5.8a1.3 1.3 0 0 0 1.3-1.15l.7-6.35',
         ],
         project: [
           'M1.75 4.83c0-.6.48-1.08 1.08-1.08h3.08l1.28 1.5h6.98c.6 0 1.08.48 1.08 1.08v5.84c0 .6-.48 1.08-1.08 1.08H2.83c-.6 0-1.08-.48-1.08-1.08z',
@@ -505,6 +580,18 @@ window.__ModuleLoader__.load({
         return { ok: false, code: 'network', message: t('errNetwork') }
       }
 
+      async function callApiWithRetry(name, body, attempts = BUSY_RETRY_ATTEMPTS) {
+        let res = await callApi(name, body)
+        // A background poll (this tab or another window) can briefly hold the
+        // host lock. A user action retries shortly instead of surfacing a busy
+        // error the user did not cause; a real long operation still reports busy.
+        for (let attempt = 1; attempt < attempts && res && res.code === 'busy'; attempt += 1) {
+          await new Promise(resolve => setTimeout(resolve, BUSY_RETRY_BACKOFF_MS * attempt))
+          res = await callApi(name, body)
+        }
+        return res
+      }
+
       function messageFor(res) {
         if (res === null || res === undefined) return t('errNetwork')
         const key = ERROR_KEYS[res.code]
@@ -516,6 +603,27 @@ window.__ModuleLoader__.load({
 
       let currentClose = null
       let trashCache = null
+
+      // Whether two listings would paint identically: every field the rows and
+      // section headers display, in order. A poll that matches the last paint is
+      // skipped entirely; a renamed project or changed title still repaints.
+      // Comparing fields allocates nothing, unlike hashing the whole payload.
+      function sameTrashListing(previous, next) {
+        if (!Array.isArray(previous) || !Array.isArray(next) || previous.length !== next.length) return false
+        for (let index = 0; index < previous.length; index += 1) {
+          const left = previous[index]
+          const right = next[index]
+          if (left === right) continue
+          if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object') return false
+          if (left.entryId !== right.entryId || left.sessionId !== right.sessionId || left.title !== right.title
+            || left.deletedAt !== right.deletedAt || left.sizeBytes !== right.sizeBytes
+            || (left.parentSessionId ?? null) !== (right.parentSessionId ?? null)
+            || (left.unreadable === true) !== (right.unreadable === true)
+            || left.projectKey !== right.projectKey || left.projectName !== right.projectName
+            || left.projectPath !== right.projectPath) return false
+        }
+        return true
+      }
 
       function openModal(cfg) {
         if (currentClose !== null) {
@@ -736,7 +844,7 @@ window.__ModuleLoader__.load({
             modal.setButtons([{ label: t('working'), disabled: true }])
             modal.setError('')
             const operationId = newOperationId()
-            const res = await callApi('delete', { sessionId: target.sessionId, operationId, title })
+            const res = await callApiWithRetry('delete', { sessionId: target.sessionId, operationId, title })
             busy = false
             if (!res.ok) {
               modal.setError(messageFor(res))
@@ -757,7 +865,7 @@ window.__ModuleLoader__.load({
                 onClick: async () => {
                   modal.setButtons([{ label: t('working'), disabled: true }])
                   modal.setError('')
-                  const undone = await callApi('undo', { operationId: res.operationId })
+                  const undone = await callApiWithRetry('undo', { operationId: res.operationId })
                   if (!undone.ok) {
                     modal.setError(messageFor(undone))
                     modal.setButtons([{ label: t('close'), onClick: () => modal.close(), focus: true }])
@@ -816,35 +924,45 @@ window.__ModuleLoader__.load({
           }
           return out
         }
-        return roots.map(root => {
+        const covered = new Set()
+        const makeGroup = root => {
           const members = collect(root, 0, new Set())
+          for (const item of members) covered.add(item.entry.entryId)
           return {
             root,
             children: members.slice(1),
             totalBytes: members.reduce((sum, item) => sum + (Number(item.entry.sizeBytes) || 0), 0),
             totalSessions: members.length,
+            // Resolved once per listing; matching and section building reuse it.
+            project: projectOf(root),
           }
-        }).sort((a, b) => (b.root.deletedAt || 0) - (a.root.deletedAt || 0))
+        }
+        const groups = roots.map(makeGroup)
+        // A parent cycle has no root, which would otherwise hide every entry in
+        // it from the list. Adopt the first uncovered entry as the cycle's root.
+        for (const entry of entries) {
+          if (!covered.has(entry.entryId)) groups.push(makeGroup(entry))
+        }
+        return groups.sort((a, b) => (b.root.deletedAt || 0) - (a.root.deletedAt || 0))
       }
 
-      function trashMatches(group, state, now) {
-        const query = state.query.trim().toLowerCase()
-        if (query !== '') {
-          const members = [group.root, ...group.children.map(item => item.entry)]
-          const project = projectOf(group.root)
-          const hit = members.some(entry => String(entry.title || '').toLowerCase().includes(query)
-            || String(entry.sessionId || '').toLowerCase().includes(query))
-            || project.name.toLowerCase().includes(query) || project.path.toLowerCase().includes(query)
-          if (!hit) return false
+      // Lower-cased, query-ready text for one group. Built only while a search
+      // is active, once per listing instead of once per keystroke.
+      function trashSearchFields(group) {
+        const fields = [group.project.name.toLowerCase(), group.project.path.toLowerCase()]
+        fields.push(String(group.root.title || '').toLowerCase(), String(group.root.sessionId || '').toLowerCase())
+        for (const item of group.children) {
+          fields.push(String(item.entry.title || '').toLowerCase(), String(item.entry.sessionId || '').toLowerCase())
         }
+        return fields
+      }
+
+      function trashMatches(group, filter, query, fields, now, todayStart) {
+        if (query !== '' && !fields.some(field => field.includes(query))) return false
         const deletedAt = Number(group.root.deletedAt) || 0
         const size = Number(group.totalBytes) || 0
-        switch (state.filter) {
-          case 'today': {
-            const start = new Date(now)
-            start.setHours(0, 0, 0, 0)
-            return deletedAt >= start.getTime()
-          }
+        switch (filter) {
+          case 'today': return deletedAt >= todayStart
           case '7d': return deletedAt >= now - 7 * 86400000
           case '30d': return deletedAt < now - 30 * 86400000
           case 'large': return size >= 1024 * 1024
@@ -876,7 +994,7 @@ window.__ModuleLoader__.load({
       function buildProjectSections(groups, mode) {
         const byProject = new Map()
         for (const group of groups) {
-          const project = projectOf(group.root)
+          const project = group.project
           let section = byProject.get(project.key)
           if (section === undefined) {
             section = { ...project, groups: [], totalSessions: 0, totalBytes: 0, latest: 0, earliest: Infinity }
@@ -908,7 +1026,7 @@ window.__ModuleLoader__.load({
         empty.className = 'sesdel-trash-empty'
         const emptyIcon = document.createElement('div')
         emptyIcon.className = 'sesdel-trash-empty-icon'
-        emptyIcon.appendChild(domGlyph(ICONS.trashPanel))
+        emptyIcon.appendChild(domGlyph(ICONS.trashEmpty))
         const emptyTitle = document.createElement('div')
         emptyTitle.className = 'sesdel-trash-empty-title'
         emptyTitle.textContent = t('trashEmptyTitle')
@@ -929,6 +1047,18 @@ window.__ModuleLoader__.load({
         clearBody()
         const state = { query: '', filter: 'all', sort: 'newest' }
         let entries = []
+        // Grouping is the expensive part of a render and depends only on the
+        // listing, not on search/filter/sort. Built once per refresh and reused
+        // until the next listing arrives.
+        let groupsCache = null
+        let searchIndex = null
+        function grouped() {
+          if (groupsCache === null) {
+            groupsCache = buildTrashGroups(entries)
+            searchIndex = null
+          }
+          return groupsCache
+        }
 
         const summary = document.createElement('div')
         summary.className = 'sesdel-trash-summary'
@@ -1021,7 +1151,7 @@ window.__ModuleLoader__.load({
             title: t('purgeTitle'),
             body: t('purgeAllBody'),
             confirmLabel: t('emptyTrash'),
-            run: () => callApi('purge', { all: true }),
+            run: () => callApiWithRetry('purge', { all: true }),
             onSuccess: finishPurge,
           })
         })
@@ -1030,6 +1160,7 @@ window.__ModuleLoader__.load({
         function buildFamilyCard(group) {
           const entry = group.root
           const hasChildren = group.children.length > 0
+          const unreadable = entry.unreadable === true
           const rootTitle = entryText(entry.title) !== '' ? entryText(entry.title) : entryText(entry.sessionId)
           const rootDisplayTitle = sameSessionIdentifier(rootTitle, entry.sessionId) ? t('untitledSession') : rootTitle
           const family = document.createElement('div')
@@ -1038,7 +1169,7 @@ window.__ModuleLoader__.load({
           row.className = 'sesdel-trash-row'
           const iconTile = document.createElement('div')
           iconTile.className = 'sesdel-trash-row-icon'
-          iconTile.appendChild(domGlyph(ICONS.trashPanel))
+          iconTile.appendChild(domGlyph(ICONS.trashRow))
           const info = document.createElement('div')
           info.className = 'sesdel-trash-row-info'
           const titleLine = document.createElement('div')
@@ -1059,24 +1190,41 @@ window.__ModuleLoader__.load({
           meta.textContent = t('trashMeta', formatDate(entry.deletedAt), formatBytes(group.totalBytes))
           info.appendChild(titleLine)
           info.appendChild(meta)
+          if (unreadable) {
+            const note = document.createElement('div')
+            note.className = 'sesdel-trash-unreadable'
+            note.setAttribute('role', 'note')
+            note.textContent = t('errUnreadable')
+            info.appendChild(note)
+          }
           const actions = document.createElement('div')
           actions.className = 'sesdel-trash-row-actions'
 
           const restoreButton = document.createElement('button')
           restoreButton.type = 'button'
           restoreButton.className = 'sesdel-trash-btn sesdel-trash-btn-primary'
-          restoreButton.textContent = hasChildren ? t('restoreAll') : t('restore')
-          restoreButton.addEventListener('click', async () => {
+          restoreButton.textContent = unreadable
+            ? t('cannotRestore')
+            : hasChildren ? t('restoreAll') : t('restore')
+          if (unreadable) {
+            // The host cannot rebuild the original directory without its
+            // recorded path; say so on the row instead of failing after a
+            // click. Permanent delete stays available.
             restoreButton.disabled = true
-            const restored = await callApi('restore', { entryIds: [entry.entryId] })
-            if (!restored.ok) {
-              restoreButton.disabled = false
-              host.setError(messageFor(restored))
-              return
-            }
-            host.setError('')
-            await refresh()
-          })
+            restoreButton.title = t('errUnreadable')
+          } else {
+            restoreButton.addEventListener('click', async () => {
+              restoreButton.disabled = true
+              const restored = await callApiWithRetry('restore', { entryIds: [entry.entryId] })
+              if (!restored.ok) {
+                restoreButton.disabled = false
+                host.setError(messageFor(restored))
+                return
+              }
+              host.setError('')
+              await refresh()
+            })
+          }
           actions.appendChild(restoreButton)
 
           const purgeButton = document.createElement('button')
@@ -1088,7 +1236,7 @@ window.__ModuleLoader__.load({
               title: t('purgeTitle'),
               body: hasChildren ? t('purgeFamilyBody', rootTitle, group.children.length) : t('purgeBody', rootTitle),
               confirmLabel: t('deleteForever'),
-              run: () => callApi('purge', { entryIds: [entry.entryId] }),
+              run: () => callApiWithRetry('purge', { entryIds: [entry.entryId] }),
               onSuccess: finishPurge,
             })
           })
@@ -1203,11 +1351,17 @@ window.__ModuleLoader__.load({
         function apply() {
           const active = state.query.trim() !== '' || state.filter !== 'all' || state.sort !== 'newest'
           results.hidden = !active
-          const groups = buildTrashGroups(entries)
-          // One match pass and one clock read: the count line and the list used
-          // to run the same O(n) filter twice, with a different `now` each time.
+          const groups = grouped()
+          const query = state.query.trim().toLowerCase()
+          // One clock read for the whole pass instead of one Date per group.
           const now = Date.now()
-          const matched = groups.filter(group => trashMatches(group, state, now))
+          const today = new Date(now)
+          today.setHours(0, 0, 0, 0)
+          if (query !== '' && searchIndex === null) {
+            searchIndex = new Map(groups.map(group => [group, trashSearchFields(group)]))
+          }
+          const matched = groups.filter(group => trashMatches(
+            group, state.filter, query, query === '' ? null : searchIndex.get(group), now, today.getTime()))
           resultsText.textContent = t('showingCount', matched.length, groups.length)
           for (const { key, chip } of chips) {
             const selected = key === state.filter
@@ -1230,7 +1384,13 @@ window.__ModuleLoader__.load({
             listHost.appendChild(box)
             return
           }
-          for (const section of buildProjectSections(visible, state.sort)) listHost.appendChild(buildProjectSection(section))
+          // Build into a fragment so the browser lays the new list out once,
+          // after every section is attached, instead of after each section.
+          const target = typeof document.createDocumentFragment === 'function'
+            ? document.createDocumentFragment()
+            : listHost
+          for (const section of buildProjectSections(visible, state.sort)) target.appendChild(buildProjectSection(section))
+          if (target !== listHost) listHost.appendChild(target)
         }
 
         function clearFilters() {
@@ -1257,11 +1417,15 @@ window.__ModuleLoader__.load({
         return {
           setEntries(nextEntries) {
             entries = Array.isArray(nextEntries) ? nextEntries : []
+            groupsCache = null
             const totalBytes = entries.reduce((sum, entry) => sum + (Number(entry.sizeBytes) || 0), 0)
-            const groups = buildTrashGroups(entries)
-            const projectCount = new Set(groups.map(group => projectOf(group.root).key)).size
+            const groups = grouped()
+            const projectCount = new Set(groups.map(group => group.project.key)).size
             summary.textContent = t('trashSummary', projectCount, groups.length, entries.length, formatBytes(totalBytes))
             apply()
+          },
+          destroy() {
+            clearTimeout(searchTimer)
           },
         }
       }
@@ -1311,6 +1475,9 @@ window.__ModuleLoader__.load({
         root.appendChild(error)
         root.appendChild(body)
         return { root, actions, body, error, host: { body, actions, setError: (message) => {
+          // A poll restates the same (usually empty) error every tick; only an
+          // actual change is worth touching the DOM.
+          if (error.textContent === message && error.hidden === (message === '')) return
           error.textContent = message
           error.hidden = message === ''
         } } }
@@ -1318,34 +1485,103 @@ window.__ModuleLoader__.load({
 
       async function mountTrashPage(page) {
         let view = null
+        // A poll can land while the previous read is still in flight. Only the
+        // newest read is allowed to paint, so a slow earlier response can never
+        // overwrite fresher rows.
+        let readSeq = 0
+        let disposed = false
 
         function clearBody() {
           while (page.body.firstChild !== null) page.body.removeChild(page.body.firstChild)
         }
 
-        const refresh = async () => {
+        // Rebuilding the list discards every row, so the scroll offset has to be
+        // carried across a poll by hand or the page would jump to the top every
+        // few seconds. The scroller is the page root, not the list host, and a
+        // list that shrank simply lets the browser clamp the restored offset.
+        function keepScroll(run) {
+          const top = page.root.scrollTop
+          run()
+          if (top > 0) page.root.scrollTop = top
+        }
+
+        // `quiet` marks a background read: a busy host (a user operation owns
+        // the lock) is not an error worth showing and the next tick retries.
+        const refresh = async ({ quiet = false } = {}) => {
+          if (disposed) return
+          const seq = ++readSeq
           const res = await callApi('list', {})
+          // Unmounted, or a newer read already answered: neither may paint.
+          if (disposed || seq !== readSeq) return
           if (!res.ok) {
+            if (quiet && (res.code === 'busy' || res.code === 'in-flight')) return
             page.host.setError(messageFor(res))
             if (trashCache === null) clearBody()
             return
           }
           page.host.setError('')
-          const entries = Array.isArray(res.entries) ? res.entries : []
+          // A malformed response must not throw inside the render path.
+          const entries = Array.isArray(res.entries)
+            ? res.entries.filter(entry => entry !== null && typeof entry === 'object')
+            : []
+          // An unchanged payload needs no repaint at all, which keeps a poll over
+          // a quiet trash list free of layout work and scroll churn.
+          if (trashCache !== null && sameTrashListing(trashCache, entries)) return
           trashCache = entries
-          if (entries.length === 0) {
+          keepScroll(() => {
+            if (entries.length === 0) {
+              if (view !== null) {
+                view.destroy()
+                view = null
+              }
+              renderTrashEmpty(page.host, clearBody)
+              return
+            }
+            if (view === null) view = mountTrashView(page.host, refresh, clearBody)
+            view.setEntries(entries)
+          })
+        }
+
+        // A background refresh must never pull rows out from under an open
+        // confirmation, and a hidden tab has nobody looking at the list, so both
+        // stand the read down. Returning to the tab or the window is treated as
+        // "probably stale" and does read, because that is exactly when the user
+        // has come back to look.
+        const canRead = () => currentClose === null
+          && !(typeof document !== 'undefined' && document.visibilityState === 'hidden')
+        const poll = () => {
+          if (canRead()) refresh({ quiet: true }).catch(() => { /* the next tick retries */ })
+        }
+
+        const timer = setInterval(poll, TRASH_POLL_MS)
+        // Both wake-ups are cheap to answer immediately rather than waiting out
+        // the rest of a tick. The panel runs against whatever host mounted it, so
+        // a missing or partial listener API must not break the page.
+        const onWake = () => {
+          if (canRead()) refresh({ quiet: true }).catch(() => { /* the timer still retries */ })
+        }
+        const onDocument = typeof document !== 'undefined' && typeof document.addEventListener === 'function'
+        const onWindow = typeof window !== 'undefined' && typeof window.addEventListener === 'function'
+        if (onDocument) document.addEventListener('visibilitychange', onWake)
+        if (onWindow) window.addEventListener('focus', onWake)
+
+        function dispose() {
+          disposed = true
+          clearInterval(timer)
+          if (view !== null) {
+            view.destroy()
             view = null
-            renderTrashEmpty(page.host, clearBody)
-            return
           }
-          if (view === null) view = mountTrashView(page.host, refresh, clearBody)
-          view.setEntries(entries)
+          if (onDocument) document.removeEventListener('visibilitychange', onWake)
+          if (onWindow) window.removeEventListener('focus', onWake)
         }
 
         // Exposed on both the host object and the DOM root so the panel host (and
         // tests) can force a re-read without remounting; `refresh` is defined above.
         page.refresh = refresh
         page.root.refresh = refresh
+        page.dispose = dispose
+        page.root.dispose = dispose
         if (trashCache !== null) {
           if (trashCache.length === 0) {
             renderTrashEmpty(page.host, clearBody)
@@ -1363,6 +1599,12 @@ window.__ModuleLoader__.load({
       // sharing one id, so a row click selects the page the same way every other panel works.
       function TrashPage() {
         const holder = useRef(null)
+        // The slot renderer re-renders this component with a fresh `t` whenever
+        // the locale revision moves. Depending on the live active locale makes
+        // a language switch rebuild the plain-DOM page in the new language; a
+        // dictionary registration alone leaves the id unchanged and keeps the
+        // page (and the user's search, filter and scroll) untouched.
+        const activeLocale = activeLocaleId()
         useEffect(() => {
           const node = holder.current
           if (node === null) return undefined
@@ -1370,9 +1612,12 @@ window.__ModuleLoader__.load({
           node.appendChild(page.root)
           mountTrashPage(page).catch((error) => { page.host.setError(String(error)) })
           return () => {
+            // The page owns a poll timer and two window listeners; leaving the
+            // seat has to tear all three down or a closed panel keeps fetching.
+            if (typeof page.dispose === 'function') page.dispose()
             if (page.root.parentNode === node) node.removeChild(page.root)
           }
-        }, [])
+        }, [activeLocale])
         return h('div', {
           className: 'sesdel-trash-mount',
           ref: holder,
@@ -1417,7 +1662,7 @@ window.__ModuleLoader__.load({
         if (styleTag.parentNode !== null) styleTag.parentNode.removeChild(styleTag)
       }, 'dsh-session-delete-trash: client cleanup')
 
-      console.log('[dsh-session-delete-trash] client ready, lang=' + lang)
+      console.log('[dsh-session-delete-trash] client ready, lang=' + (dictionaryFor(activeLocaleId()) === DICT.zh ? 'zh' : 'en'))
     }
 
     return { inject: ['contextMenus', 'slots'], apply }

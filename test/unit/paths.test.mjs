@@ -2,7 +2,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { writeFile } from 'node:fs/promises'
-import { encodeSegment, readFirstLine, resolveSessionDirectory } from '../../src/index.js'
+import { constants, zstdCompressSync } from 'node:zlib'
+import {
+  encodeSegment, readCompressedFirstLine, readFirstLine, resolveSessionDirectory,
+} from '../../src/index.js'
 import { makeHome, cleanup, addSession } from '../helpers.mjs'
 
 test('resolveSessionDirectory accepts only <sessions>/<project>/<encoded id>/<log>', async (t) => {
@@ -50,4 +53,37 @@ test('readFirstLine keeps concurrent reads separate', async (t) => {
     assert.equal(JSON.parse(lines[index]).id, `s-${index}`, `file ${index} must return its own header`)
   }
   assert.equal(await readFirstLine(join(home, 'absent.jsonl')), undefined)
+})
+
+test('readCompressedFirstLine decodes the header zstd frame and never guesses on bad input', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const headerLine = JSON.stringify({ type: 'session', id: 's-zstd', cwd: 'D:\\work\\compressed' })
+  const eventLine = JSON.stringify({ type: 'assistant/message', seq: 0, time: 1700000000001, data: { hello: 'world' } })
+  const options = { params: { [constants.ZSTD_c_checksumFlag]: 1 } }
+  // DSH's container: a header frame followed by arbitrarily many event frames.
+  const firstFrame = zstdCompressSync(Buffer.from(`${headerLine}\n`, 'utf8'), options)
+  const eventFrame = zstdCompressSync(Buffer.from(`${eventLine}\n`.repeat(2000), 'utf8'), options)
+  const file = join(home, 'session.v4.jsonl.zstd')
+  await writeFile(file, Buffer.concat([firstFrame, eventFrame]))
+
+  assert.equal(await readCompressedFirstLine(file), headerLine,
+    'only the first frame is decoded, and it yields exactly the session header line')
+  assert.equal(JSON.parse(await readCompressedFirstLine(file)).cwd, 'D:\\work\\compressed')
+
+  // A prefix that stops inside the header frame is unreadable, not an error.
+  assert.equal(await readCompressedFirstLine(file, 12), undefined)
+  // A stream truncated inside its first frame is unreadable.
+  await writeFile(file, firstFrame.subarray(0, firstFrame.length - 3))
+  assert.equal(await readCompressedFirstLine(file), undefined)
+  // Plain JSON is not a zstd stream, even if it carries a .zstd name.
+  await writeFile(file, `${headerLine}\n`, 'utf8')
+  assert.equal(await readCompressedFirstLine(file), undefined)
+  // A corrupt frame checksum is rejected by the decoder and reported as unreadable.
+  const corrupt = Buffer.from(firstFrame)
+  corrupt[corrupt.length - 1] ^= 0xFF
+  await writeFile(file, corrupt)
+  assert.equal(await readCompressedFirstLine(file), undefined)
+  // Missing file.
+  assert.equal(await readCompressedFirstLine(join(home, 'absent.jsonl.zstd')), undefined)
 })

@@ -65,9 +65,10 @@ test('client registers the icon slot, the menu entry, and the trash page slots',
     assert.equal(typeof rowEntry.definition.label, 'function')
     assert.equal(typeof rowEntry.definition.label(), 'string')
 
-    // Both glyphs draw the same five paths on a 16px grid; they only differ in
-    // where the stroke props sit (per-path for the icon slot, on the <svg> for
-    // the sidebar row, matching each seat's own convention).
+    // Both glyphs draw five paths on a 16px grid; they only differ in where the
+    // stroke props sit (per-path for the icon slot, on the <svg> for the
+    // sidebar row, matching each seat's own convention). The drawings are now
+    // different: the menu keeps bin + arrow, the sidebar uses a plain bin.
     const glyphPaths = tree => tree.children.flat(Infinity)
 
     const slotGlyph = byName('contextMenu.icon')[0].component()
@@ -93,6 +94,13 @@ test('client registers the icon slot, the menu entry, and the trash page slots',
     const rowPaths = glyphPaths(rowGlyph)
     assert.equal(rowPaths.length, 5)
     for (const path of rowPaths) assert.equal(path.type, 'path')
+    assert.notDeepEqual(
+      rowPaths.map(path => path.props.d),
+      slotPaths.map(path => path.props.d),
+      'the sidebar page glyph must not reuse the move-to-trash action glyph',
+    )
+    assert.match(rowPaths[0].props.d, /^M2\.4 4\.4h11\.2$/,
+      'the sidebar glyph is the plain bin, without an arrow')
 
     // The sidebar row is handed the host's size; the glyph has to follow it.
     const sized = rowEntry.component({ size: 20 })
