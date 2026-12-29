@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
 import { cleanup, addSession, makeCtx, makeHome, makeService, makeWorkspace } from '../helpers.mjs'
 import { API_PREFIX, registerRoutes } from '../../src/index.js'
 
@@ -37,7 +39,7 @@ test('routes are exact POST routes under the authenticated /api prefix', async (
   const { connection, routes } = fakeConnection()
   const dispose = registerRoutes(connection, service)
 
-  assert.equal(routes.size, 6)
+  assert.equal(routes.size, 7)
   for (const [path, route] of routes) {
     assert.ok(path.startsWith('/api/dsh-session-delete-trash/'))
     assert.deepEqual(route.methods, ['POST'])
@@ -145,7 +147,7 @@ test('apply() registers the routes and disposes them; boot init stays inside DSH
       effect(fn) { const disposer = fn(); if (typeof disposer === 'function') disposers.push(disposer); return () => {} },
     }
     plugin.apply(ctx)
-    assert.equal(routes.size, 6)
+    assert.equal(routes.size, 7)
     await new Promise(resolve => setTimeout(resolve, 150))
     const { pathExists } = await import('../../src/index.js')
     assert.equal(await pathExists(`${home}/plugin-data/dsh-session-delete-trash/trash`), true)
@@ -175,7 +177,7 @@ test('disposing before the deferred boot init fires leaves the profile untouched
       effect(fn) { const disposer = fn(); if (typeof disposer === 'function') disposers.push(disposer); return () => {} },
     }
     plugin.apply(ctx)
-    assert.equal(routes.size, 6)
+    assert.equal(routes.size, 7)
 
     // Tear the fiber down in the same tick, before setTimeout(..., 0) can run.
     for (const disposer of disposers.reverse()) await disposer()
@@ -187,4 +189,51 @@ test('disposing before the deferred boot init fires leaves the profile untouched
     if (previous === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = previous
   }
+})
+
+test('restore reports a removed project and the reattach route recreates and attaches it', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const projectDir = join(home, 'project-folder')
+  await mkdir(projectDir, { recursive: true })
+  const session = await addSession({ home, id: 'session-route-reattach', cwd: projectDir })
+  const workspace = makeWorkspace('ws-route-reattach', ['session-route-reattach'], projectDir)
+  workspace.title = 'Route Project'
+  const workspaces = [workspace]
+  const { ctx } = makeCtx({ snapshots: [session], workspaces })
+  const service = makeService(ctx, home)
+  await service.init()
+  const { connection, routes } = fakeConnection()
+  registerRoutes(connection, service)
+
+  const deleted = await call(routes, 'delete', { sessionId: 'session-route-reattach', operationId: 'op_route_0002', title: 'Reattach' })
+  assert.equal(deleted.status, 200)
+  const entry = deleted.body.entries[0]
+  // The user deletes the project from DSH after the session was trashed.
+  workspaces.splice(0, workspaces.length)
+
+  const restored = await call(routes, 'restore', { entryIds: [entry.entryId] })
+  assert.equal(restored.status, 200)
+  const report = restored.body.restored[0].workspace
+  assert.equal(report.status, 'missing')
+  assert.equal(report.canRecreate, true)
+  assert.equal(report.path, projectDir)
+  assert.equal(report.title, 'Route Project')
+
+  const reattached = await call(routes, 'reattach', {
+    sessionId: 'session-route-reattach', workspaceId: 'ws-route-reattach', path: report.path, title: report.title,
+  })
+  assert.equal(reattached.status, 200)
+  assert.equal(reattached.body.ok, true)
+  assert.equal(reattached.body.workspace.title, 'Route Project')
+  assert.equal(workspaces.length, 1)
+  assert.ok(workspaces[0].sessionIds.includes('session-route-reattach'))
+
+  const missingSession = await call(routes, 'reattach', {})
+  assert.equal(missingSession.status, 400)
+  assert.equal(missingSession.body.code, 'bad-request')
+
+  const folderGone = await call(routes, 'reattach', { sessionId: 'session-route-reattach', path: join(home, 'nope') })
+  assert.equal(folderGone.status, 404)
+  assert.equal(folderGone.body.code, 'project-folder-missing')
 })

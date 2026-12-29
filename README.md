@@ -15,6 +15,7 @@ DSH ships archive only. This plugin adds a real delete with a safety net:
 
 - **Move to trash**, not delete: the session directory is moved (atomic rename) into a plugin-owned trash directory under `$DSH_HOME/plugin-data/dsh-session-delete-trash/trash/`. Nothing is erased until you explicitly purge.
 - **Undo**: after a move, the confirmation dialog offers Undo, and the trash panel can restore any entry. Restore is verified.
+- **Honest about a deleted project**: if the session's workspace was removed while it sat in the trash, restore says so instead of reporting a clean success, and offers to recreate the project from its recorded folder and attach the session. Restore never recreates a workspace on its own.
 - **Activity-gated**: the host's own `workspace/session-activity` waterfall refuses the whole family when a session, subagent, job, or schedule is still active. Refusals write nothing.
 - **Lineage-aware**: subagent descendants (`origin: 'subagent'`) move together; forks survive.
 - **Crash-safe**: every move is recorded in a durable write-ahead journal and replayed on startup, so a crash never leaves a half-moved family.

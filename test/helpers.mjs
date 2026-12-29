@@ -160,6 +160,16 @@ export function makeCtx({ snapshots = [], lives = [], activity = new Map(), work
   const registry = {
     list: () => workspaces,
     get: id => workspaces.find(workspace => workspace.id === id),
+    // DSH's registry returns the workspace already registered at the same
+    // directory, otherwise registers a new one there.
+    async create(path, title) {
+      const existing = workspaces.find(workspace => workspaceDirectories.get(workspace) === path)
+      if (existing !== undefined) return existing
+      const created = makeWorkspace(`ws-created-${workspaces.length + 1}`, [], path)
+      created.title = typeof title === 'string' && title !== '' ? title : path.split(/[\\/]/).filter(Boolean).pop() ?? ''
+      workspaces.push(created)
+      return created
+    },
     environments: {
       mainDirectory(environmentId) {
         const workspace = workspaces.find(entry => entry.defaultEnvironmentId === environmentId)
