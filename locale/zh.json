@@ -2,6 +2,6 @@
   "meta": {
     "title": "会话回收站",
     "description": "把会话移入回收站，之后可从回收站恢复，或刚移入后使用「撤销」。永久删除需要再次确认。正在运行的会话无法移入；中断的操作会在重启后恢复。",
-    "detail": "README.zh-CN.md"
+    "detail": "docs/DETAIL.zh.md"
   }
 }
