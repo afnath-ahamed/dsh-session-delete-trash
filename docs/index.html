@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#100f19">
+<title>DSH Session Delete Trash · Recoverable deletion for DeepSeek Harness</title>
+<meta name="description" content="Move DeepSeek Harness sessions to trash, undo a move, or restore conversations by project. Install the open-source plugin.">
+<link rel="canonical" href="https://afnath-ahamed.github.io/dsh-session-delete-trash/">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="DSH Session Delete Trash">
+<meta property="og:description" content="A local session trash folder with undo and restore for DeepSeek Harness.">
+<meta property="og:url" content="https://afnath-ahamed.github.io/dsh-session-delete-trash/">
+<meta property="og:image" content="https://afnath-ahamed.github.io/dsh-session-delete-trash/banner.png">
+<meta property="og:image:alt" content="DSH Session Delete Trash with a sample restore action">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://afnath-ahamed.github.io/dsh-session-delete-trash/banner.png">
+<style>
+:root{color-scheme:dark;--bg:#100f19;--line:#343244;--mint:#77ebd0;--muted:#b6b3ca;--violet:#b9a4ff}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse 58% 520px at 74% 230px,#29204680,transparent),var(--bg);color:#f6f5ff;font:16px/1.55 system-ui,"Segoe UI",sans-serif}
+.wrap{width:min(1110px,90%);margin:auto}
+a{color:inherit;text-decoration:none}
+a:hover{color:var(--mint)}
+button,a{touch-action:manipulation}
+button{cursor:pointer;background:transparent;color:inherit;border:0;font:inherit}
+:focus-visible{outline:3px solid var(--mint);outline-offset:4px}
+header,nav,.brand,.actions,.bar,.row,.switch,.command,footer{display:flex;align-items:center;gap:14px}
+header,footer,.bar,.command{justify-content:space-between}
+header{padding:23px 0;border-bottom:1px solid var(--line)}
+.brand{font-size:17px;letter-spacing:-.4px;font-weight:700;gap:10px}
+nav,footer{font-size:14px;color:var(--muted);gap:24px}
+.switch{gap:3px;border:1px solid var(--line);border-radius:10px;padding:3px;font-size:13px}
+.switch button{padding:5px 10px;border-radius:7px}
+.switch [aria-pressed=true]{background:#39334f;color:white}
+.hero{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:4%;padding:86px 0 94px}
+.eyebrow,.label{font:600 12px/1.5 Consolas,monospace;letter-spacing:1.5px;text-transform:uppercase;color:var(--violet)}
+.eyebrow:before{content:"";display:inline-block;width:7px;height:7px;background:var(--mint);border-radius:50%;margin-right:10px;vertical-align:2px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(44px,5.1vw,70px);letter-spacing:-.048em;line-height:1.065;margin:20px 0 24px}
+h1 b{font-weight:inherit}
+h1 span{display:block;color:var(--mint)}
+[lang=zh-CN] h1{letter-spacing:-.03em;font-size:clamp(36px,4vw,56px);line-height:1.24}
+p{color:var(--muted)}
+.lead{font-size:19px;max-width:455px}
+.actions{flex-wrap:wrap;margin-top:32px;gap:12px}
+.btn{padding:12px 21px;border-radius:10px;font-weight:600;font-size:15px;border:1px solid #49455c;background:#1c1a29}
+.primary{background:#7341dc;border-color:#9267f1;color:white}
+.primary:hover{background:#8250ed;color:white}
+.small{font-size:14px;color:var(--muted)}
+.stage{position:relative;isolation:isolate;padding:35px 18px;border:1px solid #494065;border-radius:24px;background:radial-gradient(ellipse at 15% 100%,#304878,transparent 55%),linear-gradient(125deg,#392963,#211d3c 55%,#234544)}
+.stage:before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:radial-gradient(#ffffff25 .8px,transparent 1px) 0 0/16px 16px}
+.window{border:1px solid #56516b;background:#171622;border-radius:15px;box-shadow:0 20px 50px #08061570;overflow:hidden}
+.bar{padding:14px 18px;background:#222031;border-bottom:1px solid var(--line);font-size:14px}
+.tag{font:12px Consolas,monospace;background:#39314f;color:#d0c0ff;padding:4px 9px;border-radius:5px}
+.list{padding:20px}
+.folder{font-size:13px;color:var(--muted);margin-bottom:6px}
+.row{padding:16px 0;gap:12px;font-size:15px}
+.row+.row{border-top:1px solid var(--line)}
+.row small{display:block;color:var(--muted);margin-top:4px;font-size:12px}
+.glyph{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:#342c4e;color:var(--violet);flex:none}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.restore{margin-left:auto;color:var(--mint);border:1px solid #37625d;background:#183331;padding:7px 12px;border-radius:8px;font-size:13px;font-weight:600}
+.restore:hover{background:#20524c}
+.restore[aria-pressed=true]{color:#e0d5ff;background:#372c51;border-color:#69558e}
+.status{margin:0 16px 16px;padding:12px 14px;background:#262437;border-radius:9px;font-size:13px;color:#e4def5;min-height:44px}
+section{scroll-margin-top:20px}
+.block{border-top:1px solid var(--line);padding:54px 0}
+h2{font-size:clamp(28px,3vw,38px);letter-spacing:-.035em;line-height:1.2;margin-bottom:30px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+article{padding:25px;background:#191824;border:1px solid var(--line);border-radius:15px}
+article .glyph{color:var(--mint);background:#203635;margin-bottom:18px}
+h3{font-size:18px;margin-bottom:8px}
+article p,td,th{font-size:15px}
+.split{display:grid;grid-template-columns:1.25fr 1fr;gap:7%}
+.split>*{min-width:0}
+.command{margin:12px 0 20px;padding:10px 12px 10px 16px;border:1px solid var(--line);background:#191824;border-radius:10px;gap:8px}
+code{overflow-wrap:anywhere;color:var(--mint);font-size:14px}
+.copy{font-size:13px;padding:8px 12px;border-radius:7px;background:#39344c;flex:none}
+.copy:hover{background:#51476a}
+table{border-collapse:collapse;width:100%}
+th,td{padding:12px 0;text-align:left;border-bottom:1px solid var(--line)}
+th{padding-right:14px;font-weight:600}
+td{color:var(--muted)}
+.notice{padding:19px 22px;border-left:3px solid #ff9d94;background:#281d28;color:#f6d8d8;border-radius:0 10px 10px 0;margin-top:24px}
+footer{border-top:1px solid var(--line);padding:32px 0 50px;flex-wrap:wrap}
+footer nav{flex-wrap:wrap;gap:14px}
+@media(max-width:960px){
+  .hero,.split{grid-template-columns:1fr;gap:40px}
+  .hero{padding:52px 0}
+  .stage{width:100%}
+  .lead{max-width:620px}
+  .grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:660px){
+  header nav>a{display:none}
+  .brand{font-size:14px;gap:6px}
+  .brand img{width:30px;height:30px}
+  .switch button{padding:5px 6px}
+  header,nav{gap:6px}
+  .grid{grid-template-columns:1fr}
+  .stage{padding:12px}
+  .list{padding:12px}
+  .row{font-size:14px;gap:7px}
+  .row .glyph{display:none}
+  .command{flex-wrap:wrap}
+  .command code{flex:1;min-width:135px}
+  .actions{gap:10px}
+  .btn{padding:11px 14px}
+  .block{padding:38px 0}
+  .lead{font-size:17px}
+  .status{margin:0 10px 10px}
+  .brand{max-width:190px}
+}
+</style>
+</head>
+<body id="top">
+<header class="wrap">
+  <a class="brand" href="#top"><img src="icon.svg" width="38" height="38" alt="">DSH Session Delete Trash</a>
+  <nav>
+    <a href="#features" data-zh="功能">Features</a>
+    <a href="#install" data-zh="安装">Install</a>
+    <a href="https://github.com/afnath-ahamed/dsh-session-delete-trash">GitHub ↗</a>
+    <div class="switch" role="group" aria-label="Language / 语言">
+      <button data-lang="en" aria-pressed="true">EN</button>
+      <button data-lang="zh-CN" aria-pressed="false">简体中文</button>
+    </div>
+  </nav>
+</header>
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <div class="eyebrow" data-zh="DeepSeek Harness 社区插件">DeepSeek Harness plugin</div>
+      <h1><b data-zh="移入回收站">Move to trash.</b><span data-zh="稍后恢复">Restore later.</span></h1>
+      <p class="lead" data-zh="把会话移入本地回收站，让侧栏更清爽。可以立即撤销，也可以稍后按项目找回对话。">Move sessions out of your sidebar and into local trash. Undo a move immediately or restore a conversation by project later.</p>
+      <div class="actions">
+        <a class="btn primary" href="#install" data-zh="安装插件 ↓">Install plugin ↓</a>
+        <a class="btn" id="docs" href="https://github.com/afnath-ahamed/dsh-session-delete-trash#readme" data-zh="使用文档">Documentation</a>
+        <a class="small" href="https://www.npmjs.com/package/dsh-session-delete-trash" data-zh="查看 npm ↗">View on npm ↗</a>
+      </div>
+    </div>
+    <div class="stage">
+      <div class="window">
+        <div class="bar"><strong data-zh="会话回收站">Session trash</strong><span class="tag" data-zh="交互演示">Interactive demo</span></div>
+        <div class="list">
+          <div class="folder">Orchid Studio / 2 <span data-zh="个示例会话">sample sessions</span></div>
+          <div class="row">
+            <span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13H9l-5 4zM8 9h8M8 13h5"/></svg></span>
+            <div><strong data-zh="主页改版">Homepage redesign</strong><small>2.4 MB</small></div>
+            <button class="restore" aria-pressed="false">Restore</button>
+          </div>
+          <div class="row">
+            <span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13H9l-5 4zM8 9h8M8 13h5"/></svg></span>
+            <div><strong data-zh="接口迁移">API migration</strong><small>860 KB</small></div>
+            <button class="restore" aria-pressed="false">Restore</button>
+          </div>
+        </div>
+        <div role="status" class="status" data-zh="试试「恢复」。演示仅使用示例数据。">Try Restore. This demo uses sample data only.</div>
+      </div>
+    </div>
+  </section>
+  <section id="features" class="block">
+    <h2 data-zh="管理会话">Managing your sessions</h2>
+    <div class="grid">
+      <article>
+        <span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3M10 10v7M14 10v7"/></svg></span>
+        <h3 data-zh="移入回收站">Move to trash</h3>
+        <p data-zh="移动前核对大小和涉及的会话。关闭对话框前可点击「撤销」。">Review the size and included sessions before moving them. Use Undo while the dialog is open.</p>
+      </article>
+      <article>
+        <span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a8 8 0 1 1 2 7M3 4v7h7M12 8v5l3 2"/></svg></span>
+        <h3 data-zh="按项目恢复">Restore by project</h3>
+        <p data-zh="恢复单个会话或整组会话。如果项目已移除，请在「未分组」下查找。">Bring back one conversation or a group. If a project was removed, look under Ungrouped.</p>
+      </article>
+      <article>
+        <span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 10a6 6 0 1 1-12 0a6 6 0 1 1 12 0M15 15l6 6"/></svg></span>
+        <h3 data-zh="查找会话">Find a conversation</h3>
+        <p data-zh="按标题、项目或会话 ID 搜索。按时间或大小筛选，再对结果排序。">Search by title, project, or session ID. Filter by age or size and sort the results.</p>
+      </article>
+      <article>
+        <span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v12a4 4 0 1 0 4 4M5 8h10q4 0 4 4v6M16 15l3 3 3-3"/></svg></span>
+        <h3 data-zh="保留会话关联">Keep subagents together</h3>
+        <p data-zh="子代理会话随父会话一起移动。独立分支仍保留在侧栏中。">Subagent sessions move with their parent. Independent forks stay in the sidebar.</p>
+      </article>
+      <article>
+        <span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 3v6q0 7-8 11Q4 18 4 11V5zM8 11l3 3 5-6"/></svg></span>
+        <h3 data-zh="检查运行状态">Check for activity</h3>
+        <p data-zh="如果会话、子代理、任务或计划仍在运行，整组会话都会保留在原处。">If a session, subagent, job, or schedule is active, the move is blocked for the whole group.</p>
+      </article>
+      <article>
+        <span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16l2 10v6H2v-6zM2 14h20M6 17h2"/></svg></span>
+        <h3 data-zh="本地存储">Local storage</h3>
+        <p data-zh="插件将回收站和操作记录保存在 DSH_HOME 下，不发送遥测数据。">The plugin keeps trash and operation records under DSH_HOME. It sends no telemetry.</p>
+      </article>
+    </div>
+    <p class="notice" data-zh="「清空回收站…」会彻底删除所有条目，包括因搜索或筛选而隐藏的会话。确认后无法撤销。">Empty trash permanently deletes every entry, including sessions hidden by search or filters. Once confirmed, this cannot be undone.</p>
+  </section>
+  <div class="split block">
+    <section id="install">
+      <h2 data-zh="安装插件">Install</h2>
+      <p data-zh="在 Harness 中打开「插件 → 添加插件」，输入以下软件包名并安装。">Open Plugins → Add plugin in Harness. Enter this package name and install it.</p>
+      <div class="command"><code>dsh-session-delete-trash</code><button class="copy" aria-live="polite" data-zh="复制">Copy</button></div>
+      <p data-zh="也可在终端安装。请将 PROFILE_NAME 替换为你的配置名称。">Or use the terminal. Replace PROFILE_NAME with your Harness profile.</p>
+      <div class="command"><code>dsh plugin --profile PROFILE_NAME add dsh-session-delete-trash</code><button class="copy" aria-live="polite" data-zh="复制">Copy</button></div>
+      <p data-zh="重启 Harness。在会话菜单中选择「移入回收站…」，稍后可在侧栏的「会话回收站」中恢复。">Restart Harness. Choose “Move session to trash…” from a session’s menu. Open Session trash in the sidebar to restore it later.</p>
+    </section>
+    <section>
+      <h2 data-zh="兼容性">Compatibility</h2>
+      <table>
+        <tr><th>DeepSeek Harness</th><td><code>^0.4.0-rc.1</code></td></tr>
+        <tr><th>Node.js</th><td data-zh="24 或更高版本">24 or later</td></tr>
+        <tr><th>Windows</th><td data-zh="本地测试">Local testing</td></tr>
+        <tr><th>Linux</th><td data-zh="CI 验证插件加载和列表接口">CI checks loading and the list route</td></tr>
+        <tr><th>macOS</th><td data-zh="尚未验证">Unverified</td></tr>
+      </table>
+    </section>
+  </div>
+</main>
+<footer class="wrap">
+  <p data-zh="独立社区插件，与 DeepSeek 官方无隶属关系。">An independent community plugin for DeepSeek Harness.</p>
+  <nav>
+    <a href="https://github.com/afnath-ahamed/dsh-session-delete-trash" data-zh="GitHub">GitHub</a>
+    <a href="https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/CHANGELOG.md" data-zh="更新日志">Changelog</a>
+    <a href="https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/PRIVACY.md" data-zh="隐私">Privacy</a>
+    <a href="https://github.com/afnath-ahamed/dsh-session-delete-trash/security/policy" data-zh="安全">Security</a>
+    <a href="https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/LICENSE" data-zh="MIT">MIT</a>
+    <a href="https://github.com/afnath-ahamed/dsh-session-delete-trash/discussions" data-zh="讨论">Discussions</a>
+    <a href="https://github.com/afnath-ahamed/dsh-session-delete-trash/issues" data-zh="问题">Issues</a>
+    <a href="https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/CONTRIBUTING.md" data-zh="贡献">Contribute</a>
+  </nav>
+</footer>
+<script>
+const elements = document.querySelectorAll('[data-zh]')
+const languages = document.querySelectorAll('[data-lang]')
+const statusBox = document.querySelector('.status')
+const actions = document.querySelectorAll('.restore')
+const preference = 'dsh-session-delete-trash:site-language'
+let chinese = false
+for (const el of elements) el.dataset.en = el.textContent
+function renderDemo() {
+  const restored = []
+  for (const button of actions) {
+    const active = button.getAttribute('aria-pressed') === 'true'
+    const name = button.closest('.row').querySelector('strong').textContent
+    if (active) restored.push(name)
+    button.textContent = active ? (chinese ? '重置' : 'Reset') : (chinese ? '恢复' : 'Restore')
+    button.setAttribute('aria-label', button.textContent + ' ' + name)
+  }
+  statusBox.textContent = restored.length
+    ? (chinese ? '已恢复示例会话：' : 'Restored in demo · ') + restored.join(' / ')
+    : (chinese ? statusBox.dataset.zh : statusBox.dataset.en)
+}
+function setLanguage(lang) {
+  chinese = lang === 'zh-CN'
+  document.documentElement.lang = lang
+  document.title = chinese ? "DSH Session Delete Trash · DeepSeek Harness 会话回收站" : "DSH Session Delete Trash · Recoverable deletion for DeepSeek Harness"
+  for (const el of elements) el.textContent = chinese ? el.dataset.zh : el.dataset.en
+  for (const button of languages) button.setAttribute('aria-pressed', String(button.dataset.lang === lang))
+  document.querySelector('#docs').href = chinese ? 'https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/README.zh-CN.md' : 'https://github.com/afnath-ahamed/dsh-session-delete-trash#readme'
+  renderDemo()
+}
+for (const button of actions) button.onclick = () => {
+  button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'))
+  renderDemo()
+}
+for (const button of languages) button.onclick = () => {
+  setLanguage(button.dataset.lang)
+  try { localStorage.setItem(preference, button.dataset.lang) } catch {}
+}
+for (const button of document.querySelectorAll('.copy')) button.onclick = async () => {
+  const code = button.previousElementSibling
+  clearTimeout(button.timer)
+  try {
+    await navigator.clipboard.writeText(code.textContent)
+    button.textContent = chinese ? '已复制' : 'Copied'
+  } catch {
+    const range = document.createRange()
+    range.selectNodeContents(code)
+    const selection = getSelection()
+    selection.removeAllRanges()
+    selection.addRange(range)
+    button.textContent = chinese ? '请手动复制' : 'Copy manually'
+  }
+  button.timer = setTimeout(() => { button.textContent = chinese ? '复制' : 'Copy' }, 2200)
+}
+let lang = navigator.language.startsWith('zh') ? 'zh-CN' : 'en'
+try { lang = localStorage.getItem(preference) || lang } catch {}
+setLanguage(lang === 'zh-CN' ? lang : 'en')
+</script>
+</body>
+</html>
