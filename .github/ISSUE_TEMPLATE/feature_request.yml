@@ -6,9 +6,23 @@ body:
   - type: markdown
     attributes:
       value: |
-        Please check the roadmap note in the README first: the policy engine,
-        agent tool, selective-scope deletion and attachment GC are known
-        not-yet-implemented items.
+        Check [Status and scope](https://github.com/afnath-ahamed/dsh-session-delete-trash#status-and-scope) and existing issues
+        before submitting. Keep private session data out of your request.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Move to trash
+        - Restore or undo
+        - Permanent deletion
+        - Trash page or sidebar
+        - Recovery
+        - Languages
+        - Performance
+        - Documentation
+        - Other
 
   - type: textarea
     id: problem
