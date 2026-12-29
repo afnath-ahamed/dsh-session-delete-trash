@@ -1,28 +1,30 @@
 # Session Trash
 
-Move sessions to Trash instead of deleting them, restore them later, or use **Undo**
-right after moving. Permanent deletion asks for a second confirmation. Active sessions
-can't be moved, and interrupted operations recover on restart.
+Choose **Move session to trash…** from a session’s menu. Review the size and
+included subagents, then confirm. Active sessions cannot be moved. Select
+**Undo** before closing the dialog to bring the whole group back.
 
-![Trash page listing moved sessions with Restore and Delete permanently actions](preview.svg)
+![Illustration of the Session trash page](preview.svg)
+
+## Find and restore sessions
+
+Open **Session trash** in the sidebar. Search by title, session ID, or project.
+Filter by age or size, then choose **Restore** for one session or **Restore all**
+for a group. If the original project was removed, look under **Ungrouped**.
+When the folder still exists, you may see **Recreate project & attach**.
 
 ## Where your sessions go
 
-A trashed session is moved into
-`$DSH_HOME/plugin-data/dsh-session-delete-trash/trash/entries/` — not directly into
-`trash/`, where `manifest.json` is only the index. To recover a conversation without
-the app, copy its entry directory back to `$DSH_HOME/sessions/` under its original name.
+Under `$DSH_HOME/plugin-data/dsh-session-delete-trash/trash/`, each session has
+a directory in `entries/`. The index in `manifest.json` records original locations.
+Uninstalling the plugin leaves these files in place.
 
-Uninstalling the plugin leaves that directory in place. Delete it by hand to reclaim
-the space.
+On startup, the plugin attempts to recover interrupted operations. If restoration
+fails, keep the entries and index together. Copying a session directly into
+`$DSH_HOME/sessions/` skips the project directory.
 
-## Trash page
+## Permanent deletion
 
-Entries are grouped by project. Search by title, session ID or project, and filter
-with **All**, **Today**, **Last 7 days**, **Older than 30 days** and **Large 1 MB+**.
-Restore an entry, or delete it permanently and confirm the second prompt.
-
-## Not in this version
-
-There is no selective-scope or policy-based deletion, no attachment garbage
-collection, and no agent tool. See the full guide in `README.md`.
+**Delete permanently** asks for confirmation. Check whether the prompt includes
+subagents. **Empty trash…** removes every session in trash, including those hidden
+by search or filters. Neither action can be undone.
