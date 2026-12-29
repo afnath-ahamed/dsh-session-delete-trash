@@ -9,6 +9,8 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ### Documentation
 
+- Both READMEs now show how to undo a move and restore a session in Harness, with a GIF and a still image of the trash page.
+
 - **Clearer recovery and deletion guidance.** Both READMEs and the in-app guides now explain how to restore a session to its original project. Keep `trash/entries/` and `trash/manifest.json` together if recovery fails. The guides also warn that **Empty trash** includes sessions hidden by filters.
 - **Both READMEs were restructured to the same shape and the same facts.** They now follow Overview, Key Features, Status and scope, Compatibility, Install, Use, Where data lives, Safety model, Project layout, Privacy and security, Development, License — the order the sibling `dsh-project-icons` README uses. The two languages had drifted to 93 and 85 lines with different sections, so a Chinese reader was told a different safety story from an English one. The English and Simplified Chinese files now carry the identical section list.
 - **Missing capabilities are stated as a scope section instead of a footnote.** The old status line was buried in the feature list and named the absent features by their internal blueprint terms. It now says what the user is not protected against: no selective-scope or policy-based deletion, no attachment garbage collection, and no agent tool.

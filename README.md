@@ -4,16 +4,23 @@ Move DeepSeek Harness sessions to trash, undo a move, or restore a conversation 
 
 **English** · [简体中文](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/README.zh-CN.md)
 
-[![npm version](https://img.shields.io/npm/v/dsh-session-delete-trash?style=flat-square&color=cb3837)](https://www.npmjs.com/package/dsh-session-delete-trash) [![npm downloads](https://img.shields.io/npm/dm/dsh-session-delete-trash?style=flat-square&logo=npm)](https://www.npmjs.com/package/dsh-session-delete-trash) [![license](https://img.shields.io/npm/l/dsh-session-delete-trash?style=flat-square&color=blue)](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/LICENSE) [![CI](https://github.com/afnath-ahamed/dsh-session-delete-trash/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/afnath-ahamed/dsh-session-delete-trash/actions/workflows/ci.yml)
+[![Latest GitHub release](https://img.shields.io/github/v/release/afnath-ahamed/dsh-session-delete-trash?style=flat-square&label=release&color=e05d44)](https://github.com/afnath-ahamed/dsh-session-delete-trash/releases/latest) [![Monthly npm downloads](https://img.shields.io/npm/dm/dsh-session-delete-trash?style=flat-square&logo=npm&label=downloads&color=4c1)](https://www.npmjs.com/package/dsh-session-delete-trash) [![MIT license](https://img.shields.io/badge/license-MIT-e05d44?style=flat-square)](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/LICENSE) [![GitHub discussions](https://img.shields.io/badge/GitHub-discussions-0e8ac2?style=flat-square&logo=github)](https://github.com/afnath-ahamed/dsh-session-delete-trash/discussions)
 
-[Website](https://afnath-ahamed.github.io/dsh-session-delete-trash/) · [Install](#install) · [Use](#use) · [Safety](#safety-model) · [Storage](#where-data-lives) · [Changelog](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/CHANGELOG.md) · [Contributing](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/CONTRIBUTING.md)
+[Website](https://afnath-ahamed.github.io/dsh-session-delete-trash/) · [Install](#quick-start) · [Changelog](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/CHANGELOG.md) · [Contributing](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/CONTRIBUTING.md)
+
+![DSH Session Delete Trash with the plugin installation path](https://raw.githubusercontent.com/afnath-ahamed/dsh-session-delete-trash/main/docs/readme-banner.webp)
+
+**DeepSeek Harness plugin** · Tested with Harness `0.4.0-rc.1` on Windows and in Linux CI.
+
+---
 
 ## Overview
 
-Moving a session to trash removes it from the sidebar and keeps its files on disk.
-To free space, review the entries in **Session trash** and permanently delete the ones you no longer need.
+### Demo
 
-![Illustration of the Session trash page with session rows and action buttons](https://raw.githubusercontent.com/afnath-ahamed/dsh-session-delete-trash/main/docs/preview.svg)
+![Move a sample session to trash, undo the move, then restore a second session from Session trash](https://raw.githubusercontent.com/afnath-ahamed/dsh-session-delete-trash/main/docs/demo.gif)
+
+In the Harness web app, we undo a move for **Homepage redesign**, then restore **Release checklist** from trash. Both are sample sessions. [View the trash page](https://raw.githubusercontent.com/afnath-ahamed/dsh-session-delete-trash/main/docs/trash.png).
 
 ### Compatibility
 
@@ -34,27 +41,31 @@ To free space, review the entries in **Session trash** and permanently delete th
 
 ## Getting Started
 
-### Install
+<a id="install"></a>
+
+### Quick start
 
 1. Open **Plugins → Add plugin** in DeepSeek Harness.
 2. Enter `dsh-session-delete-trash`, install the plugin, and restart Harness.
-3. Look for **Session trash** in the sidebar.
+3. Open a session’s **…** menu and choose **Move session to trash…**.
+4. Review the included sessions and select **Move to trash**.
 
-For a local checkout, select the repository folder in **Add plugin**.
+Use **Undo** before closing the dialog, or open **Session trash** in the sidebar to restore the session later.
+
+### Install from a terminal or local checkout
+
 For a terminal installation, replace `PROFILE_NAME` with your Harness profile.
 
 ```sh
 dsh plugin --profile PROFILE_NAME add dsh-session-delete-trash
 ```
 
-Restart Harness after either installation method.
+For a local checkout, select the repository folder in **Add plugin**. Restart Harness after either installation method.
 
 ### Use
 
 | Task | Steps |
 | --- | --- |
-| Move to trash | Open the session’s **…** menu and choose **Move session to trash…**. Review the size and included sessions, then select **Move to trash**. |
-| Undo immediately | Select **Undo** while the confirmation dialog is still open. This restores the whole batch. |
 | Restore later | Open **Session trash** and select **Restore** for one session or **Restore all** for a group. |
 | Reconnect a project | If the restored session appears under **Ungrouped**, choose **Recreate project & attach** when offered. If the folder is gone, the session stays under **Ungrouped**. |
 | Delete permanently | Select **Delete permanently**, check whether the prompt includes subagents, and confirm. |
@@ -68,14 +79,24 @@ You can permanently delete a single session or a group. You can also empty the t
 does not run automatic cleanup rules, remove attachments stored outside
 session directories, or expose deletion as an AI agent tool.
 
-## Safety model
+<a id="development"></a>
+
+## Architecture & Performance
+
+- **Host.** A single ES module handles routes, session checks, file moves, and recovery.
+- **Client.** The session menu, dialogs, and trash page run directly in Harness. The plugin has no runtime package dependencies.
+- **Testing.** Run `npm run verify` for unit and integration tests, syntax checks, and a package dry run. See the [manual checklist](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/docs/TESTING.md) and [CI workflow](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/.github/workflows/ci.yml).
+
+In a [Windows benchmark](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/docs/report-startup-latency.md) of plugin `0.2.0`, consolidating 13 host modules into one reduced median cold import time from 10.252 ms to 5.563 ms across five runs per configuration.
+
+### Safety model
 
 - **Activity checks.** Harness checks for active sessions, subagents, jobs, and schedules before a move. If a member is busy, the group stays in place.
 - **Path checks.** The host checks the encoded session directory name and verifies that the path stays inside the sessions directory.
 - **Verification.** After a move, the plugin checks that the original directory is gone and the trash entry exists.
 - **Interrupted operations.** On startup, the plugin uses its journal to attempt recovery. If a recovered entry lacks its original path, the interface shows **Cannot restore**.
 
-## Where data lives
+### Where data lives
 
 The plugin stores its data under `$DSH_HOME/plugin-data/dsh-session-delete-trash/`.
 
@@ -91,25 +112,34 @@ a session to its original project directory. If restoration fails, keep the
 entry and manifest together. Copying an entry directly into `$DSH_HOME/sessions/`
 skips the project directory.
 
-## Project layout
+<a id="project-layout"></a>
 
-| Path | Purpose |
-| --- | --- |
-| `src/index.js` | Host service, routes, trash storage, and recovery |
-| `src/client.js` | Session menu, dialogs, and trash page |
-| `locale/` and `docs/` | Plugin metadata, in-app guides, previews, and manual testing |
-| `test/unit/` and `test/integration/` | Client, host, and route tests |
-| `cordis.patch.yml` and `package.json` | Plugin registration, dependencies, and compatibility |
+## Project Directory Tree
 
-## Development
+```text
+dsh-session-delete-trash/
+├── src/
+│   ├── index.js         # Routes, storage, and recovery
+│   └── client.js        # Menu, dialogs, and trash page
+├── locale/              # English and Simplified Chinese
+├── docs/
+│   ├── index.html       # Project website
+│   ├── DETAIL.md
+│   ├── DETAIL.zh.md
+│   ├── TESTING.md
+│   ├── readme-banner.webp
+│   ├── demo.gif
+│   └── trash.png
+├── test/
+│   ├── unit/
+│   └── integration/
+├── cordis.patch.yml
+└── package.json
+```
 
-Run `npm run verify` from the repository root with Node.js 24 or later.
-It runs `npm test`, `npm run check`, and `npm pack --dry-run`. No dependency
-installation or build step is required. Use a temporary `DSH_HOME` for filesystem tests.
+<a id="privacy-and-security"></a>
 
-See the [manual checklist](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/docs/TESTING.md) and [CI workflow](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/.github/workflows/ci.yml).
-
-## Privacy and security
+## Privacy & Security
 
 The plugin reads session headers to identify related sessions and their projects.
 It uses the authenticated Harness Connection channel for requests and sends no

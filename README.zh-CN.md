@@ -4,16 +4,23 @@
 
 **简体中文** · [English](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/README.md)
 
-[![npm version](https://img.shields.io/npm/v/dsh-session-delete-trash?style=flat-square&color=cb3837)](https://www.npmjs.com/package/dsh-session-delete-trash) [![npm downloads](https://img.shields.io/npm/dm/dsh-session-delete-trash?style=flat-square&logo=npm)](https://www.npmjs.com/package/dsh-session-delete-trash) [![license](https://img.shields.io/npm/l/dsh-session-delete-trash?style=flat-square&color=blue)](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/LICENSE) [![CI](https://github.com/afnath-ahamed/dsh-session-delete-trash/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/afnath-ahamed/dsh-session-delete-trash/actions/workflows/ci.yml)
+[![GitHub 最新版本](https://img.shields.io/github/v/release/afnath-ahamed/dsh-session-delete-trash?style=flat-square&label=release&color=e05d44)](https://github.com/afnath-ahamed/dsh-session-delete-trash/releases/latest) [![npm 每月下载量](https://img.shields.io/npm/dm/dsh-session-delete-trash?style=flat-square&logo=npm&label=downloads&color=4c1)](https://www.npmjs.com/package/dsh-session-delete-trash) [![MIT 许可证](https://img.shields.io/badge/license-MIT-e05d44?style=flat-square)](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/LICENSE) [![GitHub 讨论区](https://img.shields.io/badge/GitHub-discussions-0e8ac2?style=flat-square&logo=github)](https://github.com/afnath-ahamed/dsh-session-delete-trash/discussions)
 
-[项目网站](https://afnath-ahamed.github.io/dsh-session-delete-trash/) · [安装](#安装) · [使用](#使用) · [安全模型](#安全模型) · [数据位置](#数据位置) · [更新日志](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/CHANGELOG.md) · [贡献指南](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/CONTRIBUTING.md)
+[网站](https://afnath-ahamed.github.io/dsh-session-delete-trash/) · [安装](#快速开始) · [更新日志](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/CHANGELOG.md) · [贡献指南](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/CONTRIBUTING.md)
+
+![DSH Session Delete Trash 横幅及插件安装路径](https://raw.githubusercontent.com/afnath-ahamed/dsh-session-delete-trash/main/docs/readme-banner.webp)
+
+**DeepSeek Harness 插件** · 已在 Windows 和 Linux CI 中使用 Harness `0.4.0-rc.1` 测试。
+
+---
 
 ## 概览
 
-会话移入回收站后会从侧栏消失，文件仍保存在磁盘上。
-如需释放空间，请打开「会话回收站」，核对后彻底删除不再需要的会话。
+### 演示
 
-![会话回收站示意图，展示会话列表和操作按钮](https://raw.githubusercontent.com/afnath-ahamed/dsh-session-delete-trash/main/docs/preview.zh.svg)
+![将示例会话移入回收站、撤销操作，再从会话回收站中恢复另一个会话](https://raw.githubusercontent.com/afnath-ahamed/dsh-session-delete-trash/main/docs/demo.gif)
+
+在 Harness 网页版中，先撤销对「Homepage redesign」的移动，再从回收站恢复「Release checklist」。两者均为演示会话。[查看回收站截图](https://raw.githubusercontent.com/afnath-ahamed/dsh-session-delete-trash/main/docs/trash.png)。
 
 ### 兼容性
 
@@ -32,29 +39,34 @@
 - **恢复会话**。可在对话框中撤销刚才的操作，也可稍后从回收站恢复整组会话。如果原项目已移除但文件夹仍在，可以重建项目并关联会话。
 - **双语界面**。支持英语和简体中文。
 
-## 快速上手
+## 开始使用
 
-### 安装
+<a id="快速上手"></a>
+<a id="安装"></a>
+
+### 快速开始
 
 1. 在 DeepSeek Harness 中打开「插件 → 添加插件」。
 2. 输入 `dsh-session-delete-trash`，安装插件并重启 Harness。
-3. 在侧栏中找到「会话回收站」。
+3. 打开会话的「…」菜单，选择「移入回收站…」。
+4. 核对涉及的会话，然后点击「移入回收站」。
 
-从本地安装时，在「添加插件」中选择仓库目录。
+关闭对话框前可点击「撤销」，也可稍后在侧栏的「会话回收站」中恢复会话。
+
+### 从终端或本地目录安装
+
 从终端安装时，请将 `PROFILE_NAME` 替换为你使用的 Harness 配置名称。
 
 ```sh
 dsh plugin --profile PROFILE_NAME add dsh-session-delete-trash
 ```
 
-使用以上任一方式安装后，请重启 Harness。
+从本地安装时，在「添加插件」中选择仓库目录。使用以上任一方式安装后，请重启 Harness。
 
 ### 使用
 
 | 操作 | 步骤 |
 | --- | --- |
-| 移入回收站 | 打开会话的「…」菜单，选择「移入回收站…」。核对大小和涉及的会话，再点击「移入回收站」。 |
-| 立即撤销 | 在确认对话框关闭前点击「撤销」，恢复本次移动的所有会话。 |
 | 稍后恢复 | 打开「会话回收站」，点击「恢复」以恢复单个会话，或点击「全部恢复」以恢复整组会话。 |
 | 重新关联项目 | 如果会话恢复到「未分组」且界面提供「重建项目并关联」，可点击该按钮。如果原文件夹已不存在，会话将留在「未分组」中。 |
 | 彻底删除 | 点击「彻底删除」，查看提示中是否包含子代理会话，再确认删除。 |
@@ -67,14 +79,24 @@ dsh plugin --profile PROFILE_NAME add dsh-session-delete-trash
 可以彻底删除单个会话、整组会话或清空回收站。插件不按规则自动清理会话，
 不清除存储在会话目录之外的附件，也不向 AI 智能体提供删除工具。
 
-## 安全模型
+<a id="开发"></a>
+
+## 架构与性能
+
+- **宿主**。单个 ES 模块负责路由、会话检查、文件移动和恢复。
+- **客户端**。会话菜单、对话框和回收站页面直接在 Harness 中运行。插件没有运行时包依赖。
+- **测试**。运行 `npm run verify` 执行单元测试、集成测试、语法检查和打包预演。参见[手动测试清单](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/docs/TESTING.md)和 [CI 工作流](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/.github/workflows/ci.yml)。
+
+在插件 `0.2.0` 的 [Windows 基准测试](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/docs/report-startup-latency.md)中，将 13 个宿主模块合并为一个后，冷导入耗时中位数从 10.252 毫秒降至 5.563 毫秒。每种配置各测试五次。
+
+### 安全模型
 
 - **活动检查**。移动前，Harness 会检查会话、子代理、任务和计划的运行状态。若其中一项仍在运行，整组会话都会保留在原处。
 - **路径检查**。宿主会核对编码后的会话目录名，并检查路径是否位于会话根目录内。
 - **移动校验**。移动后，插件会检查原目录是否已移走，以及回收站条目是否存在。
 - **中断恢复**。启动时，插件会根据操作日志尝试恢复中断的操作。若找回的条目缺少原始路径，界面会显示「无法恢复」。
 
-## 数据位置
+### 数据位置
 
 插件将数据存储在 `$DSH_HOME/plugin-data/dsh-session-delete-trash/` 下。
 
@@ -89,23 +111,31 @@ dsh plugin --profile PROFILE_NAME add dsh-session-delete-trash
 如果恢复失败，请同时保留条目和索引文件。直接将条目复制到
 `$DSH_HOME/sessions/` 会跳过项目目录这一层。
 
-## 项目结构
+<a id="项目结构"></a>
 
-| 路径 | 用途 |
-| --- | --- |
-| `src/index.js` | 宿主服务、路由、回收站存储和恢复 |
-| `src/client.js` | 会话菜单、对话框和回收站页面 |
-| `locale/` 和 `docs/` | 插件元数据、应用内指南、预览和手动测试说明 |
-| `test/unit/` 和 `test/integration/` | 客户端、宿主和路由测试 |
-| `cordis.patch.yml` 和 `package.json` | 插件注册、依赖和兼容性 |
+## 项目目录结构
 
-## 开发
+```text
+dsh-session-delete-trash/
+├── src/
+│   ├── index.js         # 路由、存储和恢复
+│   └── client.js        # 菜单、对话框和回收站页面
+├── locale/              # 英语和简体中文
+├── docs/
+│   ├── index.html       # 项目网站
+│   ├── DETAIL.md
+│   ├── DETAIL.zh.md
+│   ├── TESTING.md
+│   ├── readme-banner.webp
+│   ├── demo.gif
+│   └── trash.png
+├── test/
+│   ├── unit/
+│   └── integration/
+├── cordis.patch.yml
+└── package.json
+```
 
-使用 Node.js 24 或更高版本，在仓库根目录运行 `npm run verify`。
-该命令依次执行 `npm test`、`npm run check` 和 `npm pack --dry-run`。
-无需安装依赖或构建。文件系统测试请使用临时 `DSH_HOME`。
-
-参见[手动测试清单](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/docs/TESTING.md)和 [CI 工作流](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/.github/workflows/ci.yml)。
 
 ## 隐私与安全
 
