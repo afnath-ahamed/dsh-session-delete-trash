@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Session delete trash",
-    "description": "Move DSH sessions to a recoverable trash with undo, then delete permanently only after a second confirmation. Activity-gated and crash-safe.",
+    "title": "Session Trash",
+    "description": "Move sessions to Trash, restore them later or use Undo right after moving, and permanently delete them only after a second confirmation. Active sessions can’t be moved; interrupted operations recover on restart.",
     "detail": "README.md"
   }
 }
