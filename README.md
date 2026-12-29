@@ -171,13 +171,15 @@ npm run check  # syntax-check host and client entry points
 npm run verify # test + check + packaging dry run — run this before a pull request
 ```
 
-Tests never touch a real `$DSH_HOME`: each test creates its own temporary home
-with fixture sessions. The package has no runtime dependencies, so there is
-nothing to install first.
+Use a temporary `DSH_HOME` for filesystem tests. No dependency installation
+or build step is required.
 
-[CONTRIBUTING.md](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/CONTRIBUTING.md)
-explains why `src/index.js` is a single module by design, how the suites are
-organised, and the safety rules a pull request must preserve.
+### Help and contributing
+
+- [Report a bug or request a feature](https://github.com/afnath-ahamed/dsh-session-delete-trash/issues/new/choose).
+- [Ask a question in Discussions](https://github.com/afnath-ahamed/dsh-session-delete-trash/discussions).
+- [Read the contributor guide](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/CONTRIBUTING.md) for testing and session safety requirements.
+- [Report security issues privately](https://github.com/afnath-ahamed/dsh-session-delete-trash/security/policy).
 
 ## License
 

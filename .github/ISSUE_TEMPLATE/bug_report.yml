@@ -40,8 +40,7 @@ body:
     id: plugin-version
     attributes:
       label: Plugin version
-      description: Shown on the plugin page in DSH, or `npm view dsh-session-delete-trash version`.
-      placeholder: 0.2.0
+      description: Enter the installed version shown on the plugin page in DSH.
     validations:
       required: true
 
@@ -49,7 +48,7 @@ body:
     id: dsh-version
     attributes:
       label: DSH version
-      placeholder: 0.3.0-rc.4
+      description: Enter the version of DeepSeek Harness you used.
     validations:
       required: true
 
@@ -81,7 +80,7 @@ body:
     attributes:
       label: Before submitting
       options:
-        - label: I am running the latest published version.
+        - label: I checked for an existing report of this issue.
           required: true
         - label: I did not include session contents, prompts or credentials.
           required: true

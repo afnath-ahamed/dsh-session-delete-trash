@@ -155,12 +155,14 @@ npm run check  # 对宿主与客户端入口做语法检查
 npm run verify # 测试 + 语法检查 + 打包预演——提交 PR 前请先运行
 ```
 
-测试不会触碰真实的 `$DSH_HOME`：每个测试都会创建自己的临时目录和测试用会话。
-本包没有运行时依赖，因此不需要先安装任何东西。
+请使用临时 `DSH_HOME` 测试文件操作。本项目无需安装依赖或构建。
 
-[CONTRIBUTING.md](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/CONTRIBUTING.md)
-说明了 `src/index.js` 为何刻意保持为单个模块、测试套件如何组织，
-以及提交 PR 必须遵守的安全规则。
+### 帮助与贡献
+
+- [报告错误或提出功能请求](https://github.com/afnath-ahamed/dsh-session-delete-trash/issues/new/choose)
+- [在讨论区提问](https://github.com/afnath-ahamed/dsh-session-delete-trash/discussions)
+- [阅读贡献指南](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/CONTRIBUTING.md)，了解测试流程和会话安全要求。
+- [私下报告安全漏洞](https://github.com/afnath-ahamed/dsh-session-delete-trash/security/policy)
 
 ## 许可证
 

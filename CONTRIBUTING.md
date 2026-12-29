@@ -1,123 +1,91 @@
 # Contributing
 
-Thanks for helping. This plugin moves and deletes session data, so the bar for
-changes is a little higher than for a purely cosmetic plugin: a regression here
-can lose a conversation.
+Thanks for helping improve DSH Session Delete Trash.
 
-## Before you start
+Use [Issues](https://github.com/afnath-ahamed/dsh-session-delete-trash/issues/new/choose)
+for bugs and feature requests, and [Discussions](https://github.com/afnath-ahamed/dsh-session-delete-trash/discussions)
+for questions. Discuss substantial changes in an issue first. Small fixes
+can go straight to a pull request.
 
-- **Open an issue first for anything non-trivial.** It is easier to agree on a
-  direction than to rework a large pull request.
-- Small fixes (typos, a broken link, an obvious bug with a one-line fix) can go
-  straight to a pull request.
+Report suspected vulnerabilities privately through [SECURITY.md](SECURITY.md).
+Keep session contents, prompts, credentials, and personal paths out of reports,
+screenshots, and test fixtures.
 
-## Development setup
+## Getting started
 
-The package has **no runtime dependencies**. Node 24 or newer is all you need.
+1. Fork the repository, clone your fork, and create a branch such as
+   `fix/restore-session` or `docs/testing`.
+2. Use Node.js 24 or later with npm. No dependency installation or build
+   step is required.
+3. From the repository root, run the tests before making changes.
 
-```bash
-git clone https://github.com/afnath-ahamed/dsh-session-delete-trash.git
-cd dsh-session-delete-trash
-npm test
-```
+   ```sh
+   npm test
+   ```
 
-To try your checkout inside a real Harness, link it into a profile and restart:
+4. Make one focused change and add tests for the affected behavior.
+5. Run the full local checks before opening a pull request.
 
-```bash
-dsh plugin --profile <profile> add link:<absolute-path-to-this-repo>
-```
+   ```sh
+   npm run verify
+   ```
 
-Restart DSH afterwards — the client bundle is served at startup.
+   This runs the unit and integration tests, checks both JavaScript entry
+   points for syntax errors, and previews the npm package contents.
 
-## The test suites
+## Guidelines
 
-```bash
-npm test       # unit + integration
-npm run check  # syntax-check both entry points
-npm run verify # test + check + packaging dry run, run this before a PR
-```
+- Keep moving to trash as the default. Require a second confirmation for
+  permanent deletion.
+- Refuse to move a session family if a session, subagent, job, or schedule
+  is active. Check activity before changing session data.
+- Preserve session ID validation, path encoding, and directory checks before
+  renaming. Keep routes on the authenticated DSH Connection channel under
+  `/api/dsh-session-delete-trash/*`.
+- Preserve journaling, rollback, and startup recovery. Report failed
+  verification instead of showing a successful move or restore.
 
-`test/unit` covers pure logic (ids, paths, journal, trash store, family
-grouping) and the client rendering modules. `test/integration` drives the real
-route handlers and service against a filesystem.
+## Testing
 
-**Every test builds its own temporary `DSH_HOME`** via `test/helpers.mjs`. Do
-not write tests that read or write a real `$DSH_HOME`, and do not add fixtures
-that depend on sessions existing on the developer's machine.
+- Put focused tests in `test/unit/` and service or route tests in
+  `test/integration/`. For bug fixes, include a regression test that fails
+  before the fix and passes afterward.
+- For filesystem tests, use the helpers in `test/helpers.mjs` with a temporary
+  `DSH_HOME`. Never use real conversations or a personal DSH profile.
+- For UI changes, follow the [manual test checklist](docs/TESTING.md) with
+  disposable sessions in an isolated profile. CI also checks that the plugin
+  loads in a real Harness web app on Linux.
 
-### Adding a test
+## Repository hygiene
 
-Put pure-logic tests in `test/unit`, and anything that touches the filesystem or
-a route handler in `test/integration`. Use the helpers rather than rolling your
-own temp directory, so cleanup stays consistent.
+- Keep the host service, routes, journal, and trash store in `src/index.js`.
+  A single module reduces startup overhead. Preserve exports used by tests.
+- Edit the menu, dialogs, and trash page directly in `src/client.js`.
+  Both entry points are plain ES modules. Discuss new runtime dependencies
+  in an issue before adding them.
+- Review the package file list in `npm run verify` when adding runtime files.
+  Update the `files` list in `package.json` if needed.
 
-### Regression tests
+## Commit messages
 
-A bug fix should come with a test that **fails before the fix and passes after**
-it. Say so in the pull request. A test that passes both ways is not a
-regression test.
-
-## Code layout
-
-| Path | Role |
-|---|---|
-| `src/index.js` | Host half: service, routes, journal, trash store. **One file by design** — see below. |
-| `src/client.js` | Client half: menu entries, confirmation dialog, trash page. |
-| `locale/en.json`, `locale/zh.json` | UI strings. |
-| `cordis.patch.yml` | Bundle patch applied by `dsh plugin add`. |
-
-**`src/index.js` is deliberately a single module.** The plugin ships as a
-bundle, so DSH imports this file before the window appears. Splitting it back
-into many ES modules adds a fixed resolution-and-link cost per module that
-dominated the plugin's own startup work — the split version measured 10.252 ms
-of cold import against 5.563 ms merged. If you need to add code, add it to this
-file rather than introducing a new module, and keep the internal exports that
-the tests import.
-
-## Style
-
-- Plain ES modules, no build step, no transpiler. Node 24 features are fine.
-- No runtime dependencies. Adding one needs a clear justification in the issue.
-- Comments explain **why**, not what. If a line is subtle, say what breaks
-  without it.
-- Match the surrounding formatting. There is no formatter to run.
-
-## Safety rules for pull requests
-
-These are not negotiable, because violating them can destroy user data:
-
-- **Never** make permanent delete the default action. Move-to-trash stays the
-  default, and purge stays behind a second confirmation.
-- **Never** bypass the activity gate. If a session, subagent, job or schedule is
-  active, the operation must refuse and write nothing.
-- **Never** weaken path validation. Session ids are validated and encoded with
-  DSH's own path-segment encoding before any filesystem use, and the resolved
-  directory is re-checked immediately before a rename.
-- **Never** silently swallow a failed verification. If the post-move check
-  cannot prove the source is gone and the entry is present, that is an error.
-- Keep new routes on the authenticated Connection channel
-  (`ctx.connection.fetch.register`) under `/api/dsh-session-delete-trash/*`.
-  Do not add anonymous web routes.
-
-If your change touches any of the above, explain in the pull request why the
-existing guarantee still holds.
+Use a short, descriptive subject with a prefix such as `fix:`, `feat:`,
+`docs:`, `test:`, `perf:`, or `chore:`.
 
 ## Pull requests
 
-- One logical change per pull request.
-- Describe **what was wrong** and **why this fixes it**, not just what changed.
-- Note which platforms you tested on. Windows, Linux and macOS are not verified
-  equally — say what you actually ran.
-- Add an entry under `## Unreleased` in `CHANGELOG.md`. Write it for a user
-  reading a release note, and say why the change was needed.
-- `npm run verify` must pass.
+Explain the problem, the change, and how you verified it. List the commands
+and platforms you tested. If you changed session handling, explain how you
+tested the safety checks and failure paths. Add a user-facing note under
+`Unreleased` in [CHANGELOG.md](CHANGELOG.md).
 
-## Reporting a bug
+## Default branch protection
 
-Include your DSH version, your OS, the plugin version, and the steps you took.
-If a session failed to move or restore, say what the UI reported and whether
-anything appears under `$DSH_HOME/plugin-data/dsh-session-delete-trash/`. Never
-paste session contents or credentials.
+GitHub requires a pull request for changes to `main` and blocks force pushes.
+To undo a merged change, open a pull request with a revert commit.
 
-For a security issue, follow [SECURITY.md](SECURITY.md) instead of opening a
-public issue.
+## Translations
+
+Update English and Simplified Chinese together. Dialog and trash page strings
+live in `src/client.js`. Plugin titles and descriptions live in
+`locale/en.json` and `locale/zh.json`. Keep both READMEs in sync when
+documented behavior changes.
