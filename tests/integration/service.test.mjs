@@ -7,9 +7,9 @@ import {
   auditPath, cleanup, addSession, auditRecords, expectRejectCode, journalDir, unfinishedOperations,
   makeCtx, makeHome, makeService, makeWorkspace, manifestPath, pluginRoot, trashEntriesRoot,
 } from '../helpers.mjs'
-import { moveDirectoryWithRetry } from '../../src/index.js'
-import { pathExists } from '../../src/index.js'
-import { createJournalStore, workspaceDirectory } from '../../src/index.js'
+import { moveDirectoryWithRetry } from '../../index.js'
+import { pathExists } from '../../index.js'
+import { createJournalStore, workspaceDirectory } from '../../index.js'
 
 const silent = { warn() {} }
 

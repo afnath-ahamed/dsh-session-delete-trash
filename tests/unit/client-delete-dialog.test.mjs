@@ -63,7 +63,7 @@ test('move-to-trash confirmation shows labeled stats, count-aware copy, and a su
   let estimate = { ok: true, sessionId: 'session-parent', targetCount: 2, descendants: ['session-child'], bytes: 667136, files: 2 }
   globalThis.fetch = async () => ({ async json() { return estimate } })
   try {
-    await import('../../src/client.js')
+    await import('../../client.js')
     const client = factory(name => {
       if (name === 'react') return { createElement: () => null }
       throw new Error(`unexpected require ${name}`)

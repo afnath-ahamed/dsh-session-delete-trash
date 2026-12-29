@@ -5,6 +5,8 @@ coverage/
 .DS_Store
 
 # Local diagnostics and the unpacked DSH payload: never shipped, never committed.
-analysis/
+/analysis/
 asar-extract/
 asar-extract.log
+playwright-report/
+test-results/

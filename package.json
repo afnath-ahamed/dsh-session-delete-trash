@@ -1,12 +1,12 @@
 {
   "name": "dsh-session-delete-trash",
   "version": "0.4.2",
-  "description": "Delete DeepSeek Harness sessions safely — recoverable trash, undo, and verified permanent delete.",
+  "description": "Delete DeepSeek Harness sessions safely \u00e2\u20ac\u201d recoverable trash, undo, and verified permanent delete.",
   "type": "module",
-  "main": "src/index.js",
+  "main": "index.js",
   "exports": {
-    ".": "./src/index.js",
-    "./client": "./src/client.js",
+    ".": "./index.js",
+    "./client": "./client.js",
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
@@ -28,7 +28,8 @@
     "dsh": "^0.4.0-rc.1"
   },
   "files": [
-    "src",
+    "index.js",
+    "client.js",
     "locale",
     "docs/DETAIL.md",
     "docs/DETAIL.zh.md",
@@ -46,9 +47,14 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node --test \"test/unit/*.test.mjs\" \"test/integration/*.test.mjs\"",
-    "check": "node --check src/index.js && node --check src/client.js",
-    "verify": "npm run test && npm run check && npm pack --dry-run"
+    "build": "node scripts/build.mjs",
+    "test": "npm run build && npm run test:regression && vitest run",
+    "test:regression": "node --test \"tests/unit/*.test.mjs\" \"tests/integration/*.test.mjs\"",
+    "test:browser": "npm run build && playwright test",
+    "check": "node --check index.js && node --check client.js",
+    "analyze": "node scripts/analysis/inventory.mjs",
+    "benchmark": "node scripts/analysis/benchmark.mjs",
+    "verify": "npm test && npm run check && npm run test:browser && npm run analyze && npm pack --dry-run"
   },
   "keywords": [
     "dsh",
@@ -75,5 +81,11 @@
   },
   "publishConfig": {
     "access": "public"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "esbuild": "^0.28.2",
+    "jsdom": "^31.3.0",
+    "vitest": "^5.1.2"
   }
 }

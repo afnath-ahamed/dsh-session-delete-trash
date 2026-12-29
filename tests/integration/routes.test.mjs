@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { cleanup, addSession, makeCtx, makeHome, makeService, makeWorkspace } from '../helpers.mjs'
-import { API_PREFIX, registerRoutes } from '../../src/index.js'
+import { API_PREFIX, registerRoutes } from '../../index.js'
 
 function fakeConnection() {
   const routes = new Map()
@@ -136,7 +136,7 @@ test('apply() registers the routes and disposes them; boot init stays inside DSH
   const previous = process.env.DSH_HOME
   process.env.DSH_HOME = home
   try {
-    const { default: plugin } = await import('../../src/index.js')
+    const { default: plugin } = await import('../../index.js')
     assert.equal(plugin.name, 'dsh-session-delete-trash')
     assert.deepEqual(plugin.inject, ['connection'])
     const { connection, routes } = fakeConnection()
@@ -149,7 +149,7 @@ test('apply() registers the routes and disposes them; boot init stays inside DSH
     plugin.apply(ctx)
     assert.equal(routes.size, 7)
     await new Promise(resolve => setTimeout(resolve, 150))
-    const { pathExists } = await import('../../src/index.js')
+    const { pathExists } = await import('../../index.js')
     assert.equal(await pathExists(`${home}/plugin-data/dsh-session-delete-trash/trash`), true)
     for (const disposer of disposers.reverse()) await disposer()
     assert.equal(routes.size, 0)
@@ -168,7 +168,7 @@ test('disposing before the deferred boot init fires leaves the profile untouched
   const previous = process.env.DSH_HOME
   process.env.DSH_HOME = home
   try {
-    const { default: plugin } = await import('../../src/index.js')
+    const { default: plugin } = await import('../../index.js')
     const { connection, routes } = fakeConnection()
     const disposers = []
     const ctx = {
@@ -183,7 +183,7 @@ test('disposing before the deferred boot init fires leaves the profile untouched
     for (const disposer of disposers.reverse()) await disposer()
     await new Promise(resolve => setTimeout(resolve, 150))
 
-    const { pathExists } = await import('../../src/index.js')
+    const { pathExists } = await import('../../index.js')
     assert.equal(await pathExists(`${home}/plugin-data/dsh-session-delete-trash/trash`), false)
   } finally {
     if (previous === undefined) delete process.env.DSH_HOME
