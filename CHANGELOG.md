@@ -5,7 +5,11 @@ All notable changes to this plugin are recorded here. Entries are newest first.
 Versions follow [Semantic Versioning](https://semver.org/). Until 1.0.0 a minor
 bump may include behaviour changes, so read the entry before upgrading.
 
-## Unreleased
+## 0.4.0 — 2026-12-29
+
+### Changed
+
+- **The plugin is now called “Session Trash”** in English and “会话回收站” in Chinese, with a shorter detail-page description in both languages.
 
 ### Fixed
 
