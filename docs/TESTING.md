@@ -41,8 +41,9 @@ Both paths need a DSH restart before the client bundle is served.
 
 6. Type in the search box. The list updates shortly after you stop typing
    (a short debounce), and the count line reads `<n> of <m> shown`.
-7. Use the filter chips (**All**, **Today**, **7 days**, **30 days**, **Large**)
-   and the sort selector; **Clear** resets search, filter and sort at once.
+7. Use the filter chips (**All**, **Today**, **Last 7 days**, **Older than
+   30 days**, **Large 1 MB+**); **Clear filters** resets search and filter at
+   once. There is no sort selector: entries are always listed newest first.
 8. Search that matches nothing shows "No matching sessions", never "Trash is
    empty".
 9. Family grouping: delete a session that has children. The family appears once,
