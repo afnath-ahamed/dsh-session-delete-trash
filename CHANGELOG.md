@@ -5,6 +5,17 @@ All notable changes to this plugin are recorded here. Entries are newest first.
 Versions follow [Semantic Versioning](https://semver.org/). Until 1.0.0 a minor
 bump may include behaviour changes, so read the entry before upgrading.
 
+## Unreleased
+
+### Fixed
+
+- **A session restored after its project was deleted no longer lands under Ungrouped without a word.** Deleting a workspace removes its registration but keeps the session logs, so restoring one of its trashed sessions moved the files back and then had nothing to reattach to. The restore reported plain success and DSH filed the session under Ungrouped. A trash entry now records the original workspace title and main folder, and a restore reports per session whether the project was reattached, is missing, or refused the attach. When it is missing, the Trash page explains that the session is under Ungrouped and, if the original folder still exists, offers **Recreate project & attach**, which recreates the workspace from the recorded folder and attaches the session. Entries already in the trash from earlier versions recover the folder from the moved session log, so they can be repaired too. Restore itself still never recreates a workspace on its own.
+- **A failed workspace reattach during restore is no longer only a log line.** An `attachSession` refusal is now reported to the caller alongside the restore outcome instead of being swallowed, and the restored session files are kept either way.
+
+### Added
+
+- **A `reattach` route and `reattachWorkspace` service call.** It attaches a restored session to its original workspace, recreating that workspace from the recorded folder when the registration was deleted. It is idempotent, refuses a folder that no longer exists (`project-folder-missing`, HTTP 404), refuses to take a session another workspace already accounts (`session-owned`, HTTP 409), and reports a registry or attach failure as retryable (`workspace-unavailable`, HTTP 503).
+
 ## 0.3.0 — 2026-12-29
 
 ### Changed

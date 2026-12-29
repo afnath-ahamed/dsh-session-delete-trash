@@ -150,6 +150,14 @@ window.__ModuleLoader__.load({
         cancel: 'Cancel', close: 'Close', moveToTrash: 'Move to trash', tryAgain: 'Try again', undo: 'Undo', working: 'Working…',
         delDone: (title, bytes) => `“${title}” was moved to the trash (${bytes}).`,
         undoDone: title => `“${title}” was restored from the trash.`,
+        restoredUngroupedTitle: 'Session restored under Ungrouped',
+        restoredUngroupedBody: 'The session was restored, but its original project was removed from DSH, so it is now listed under Ungrouped. Recreate the project and attach the session to put it back in its group.',
+        restoredProjectGoneBody: 'The session was restored, but its original project was removed from DSH and its folder no longer exists on disk. You’ll find the session under Ungrouped in the sidebar.',
+        restoredFailedBody: 'The session was restored, but it could not be reattached to its project. You’ll find the session under Ungrouped in the sidebar.',
+        restoredProjectLabel: 'Original project',
+        projectPathLabel: 'Folder',
+        reattachProject: 'Recreate project & attach',
+        reattachDone: title => `Project “${title}” was recreated and the session was attached.`,
         trashTitle: 'Session trash',
         loading: 'Reading the trash…',
         trashSummary: (projects, groups, sessions, bytes) => groups === sessions
@@ -190,6 +198,9 @@ window.__ModuleLoader__.load({
         errNotMaterialized: 'This session has no durable log yet; nothing was deleted.',
         errActivity: 'The host activity check is unavailable, so deletion is refused.',
         errUnreadable: 'This trash entry was recovered without its original path and cannot be restored automatically.',
+        errProjectFolderMissing: 'The original project folder no longer exists on disk.',
+        errWorkspaceUnavailable: 'The project workspace could not be created or updated. Try again.',
+        errSessionOwned: 'This session already belongs to another project workspace, so nothing was changed.',
         errIo: 'A filesystem operation failed.',
         errUnknown: 'The operation failed.',
       },
@@ -208,6 +219,14 @@ window.__ModuleLoader__.load({
         cancel: '取消', close: '关闭', moveToTrash: '移入回收站', tryAgain: '重试', undo: '撤销', working: '处理中…',
         delDone: (title, bytes) => `“${title}”已移入回收站（${bytes}）。`,
         undoDone: title => `“${title}”已从回收站恢复。`,
+        restoredUngroupedTitle: '会话已恢复到“未分组”',
+        restoredUngroupedBody: '会话已恢复，但原项目已从 DSH 中移除，因此现在列在“未分组”下。重建项目并关联会话，即可把它放回原来的分组。',
+        restoredProjectGoneBody: '会话已恢复，但原项目已从 DSH 中移除，且其文件夹已不在磁盘上。可在侧栏的“未分组”下找到该会话。',
+        restoredFailedBody: '会话已恢复，但无法重新关联到原项目。可在侧栏的“未分组”下找到该会话。',
+        restoredProjectLabel: '原项目',
+        projectPathLabel: '文件夹',
+        reattachProject: '重建项目并关联',
+        reattachDone: title => `已重建项目“${title}”并关联该会话。`,
         trashTitle: '会话回收站',
         loading: '正在读取回收站…',
         trashSummary: (projects, groups, sessions, bytes) => groups === sessions
@@ -248,6 +267,9 @@ window.__ModuleLoader__.load({
         errNotMaterialized: '该会话还没有落盘日志；没有删除任何内容。',
         errActivity: '宿主的活动检查不可用，因此拒绝删除。',
         errUnreadable: '该回收站条目是在缺少原始路径的情况下恢复的，无法自动还原。',
+        errProjectFolderMissing: '原始项目文件夹已不在磁盘上。',
+        errWorkspaceUnavailable: '无法创建或更新项目工作区，请重试。',
+        errSessionOwned: '该会话已属于另一个项目工作区，未做任何更改。',
         errIo: '文件系统操作失败。',
         errUnknown: '操作失败。',
       },
@@ -263,6 +285,9 @@ window.__ModuleLoader__.load({
       'not-materialized': 'errNotMaterialized',
       'activity-unavailable': 'errActivity',
       'unreadable': 'errUnreadable',
+      'project-folder-missing': 'errProjectFolderMissing',
+      'workspace-unavailable': 'errWorkspaceUnavailable',
+      'session-owned': 'errSessionOwned',
       io: 'errIo',
     }
 
@@ -717,6 +742,97 @@ window.__ModuleLoader__.load({
           { label: cfg.confirmLabel, primary: true, danger: cfg.danger !== false, onClick: run },
         ])
         return modal
+      }
+
+      /**
+       * After a successful restore, tell the user when the restored session's
+       * project could not be reattached. The session itself is back; DSH lists
+       * it under Ungrouped. When the original project folder still exists, offer
+       * to recreate the workspace and attach the session to it.
+       * @param {object} outcome - successful restore response.
+       * @param {Function} refresh - reload the trash list after an attach.
+       */
+      function openRestoredNotice(outcome, refresh) {
+        const items = outcome !== null && outcome !== undefined && Array.isArray(outcome.restored)
+          ? outcome.restored
+          : []
+        const affected = items.filter(item => {
+          const workspace = item !== null && item !== undefined ? item.workspace : undefined
+          return workspace !== null && typeof workspace === 'object'
+            && (workspace.status === 'missing' || workspace.status === 'failed')
+        })
+        if (affected.length === 0) return
+        const first = affected[0]
+        const info = first.workspace
+        const canRecreate = info.status === 'missing' && info.canRecreate === true
+        const projectTitle = entryText(info.title) || t('unknownProject')
+        const projectPath = entryText(info.path)
+        const modal = openModal({ title: t('restoredUngroupedTitle') })
+        const body = modal.body
+
+        const note = document.createElement('div')
+        note.className = 'sesdel-trash-note'
+        note.setAttribute('role', 'status')
+        note.textContent = info.status === 'failed'
+          ? t('restoredFailedBody')
+          : canRecreate ? t('restoredUngroupedBody') : t('restoredProjectGoneBody')
+        body.appendChild(note)
+
+        const card = document.createElement('div')
+        card.className = 'sesdel-trash-card'
+        const eyebrow = document.createElement('div')
+        eyebrow.className = 'sesdel-trash-eyebrow'
+        eyebrow.textContent = t('restoredProjectLabel')
+        const name = document.createElement('div')
+        name.className = 'sesdel-trash-session'
+        name.textContent = projectTitle
+        name.title = projectTitle
+        card.appendChild(eyebrow)
+        card.appendChild(name)
+        if (projectPath !== '') {
+          const pathLine = document.createElement('div')
+          pathLine.className = 'sesdel-trash-row-meta'
+          pathLine.textContent = `${t('projectPathLabel')}: ${projectPath}`
+          pathLine.title = projectPath
+          card.appendChild(pathLine)
+        }
+        body.appendChild(card)
+
+        if (!canRecreate) {
+          modal.setButtons([{ label: t('close'), primary: true, focus: true, onClick: () => modal.close() }])
+          return
+        }
+        let busy = false
+        const reattach = async () => {
+          if (busy) return
+          busy = true
+          modal.setButtons([{ label: t('working'), disabled: true }])
+          modal.setError('')
+          const res = await callApiWithRetry('reattach', {
+            sessionId: first.sessionId,
+            workspaceId: entryText(info.workspaceId),
+            path: projectPath,
+            title: entryText(info.title),
+          })
+          if (!res || !res.ok) {
+            busy = false
+            modal.setError(messageFor(res))
+            modal.setButtons([
+              { label: t('cancel'), onClick: () => modal.close() },
+              { label: t('tryAgain'), primary: true, onClick: reattach },
+            ])
+            return
+          }
+          const attached = res.workspace !== null && typeof res.workspace === 'object' ? res.workspace : {}
+          modal.setBody(t('reattachDone', entryText(attached.title) || projectTitle))
+          modal.setError('')
+          modal.setButtons([{ label: t('close'), primary: true, focus: true, onClick: () => modal.close() }])
+          await refresh()
+        }
+        modal.setButtons([
+          { label: t('close'), onClick: () => modal.close(), focus: true },
+          { label: t('reattachProject'), primary: true, onClick: reattach },
+        ])
       }
 
       function renderDeletePending(modal, title) {
@@ -1223,6 +1339,7 @@ window.__ModuleLoader__.load({
               }
               host.setError('')
               await refresh()
+              openRestoredNotice(restored, refresh)
             })
           }
           actions.appendChild(restoreButton)

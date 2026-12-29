@@ -687,3 +687,211 @@ test('workspace directory resolves through the DSH 0.4 environment store, with a
   assert.equal(workspaceDirectory({ get: () => ({}) }, { id: 'ws-no-path', title: 'No path' }), '')
   assert.equal(workspaceDirectory({ get: () => ({}) }, undefined), '')
 })
+
+test('restore reports a removed workspace and reattach recreates it from the recorded folder', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const projectDir = join(home, 'project-folder')
+  await mkdir(projectDir, { recursive: true })
+  const session = await addSession({ home, id: 'session-orphan-1', cwd: projectDir })
+  const workspace = makeWorkspace('ws-orphan', ['session-orphan-1'], projectDir)
+  workspace.title = 'My Project'
+  const workspaces = [workspace]
+  const { ctx } = makeCtx({ snapshots: [session], workspaces })
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const deleted = await service.trashSession({ sessionId: 'session-orphan-1', title: 'Orphan chat' })
+  const entryId = deleted.entries[0].entryId
+  // The trash entry remembers the project it came from.
+  assert.equal(deleted.entries[0].workspaceTitle, 'My Project')
+  assert.equal(deleted.entries[0].workspacePath, projectDir)
+
+  // The user removes the project from DSH while the session is in the trash.
+  workspaces.splice(0, workspaces.length)
+
+  const restored = await service.restoreEntries({ entryIds: [entryId] })
+  assert.equal(restored.restored.length, 1)
+  assert.deepEqual(restored.restored[0].workspace, {
+    status: 'missing', workspaceId: 'ws-orphan', title: 'My Project', path: projectDir, canRecreate: true,
+  })
+  assert.equal(await pathExists(session.dir), true, 'the session files are restored')
+  assert.equal((await service.listTrash()).length, 0)
+  assert.equal(workspaces.length, 0, 'restore does not silently resurrect the workspace')
+
+  // The explicit user action recreates the workspace and attaches the session.
+  const attached = await service.reattachWorkspace({
+    sessionId: 'session-orphan-1', workspaceId: 'ws-orphan', path: projectDir, title: 'My Project',
+  })
+  assert.equal(attached.workspace.title, 'My Project')
+  assert.equal(workspaces.length, 1)
+  assert.ok(workspaces[0].sessionIds.includes('session-orphan-1'))
+  assert.deepEqual(workspaces[0].calls, [['attach', 'session-orphan-1']])
+})
+
+test('restore reports a removed workspace whose folder is gone and reattach refuses to recreate it', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const projectDir = join(home, 'project-folder')
+  await mkdir(projectDir, { recursive: true })
+  const session = await addSession({ home, id: 'session-orphan-2', cwd: projectDir })
+  const workspace = makeWorkspace('ws-orphan-2', ['session-orphan-2'], projectDir)
+  workspace.title = 'Gone Project'
+  const workspaces = [workspace]
+  const { ctx } = makeCtx({ snapshots: [session], workspaces })
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const deleted = await service.trashSession({ sessionId: 'session-orphan-2', title: 'Gone chat' })
+  workspaces.splice(0, workspaces.length)
+  await rm(projectDir, { recursive: true, force: true })
+
+  const restored = await service.restoreEntries({ entryIds: [deleted.entries[0].entryId] })
+  assert.deepEqual(restored.restored[0].workspace, {
+    status: 'missing', workspaceId: 'ws-orphan-2', title: 'Gone Project', path: projectDir, canRecreate: false,
+  })
+  await expectRejectCode(
+    service.reattachWorkspace({ sessionId: 'session-orphan-2', path: projectDir, title: 'Gone Project' }),
+    'project-folder-missing',
+  )
+  assert.equal(workspaces.length, 0, 'no workspace is resurrected')
+})
+
+test('restore still reports attached when the workspace exists, and reattach is idempotent', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const session = await addSession({ home, id: 'session-orphan-3' })
+  const workspace = makeWorkspace('ws-still', ['session-orphan-3'])
+  const workspaces = [workspace]
+  const { ctx } = makeCtx({ snapshots: [session], workspaces })
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const deleted = await service.trashSession({ sessionId: 'session-orphan-3', title: 'Still chat' })
+  const restored = await service.restoreEntries({ entryIds: [deleted.entries[0].entryId] })
+  assert.deepEqual(restored.restored[0].workspace, { status: 'attached', workspaceId: 'ws-still' })
+  assert.ok(workspace.sessionIds.includes('session-orphan-3'))
+
+  // A second attach to the same live workspace keeps one membership and one workspace.
+  const again = await service.reattachWorkspace({ sessionId: 'session-orphan-3', workspaceId: 'ws-still' })
+  assert.equal(again.workspace.id, 'ws-still')
+  assert.equal(workspaces.length, 1)
+  assert.equal(workspace.sessionIds.filter(id => id === 'session-orphan-3').length, 1)
+})
+
+test('reattach reports workspace-unavailable when the registry cannot create or attach', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const projectDir = join(home, 'project-folder')
+  await mkdir(projectDir, { recursive: true })
+  const session = await addSession({ home, id: 'session-orphan-4', cwd: projectDir })
+  const workspace = makeWorkspace('ws-orphan-4', ['session-orphan-4'], projectDir)
+  const workspaces = [workspace]
+  const { ctx } = makeCtx({ snapshots: [session], workspaces })
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const deleted = await service.trashSession({ sessionId: 'session-orphan-4', title: 'Unavailable chat' })
+  workspaces.splice(0, workspaces.length)
+
+  // A registry whose create() throws is reported as retryable unavailable.
+  const originalCreate = ctx.workspaceRegistry.create
+  ctx.workspaceRegistry.create = async () => { throw new Error('registry is read-only') }
+  await expectRejectCode(
+    service.reattachWorkspace({ sessionId: 'session-orphan-4', path: projectDir, title: 'Project' }),
+    'workspace-unavailable',
+  )
+  ctx.workspaceRegistry.create = originalCreate
+
+  // A created workspace that refuses the attach is also reported, not swallowed.
+  ctx.workspaceRegistry.create = async (path) => {
+    const created = makeWorkspace('ws-refusing', [], path)
+    created.attachSession = async () => { throw new Error('owned by another workspace') }
+    workspaces.push(created)
+    return created
+  }
+  await expectRejectCode(
+    service.reattachWorkspace({ sessionId: 'session-orphan-4', path: projectDir, title: 'Project' }),
+    'workspace-unavailable',
+  )
+  await expectRejectCode(
+    service.reattachWorkspace({ sessionId: 'bad/id', path: projectDir }),
+    'bad-request',
+  )
+  void deleted
+})
+
+test('restore reports failed when the surviving workspace refuses the attach', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const projectDir = join(home, 'project-folder')
+  await mkdir(projectDir, { recursive: true })
+  const session = await addSession({ home, id: 'session-orphan-5', cwd: projectDir })
+  const workspace = makeWorkspace('ws-orphan-5', ['session-orphan-5'], projectDir)
+  workspace.title = 'Busy Project'
+  workspace.attachSession = async () => { throw new Error('owned by another workspace') }
+  const { ctx } = makeCtx({ snapshots: [session], workspaces: [workspace] })
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const deleted = await service.trashSession({ sessionId: 'session-orphan-5', title: 'Failed chat' })
+  const restored = await service.restoreEntries({ entryIds: [deleted.entries[0].entryId] })
+  assert.deepEqual(restored.restored[0].workspace, {
+    status: 'failed', workspaceId: 'ws-orphan-5', title: 'Busy Project', path: projectDir, canRecreate: false,
+  })
+  assert.equal(await pathExists(session.dir), true, 'a refused reattach never loses the restored session')
+})
+
+test('a legacy trash entry without the workspace snapshot falls back to the moved log header', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const projectDir = join(home, 'legacy-project')
+  await mkdir(projectDir, { recursive: true })
+  const session = await addSession({ home, id: 'session-orphan-6', cwd: projectDir })
+  const workspace = makeWorkspace('ws-orphan-6', ['session-orphan-6'], projectDir)
+  const workspaces = [workspace]
+  const { ctx } = makeCtx({ snapshots: [session], workspaces })
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const deleted = await service.trashSession({ sessionId: 'session-orphan-6', title: 'Legacy chat' })
+  const entryId = deleted.entries[0].entryId
+  // Simulate a manifest written by v0.3.0, before workspaceTitle/workspacePath existed.
+  const raw = JSON.parse(await readFile(manifestPath(home), 'utf8'))
+  delete raw.entries[0].workspaceTitle
+  delete raw.entries[0].workspacePath
+  await writeFile(manifestPath(home), JSON.stringify(raw, null, 2), 'utf8')
+  workspaces.splice(0, workspaces.length)
+
+  const restored = await service.restoreEntries({ entryIds: [entryId] })
+  assert.equal(restored.restored[0].workspace.title, 'legacy-project')
+  assert.equal(restored.restored[0].workspace.path, projectDir)
+  assert.equal(restored.restored[0].workspace.canRecreate, true)
+})
+
+test('reattach reports session-owned when another workspace already accounts the restored session', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const projectDir = join(home, 'project-folder')
+  await mkdir(projectDir, { recursive: true })
+  const session = await addSession({ home, id: 'session-orphan-7', cwd: projectDir })
+  const workspace = makeWorkspace('ws-orphan-7', ['session-orphan-7'], projectDir)
+  workspace.title = 'Old Project'
+  const workspaces = [workspace]
+  const { ctx } = makeCtx({ snapshots: [session], workspaces })
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const deleted = await service.trashSession({ sessionId: 'session-orphan-7', title: 'Moved chat' })
+  workspaces.splice(0, workspaces.length)
+  await service.restoreEntries({ entryIds: [deleted.entries[0].entryId] })
+  // The user assigns the restored session to another project before retrying.
+  const other = makeWorkspace('ws-other', ['session-orphan-7'], join(home, 'other-project'))
+  workspaces.push(other)
+
+  await expectRejectCode(
+    service.reattachWorkspace({ sessionId: 'session-orphan-7', path: projectDir, title: 'Old Project' }),
+    'session-owned',
+  )
+  assert.equal(other.sessionIds.filter(id => id === 'session-orphan-7').length, 1, 'the other workspace keeps the session')
+})

@@ -1591,3 +1591,168 @@ test('an unreadable recovered entry is marked, cannot be restored, and still all
     delete globalThis.fetch
   }
 })
+
+/**
+ * A successful restore whose original project could not be reattached used to
+ * look exactly like a full restore. The server now reports the workspace
+ * outcome per restored session; the panel must tell the user the session is
+ * under Ungrouped, and offer to recreate the project when its folder survives.
+ */
+test('restoring a session whose project was removed opens an Ungrouped notice and offers to recreate it', async () => {
+  const { now, body, state } = stubPageGlobals()
+  let entries = [{ entryId: 'tr_orphan', sessionId: 'session-orphan', title: 'Orphan chat', deletedAt: now, sizeBytes: 1024 }]
+  let listCalls = 0
+  const reattachBodies = []
+  globalThis.fetch = async (url, options) => ({
+    async json() {
+      const path = String(url)
+      if (path.endsWith('/restore')) {
+        return {
+          ok: true,
+          operationId: 'op_restore_1',
+          restored: [{
+            entryId: 'tr_orphan',
+            sessionId: 'session-orphan',
+            workspace: {
+              status: 'missing', workspaceId: 'ws-old', title: 'My Project',
+              path: 'C:\\proj\\my-project', canRecreate: true,
+            },
+          }],
+        }
+      }
+      if (path.endsWith('/reattach')) {
+        reattachBodies.push(JSON.parse(options.body))
+        return { ok: true, workspace: { id: 'ws-new', title: 'My Project', path: 'C:\\proj\\my-project' } }
+      }
+      if (path.endsWith('/list')) {
+        listCalls += 1
+        if (listCalls === 1) return { ok: true, entries }
+        entries = []
+        return { ok: true, entries }
+      }
+      return { ok: true }
+    },
+  })
+  try {
+    await import('../../src/client.js?restore-notice=1')
+    const page = mountTrashPage(state.factory, body)
+    teardown = page.unmount
+    await new Promise(resolve => setTimeout(resolve, 20))
+    const restore = allElements(body).find(el => el.tagName === 'button' && el._text === 'Restore')
+    assert.ok(restore, 'the row offers Restore')
+    restore.trigger('click')
+    for (let tick = 0; tick < 12; tick += 1) await new Promise(resolve => setImmediate(resolve))
+
+    const overlay = byClass(body, 'sesdel-trash-overlay')[0]
+    assert.ok(overlay, 'a notice dialog is shown after the restore')
+    const modal = byClass(overlay, 'sesdel-trash-modal')[0]
+    assert.equal(byClass(modal, 'sesdel-trash-title')[0]._text, 'Session restored under Ungrouped')
+    assert.match(byClass(modal, 'sesdel-trash-note')[0]._text, /removed from DSH.*under Ungrouped/)
+    assert.equal(byText(modal, 'My Project'), byText(modal, 'My Project'), 'the original project is named')
+    assert.match(modal.textContent, /C:\\proj\\my-project/, 'the recorded folder is shown')
+    const footer = () => byClass(modal, 'sesdel-trash-footer')[0]
+    const labels = () => allElements(footer()).filter(el => el.tagName === 'button').map(el => el._text)
+    assert.deepEqual(labels(), ['Close', 'Recreate project & attach'])
+
+    const recreate = allElements(footer()).find(el => el.tagName === 'button' && el._text === 'Recreate project & attach')
+    recreate.trigger('click')
+    for (let tick = 0; tick < 12; tick += 1) await new Promise(resolve => setImmediate(resolve))
+
+    assert.deepEqual(reattachBodies, [{
+      sessionId: 'session-orphan',
+      workspaceId: 'ws-old',
+      path: 'C:\\proj\\my-project',
+      title: 'My Project',
+    }], 'the explicit action sends the restored session and its recorded project')
+    assert.equal(byClass(modal, 'sesdel-trash-body')[0]._text,
+      'Project “My Project” was recreated and the session was attached.')
+    assert.deepEqual(labels(), ['Close'], 'the dialog stops offering the action once it succeeded')
+    assert.ok(listCalls >= 3, 'the list is refreshed again after the attach')
+  } finally {
+    teardown()
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.fetch
+  }
+})
+
+test('an orphaned restore whose project folder is gone explains the state without an unavailable action', async () => {
+  const { now, body, state } = stubPageGlobals()
+  const entries = [{ entryId: 'tr_gone', sessionId: 'session-gone', title: 'Gone chat', deletedAt: now, sizeBytes: 1024 }]
+  const requests = []
+  globalThis.fetch = async (url) => ({
+    async json() {
+      const path = String(url)
+      requests.push(path)
+      if (path.endsWith('/restore')) {
+        return {
+          ok: true,
+          operationId: 'op_restore_2',
+          restored: [{
+            entryId: 'tr_gone',
+            sessionId: 'session-gone',
+            workspace: {
+              status: 'missing', workspaceId: 'ws-gone', title: 'Gone Project',
+              path: 'D:\\old\\gone-project', canRecreate: false,
+            },
+          }],
+        }
+      }
+      return { ok: true, entries }
+    },
+  })
+  try {
+    await import('../../src/client.js?restore-notice-gone=1')
+    const page = mountTrashPage(state.factory, body)
+    teardown = page.unmount
+    await new Promise(resolve => setTimeout(resolve, 20))
+    allElements(body).find(el => el.tagName === 'button' && el._text === 'Restore').trigger('click')
+    for (let tick = 0; tick < 12; tick += 1) await new Promise(resolve => setImmediate(resolve))
+
+    const modal = byClass(body, 'sesdel-trash-modal')[0]
+    assert.ok(modal, 'the notice is still shown: the session was restored')
+    assert.match(byClass(modal, 'sesdel-trash-note')[0]._text, /no longer exists on disk.*under Ungrouped/)
+    const buttons = allElements(modal).filter(el => el.tagName === 'button')
+    assert.deepEqual(buttons.map(el => el._text), ['Close'], 'no Recreate action is offered when the folder is missing')
+    assert.equal(requests.filter(url => url.endsWith('/reattach')).length, 0)
+    buttons[0].trigger('click')
+    assert.equal(byClass(body, 'sesdel-trash-overlay').length, 0, 'Close dismisses the notice')
+  } finally {
+    teardown()
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.fetch
+  }
+})
+
+test('an ordinary restore that reattached its project shows no notice', async () => {
+  const { now, body, state } = stubPageGlobals()
+  const entries = [{ entryId: 'tr_fine', sessionId: 'session-fine', title: 'Fine chat', deletedAt: now, sizeBytes: 1024 }]
+  globalThis.fetch = async (url) => ({
+    async json() {
+      if (String(url).endsWith('/restore')) {
+        return {
+          ok: true,
+          operationId: 'op_restore_3',
+          restored: [{ entryId: 'tr_fine', sessionId: 'session-fine', workspace: { status: 'attached', workspaceId: 'ws-fine' } }],
+        }
+      }
+      return { ok: true, entries }
+    },
+  })
+  try {
+    await import('../../src/client.js?restore-notice-attached=1')
+    const page = mountTrashPage(state.factory, body)
+    teardown = page.unmount
+    await new Promise(resolve => setTimeout(resolve, 20))
+    allElements(body).find(el => el.tagName === 'button' && el._text === 'Restore').trigger('click')
+    for (let tick = 0; tick < 12; tick += 1) await new Promise(resolve => setImmediate(resolve))
+    assert.equal(byClass(body, 'sesdel-trash-overlay').length, 0, 'a full restore keeps the quiet success path')
+    assert.equal(byClass(body, 'sesdel-trash-error')[0]._text, '')
+  } finally {
+    teardown()
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.fetch
+  }
+})

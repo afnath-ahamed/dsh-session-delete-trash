@@ -38,6 +38,8 @@ import manifest from '../package.json' with { type: 'json' }
 const HTTP_STATUS = Object.freeze({
   'bad-request': 400,
   'not-found': 404,
+  'project-folder-missing': 404,
+  'session-owned': 409,
   'live': 409,
   'family-protected': 409,
   'busy': 409,
@@ -46,6 +48,7 @@ const HTTP_STATUS = Object.freeze({
   'path-refused': 422,
   'not-materialized': 422,
   'activity-unavailable': 503,
+  'workspace-unavailable': 503,
   'io': 500,
   'internal': 500,
 })
@@ -54,6 +57,8 @@ const HTTP_STATUS = Object.freeze({
 const MESSAGES = Object.freeze({
   'bad-request': 'The request is malformed.',
   'not-found': 'The session was not found.',
+  'project-folder-missing': 'The original project folder no longer exists on disk.',
+  'session-owned': 'The session already belongs to another workspace.',
   'live': 'The session is still running; stop it before deleting.',
   'family-protected': 'A session in this subagent family is still running; nothing was deleted.',
   'busy': 'Another delete operation is already running.',
@@ -62,13 +67,14 @@ const MESSAGES = Object.freeze({
   'path-refused': 'The session path failed validation; nothing was deleted.',
   'not-materialized': 'The session has no durable log yet; nothing was deleted.',
   'activity-unavailable': 'The host activity gate is unavailable, so deletion is refused.',
+  'workspace-unavailable': 'The host workspace service could not create or update the project workspace.',
   'io': 'A filesystem operation failed.',
   'internal': 'An internal error occurred.',
 })
 
 /** Codes for which retrying later can succeed. */
 const RETRYABLE_CODES = Object.freeze(new Set([
-  'live', 'family-protected', 'busy', 'in-flight', 'io', 'internal',
+  'live', 'family-protected', 'busy', 'in-flight', 'workspace-unavailable', 'io', 'internal',
 ]))
 
 /** A failure with a stable public code. */
@@ -1341,6 +1347,32 @@ async function moveDirectoryWithRetry(from, to) {
 }
 
 /**
+ * Whether a recorded project path is an existing directory that a workspace
+ * can be created for. Relative paths, files and missing directories are false.
+ * @param {unknown} path - candidate directory path.
+ * @returns {Promise<boolean>} whether the directory exists.
+ */
+async function isExistingDirectory(path) {
+  if (typeof path !== 'string' || path === '' || !isAbsolute(path)) return false
+  try {
+    return (await stat(path)).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Whether a removed workspace can be recreated from its recorded main folder.
+ * @param {object} ctx - plugin context.
+ * @param {string} path - recorded main folder of the removed workspace.
+ * @returns {Promise<boolean>} whether the registry can create a workspace there.
+ */
+async function canRecreateWorkspace(ctx, path) {
+  const registry = registryOf(ctx)
+  return typeof registry?.create === 'function' && isExistingDirectory(path)
+}
+
+/**
  * Create the session-delete service.
  * @param {object} ctx - plugin context (real Cordis context or a test double).
  * @param {object} [config] - reserved configuration (accepted, ignored in this release).
@@ -1450,6 +1482,24 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
     } catch {
       return undefined
     }
+  }
+
+  /**
+   * Workspace title and main folder saved with a trashed entry. Entries
+   * written before the snapshot existed fall back to the moved log's cwd.
+   * Must run while the entry directory is still in the trash.
+   * @param {object} entry - trash manifest row.
+   * @returns {Promise<{ title: string, path: string }>} original project info.
+   */
+  async function originalWorkspaceOf(entry) {
+    let path = typeof entry.workspacePath === 'string' ? entry.workspacePath : ''
+    let title = typeof entry.workspaceTitle === 'string' ? entry.workspaceTitle.trim() : ''
+    if (path === '') {
+      const header = await readHeaderFromEntry(entry.entryId)
+      if (typeof header?.cwd === 'string' && header.cwd !== '') path = header.cwd
+    }
+    if (title === '' && path !== '') title = projectTitleFromPath(path)
+    return { title, path }
   }
 
   /**
@@ -1756,6 +1806,8 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
       projectDir: basename(dirname(target.directory)),
       sessionDirName: basename(target.directory),
       workspaceId: workspace?.id ?? null,
+      workspaceTitle: typeof workspace?.title === 'string' ? workspace.title : '',
+      workspacePath: workspaceDirectory(ctx, workspace),
       sizeBytes: target.bytes,
       deletedAt: Date.now(),
       parentSessionId: target.header?.parentSession ?? null,
@@ -1907,6 +1959,7 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
     })
     try {
       const removed = []
+      const restored = []
       for (const entry of entries) {
         if (entry.unreadable === true) {
           throw failure('unreadable', 'this trash entry was recovered without its original path', { entryId: entry.entryId })
@@ -1930,6 +1983,22 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
         if (await pathExists(target)) {
           throw failure('path-refused', 'the restore target already exists', { entryId: entry.entryId, target })
         }
+        const hadWorkspace = typeof entry.workspaceId === 'string' && entry.workspaceId !== ''
+        let workspace
+        if (hadWorkspace) {
+          try {
+            workspace = workspaceById(ctx, entry.workspaceId)
+          } catch {
+            workspace = undefined
+          }
+        }
+        // Read legacy fallback fields before the entry leaves the trash.
+        const originalWorkspace = hadWorkspace && workspace === undefined
+          ? await originalWorkspaceOf(entry)
+          : { title: '', path: '' }
+        const canRecreate = hadWorkspace && workspace === undefined
+          ? await canRecreateWorkspace(ctx, originalWorkspace.path)
+          : false
         await mkdir(dirname(target), { recursive: true })
         await moveDirectory(entryDirectory, target)
         await recordStep(operation, {
@@ -1938,12 +2007,32 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
           undo: { type: 'move-to-trash', from: target, to: entryDirectory },
         })
 
-        if (typeof entry.workspaceId === 'string' && entry.workspaceId !== '') {
-          try {
-            const workspace = workspaceById(ctx, entry.workspaceId)
-            if (workspace !== undefined) await workspace.attachSession(entry.sessionId)
-          } catch (error) {
-            logger.warn?.(`restore: re-attaching workspace failed: ${String(error)}`)
+        let workspaceStatus = { status: 'none' }
+        if (hadWorkspace) {
+          if (workspace === undefined) {
+            workspaceStatus = {
+              status: 'missing',
+              workspaceId: entry.workspaceId,
+              title: originalWorkspace.title,
+              path: originalWorkspace.path,
+              canRecreate,
+            }
+          } else {
+            try {
+              await workspace.attachSession(entry.sessionId)
+              workspaceStatus = { status: 'attached', workspaceId: entry.workspaceId }
+            } catch (error) {
+              logger.warn?.(`restore: re-attaching workspace failed: ${String(error)}`)
+              workspaceStatus = {
+                status: 'failed',
+                workspaceId: entry.workspaceId,
+                title: typeof workspace.title === 'string' && workspace.title.trim() !== ''
+                  ? workspace.title
+                  : originalWorkspace.title,
+                path: workspaceDirectory(ctx, workspace) || originalWorkspace.path,
+                canRecreate: false,
+              }
+            }
           }
         }
 
@@ -1954,6 +2043,7 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
           undo: { type: 'manifest-add', entry },
         })
         await emitAdded(ctx, entry.sessionId)
+        restored.push({ entryId: entry.entryId, sessionId: entry.sessionId, workspace: workspaceStatus })
       }
       await trash.removeMany(removed)
 
@@ -1976,7 +2066,7 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
       })
       return {
         operationId: operation.operationId,
-        restored: entries.map(entry => ({ entryId: entry.entryId, sessionId: entry.sessionId })),
+        restored,
       }
     } catch (error) {
       const publicError = toPublicError(error)
@@ -1998,6 +2088,70 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
    */
   async function restoreEntries({ entryIds } = {}) {
     return withLock(() => restoreEntriesLocked(entryIds))
+  }
+
+  /**
+   * Attach an already restored session to its original workspace. When the
+   * workspace registration was deleted, recreate it from the recorded main
+   * folder if that folder still exists on disk.
+   * @param {{ sessionId: string, workspaceId?: string, path?: string, title?: string }} input - restored session and original project info.
+   * @returns {Promise<{ workspace: { id: string, title: string, path: string } }>} attached workspace.
+   */
+  async function reattachWorkspace({ sessionId, workspaceId, path, title } = {}) {
+    if (!isSessionId(sessionId)) throw failure('bad-request', 'invalid session id')
+    return withLock(async () => {
+      let workspace
+      if (typeof workspaceId === 'string' && workspaceId !== '') {
+        try {
+          workspace = workspaceById(ctx, workspaceId)
+        } catch {
+          workspace = undefined
+        }
+      }
+      if (workspace === undefined) {
+        if (!(await isExistingDirectory(path))) {
+          throw failure('project-folder-missing', 'the original project folder no longer exists', { sessionId, path })
+        }
+        const registry = registryOf(ctx)
+        if (registry === undefined || typeof registry.create !== 'function') {
+          throw failure('workspace-unavailable', 'the host workspace service cannot create a workspace', { sessionId })
+        }
+        try {
+          workspace = await registry.create(
+            path,
+            typeof title === 'string' && title.trim() !== '' ? title.trim() : undefined,
+          )
+        } catch (error) {
+          throw failure('workspace-unavailable', `cannot recreate the project workspace: ${String(error)}`, { sessionId, path }, error)
+        }
+      }
+      if (workspace === undefined || typeof workspace.attachSession !== 'function') {
+        throw failure('workspace-unavailable', 'the project workspace cannot accept the session', { sessionId })
+      }
+      let owner
+      try {
+        owner = workspaceOf(ctx, sessionId)
+      } catch {
+        owner = undefined
+      }
+      if (owner !== undefined && owner.id !== workspace.id) {
+        throw failure('session-owned', 'the session already belongs to another workspace', {
+          sessionId, workspaceId: owner.id,
+        })
+      }
+      try {
+        await workspace.attachSession(sessionId)
+      } catch (error) {
+        throw failure('workspace-unavailable', `cannot attach the restored session: ${String(error)}`, { sessionId }, error)
+      }
+      return {
+        workspace: {
+          id: typeof workspace.id === 'string' ? workspace.id : (typeof workspaceId === 'string' ? workspaceId : ''),
+          title: typeof workspace.title === 'string' ? workspace.title : '',
+          path: workspaceDirectory(ctx, workspace) || (typeof path === 'string' ? path : ''),
+        },
+      }
+    })
   }
 
   /**
@@ -2239,6 +2393,7 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
     trashSession,
     listTrash,
     restoreEntries,
+    reattachWorkspace,
     undoOperation,
     purgeEntries,
     dispose() {
@@ -2347,6 +2502,18 @@ function createHandlers(service) {
         throw toPublicError(Object.assign(new Error('entryIds is required'), { code: 'bad-request' }))
       }
       const outcome = await service.restoreEntries({ entryIds })
+      return { ok: true, ...outcome }
+    },
+    reattach: async (body) => {
+      if (typeof body.sessionId !== 'string' || body.sessionId === '') {
+        throw toPublicError(Object.assign(new Error('sessionId is required'), { code: 'bad-request' }))
+      }
+      const outcome = await service.reattachWorkspace({
+        sessionId: body.sessionId,
+        workspaceId: typeof body.workspaceId === 'string' ? body.workspaceId : undefined,
+        path: typeof body.path === 'string' ? body.path : undefined,
+        title: typeof body.title === 'string' ? body.title : undefined,
+      })
       return { ok: true, ...outcome }
     },
     purge: async (body) => {
