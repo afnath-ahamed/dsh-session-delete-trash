@@ -6,7 +6,7 @@
 
 [![npm version](https://img.shields.io/npm/v/dsh-session-delete-trash?style=flat-square&color=cb3837)](https://www.npmjs.com/package/dsh-session-delete-trash) [![npm downloads](https://img.shields.io/npm/dm/dsh-session-delete-trash?style=flat-square&logo=npm)](https://www.npmjs.com/package/dsh-session-delete-trash) [![license](https://img.shields.io/npm/l/dsh-session-delete-trash?style=flat-square&color=blue)](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/LICENSE) [![CI](https://github.com/afnath-ahamed/dsh-session-delete-trash/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/afnath-ahamed/dsh-session-delete-trash/actions/workflows/ci.yml)
 
-[安装](#安装) · [使用](#使用) · [安全模型](#安全模型) · [数据位置](#数据位置) · [更新日志](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/CHANGELOG.md) · [贡献指南](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/CONTRIBUTING.md)
+[项目网站](https://afnath-ahamed.github.io/dsh-session-delete-trash/) · [安装](#安装) · [使用](#使用) · [安全模型](#安全模型) · [数据位置](#数据位置) · [更新日志](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/CHANGELOG.md) · [贡献指南](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/CONTRIBUTING.md)
 
 ## 概览
 

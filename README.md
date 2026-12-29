@@ -6,7 +6,7 @@ Move DeepSeek Harness sessions to trash, undo a move, or restore a conversation 
 
 [![npm version](https://img.shields.io/npm/v/dsh-session-delete-trash?style=flat-square&color=cb3837)](https://www.npmjs.com/package/dsh-session-delete-trash) [![npm downloads](https://img.shields.io/npm/dm/dsh-session-delete-trash?style=flat-square&logo=npm)](https://www.npmjs.com/package/dsh-session-delete-trash) [![license](https://img.shields.io/npm/l/dsh-session-delete-trash?style=flat-square&color=blue)](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/LICENSE) [![CI](https://github.com/afnath-ahamed/dsh-session-delete-trash/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/afnath-ahamed/dsh-session-delete-trash/actions/workflows/ci.yml)
 
-[Install](#install) · [Use](#use) · [Safety](#safety-model) · [Storage](#where-data-lives) · [Changelog](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/CHANGELOG.md) · [Contributing](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/CONTRIBUTING.md)
+[Website](https://afnath-ahamed.github.io/dsh-session-delete-trash/) · [Install](#install) · [Use](#use) · [Safety](#safety-model) · [Storage](#where-data-lives) · [Changelog](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/CHANGELOG.md) · [Contributing](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/CONTRIBUTING.md)
 
 ## Overview
 
