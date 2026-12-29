@@ -5,6 +5,19 @@ All notable changes to this plugin are recorded here. Entries are newest first.
 Versions follow [Semantic Versioning](https://semver.org/). Until 1.0.0 a minor
 bump may include behaviour changes, so read the entry before upgrading.
 
+## Unreleased
+
+### Documentation
+
+- **The README now says where trashed sessions actually live.** It described `trash/` as holding “moved session directories + manifest.json”, but the sessions are one directory deeper: `trash/entries/<entryId>/`, with `manifest.json` beside it acting only as an index. Someone trying to recover a conversation by hand after uninstalling looked at one JSON file, concluded the sessions were gone, and would have deleted the trash directory that still held them. Both the README and `docs/DETAIL.md` now state the real layout and spell out the one manual recovery step: copy the entry directory back to `$DSH_HOME/sessions/` under its original name. `docs/TESTING.md` already listed `trash/entries/`, so the docs had been contradicting each other.
+- **Both READMEs were restructured to the same shape and the same facts.** They now follow Overview, Key Features, Status and scope, Compatibility, Install, Use, Where data lives, Safety model, Project layout, Privacy and security, Development, License — the order the sibling `dsh-project-icons` README uses. The two languages had drifted to 93 and 85 lines with different sections, so a Chinese reader was told a different safety story from an English one. The English and Simplified Chinese files now carry the identical section list.
+- **Missing capabilities are stated as a scope section instead of a footnote.** The old status line was buried in the feature list and named the absent features by their internal blueprint terms. It now says what the user is not protected against: no selective-scope or policy-based deletion, no attachment garbage collection, and no agent tool.
+- **Features name the controls that exist.** “Size and age filters” became the five real filter chips — All, Today, Last 7 days, Older than 30 days, Large 1 MB+ — and the screenshot that already shipped in `docs/` is now shown in the README instead of being referenced only from the in-app Overview.
+- **The safety model records three guarantees it already kept but did not describe:** a refusal writes nothing because the activity gate runs before any mutation, a failed post-move verification is an error rather than a warning, and the audit trail is capped at 5,000 records and stays within that bound across restarts.
+- **The Development section no longer duplicates CONTRIBUTING and CHANGELOG.** The startup measurement (10.252 ms → 5.563 ms) appeared in three files and is now kept in the changelog alone; the README links out instead.
+- **Removed a test step that described a control the app does not render.** `docs/TESTING.md` told testers to use a “sort selector”, but the trash page has no sort UI: its internal sort is fixed to newest-first.
+- No runtime code changed: `src/index.js` and `src/client.js` are untouched, so there is no behavioural difference and the published bundle is identical. The release exists so the corrected documentation reaches the app through the normal npm update.
+
 ## 0.4.2 — 2026-12-30
 
 ### Changed
