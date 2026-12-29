@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-delete-trash",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Delete DeepSeek Harness sessions safely — recoverable trash, undo, and verified permanent delete.",
   "type": "module",
   "main": "src/index.js",
@@ -52,17 +52,15 @@
   },
   "keywords": [
     "dsh",
-    "deepseek-harness",
     "dsh-plugin",
-    "dsh-bundle",
+    "deepseek-harness",
     "session-management",
     "session-delete",
-    "session-trash",
     "session-recovery",
-    "trash",
+    "session-trash",
     "recycle-bin",
-    "undo",
     "rollback",
+    "undo",
     "data-safety"
   ],
   "author": "afnath-ahamed",

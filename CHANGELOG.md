@@ -5,6 +5,12 @@ All notable changes to this plugin are recorded here. Entries are newest first.
 Versions follow [Semantic Versioning](https://semver.org/). Until 1.0.0 a minor
 bump may include behaviour changes, so read the entry before upgrading.
 
+## 0.4.2 — 2026-12-30
+
+### Changed
+
+- **The npm keyword list is now eleven tags that describe what the plugin does.** The old list mixed three kinds of entry: tags that duplicated each other (`plugin` next to `dsh-plugin`, `trash` next to `session-trash`, `dsh-bundle` next to `dsh-plugin`), and `cordis`, which names DSH's internal plugin framework rather than anything a user searches for. The list is now `dsh`, `dsh-plugin`, `deepseek-harness`, `session-management`, `session-delete`, `session-recovery`, `session-trash`, `recycle-bin`, `rollback`, `undo`, `data-safety`. Every remaining tag maps to a real search — deleting a session, recovering a deleted session, the recycle bin, undo and rollback, and data safety. No runtime behaviour changed.
+
 ## 0.4.1 — 2026-12-30
 
 ### Fixed
