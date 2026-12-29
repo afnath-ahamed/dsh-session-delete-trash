@@ -5,6 +5,12 @@ All notable changes to this plugin are recorded here. Entries are newest first.
 Versions follow [Semantic Versioning](https://semver.org/). Until 1.0.0 a minor
 bump may include behaviour changes, so read the entry before upgrading.
 
+## 0.4.1 — 2026-12-30
+
+### Fixed
+
+- **Settings → Components no longer prints `dsh-session-delete-trash` twice under the plugin row.** The bundle row now uses the short slug `session-trash` as its `id`, distinct from the package `name`. DSH renders the row id and the module name below the title, each only when it differs from the title, so an id equal to the name showed the same text twice. This follows DSH's own row-id convention, as `dsh-market`/`dshmarket` and `better-sidebar`/`dsh-better-sidebar` do.
+
 ## 0.4.0 — 2026-12-29
 
 ### Changed
