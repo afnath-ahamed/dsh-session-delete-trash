@@ -114,6 +114,12 @@ footer nav{flex-wrap:wrap;gap:14px}
   .brand{max-width:190px}
 }
 </style>
+<meta name="twitter:title" content="DSH Session Delete Trash">
+<meta name="twitter:description" content="Move DeepSeek Harness sessions to local trash, undo a move or restore a conversation later.">
+<style>
+.recording{display:block;height:auto;width:100%;max-width:940px;margin:24px auto 0;border-radius:16px}
+.release{display:inline-flex;vertical-align:middle}
+</style>
 </head>
 <body id="top">
 <header class="wrap">
@@ -132,6 +138,7 @@ footer nav{flex-wrap:wrap;gap:14px}
   <section class="hero">
     <div>
       <div class="eyebrow" data-zh="DeepSeek Harness 社区插件">DeepSeek Harness plugin</div>
+      <a class="release" href="https://github.com/afnath-ahamed/dsh-session-delete-trash/releases/latest"><img alt="GitHub release" src="https://img.shields.io/github/v/release/afnath-ahamed/dsh-session-delete-trash?style=flat-square"></a>
       <h1><b data-zh="移入回收站">Move to trash.</b><span data-zh="稍后恢复">Restore later.</span></h1>
       <p class="lead" data-zh="把会话移入本地回收站，让侧栏更清爽。可以立即撤销，也可以稍后按项目找回对话。">Move sessions out of your sidebar and into local trash. Undo a move immediately or restore a conversation by project later.</p>
       <div class="actions">
@@ -159,6 +166,13 @@ footer nav{flex-wrap:wrap;gap:14px}
         <div role="status" class="status" data-zh="试试「恢复」。演示仅使用示例数据。">Try Restore. This demo uses sample data only.</div>
       </div>
     </div>
+  </section>
+  <section class="block">
+    <h2 data-zh="撤销操作和恢复会话">Undo and Restore in Harness</h2>
+    <details>
+      <summary data-zh="查看操作演示">Watch the session recovery demo</summary>
+      <img class="recording" width="1024" height="624" loading="lazy" src="demo.gif" alt="Move, undo and restore a sample session in Harness">
+    </details>
   </section>
   <section id="features" class="block">
     <h2 data-zh="管理会话">Managing your sessions</h2>
@@ -210,10 +224,11 @@ footer nav{flex-wrap:wrap;gap:14px}
       <table>
         <tr><th>DeepSeek Harness</th><td><code>^0.4.0-rc.1</code></td></tr>
         <tr><th>Node.js</th><td data-zh="24 或更高版本">24 or later</td></tr>
-        <tr><th>Windows</th><td data-zh="本地测试">Local testing</td></tr>
-        <tr><th>Linux</th><td data-zh="CI 验证插件加载和列表接口">CI checks loading and the list route</td></tr>
+        <tr><th>Windows</th><td data-zh="在 Chromium 中测试 Harness 网页版">Harness web app in Chromium</td></tr>
+        <tr><th>Linux</th><td data-zh="双浏览器测试及 Harness 侧栏恢复">Chromium, Firefox and Harness sidebar recovery</td></tr>
         <tr><th>macOS</th><td data-zh="尚未验证">Unverified</td></tr>
       </table>
+      <p><a href="https://github.com/afnath-ahamed/dsh-session-delete-trash/actions/workflows/ci.yml" data-zh="自动测试结果">CI results</a> · <a href="https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/scripts/ci/harness-ui.mjs" data-zh="Harness 测试">Harness test</a></p>
     </section>
   </div>
 </main>

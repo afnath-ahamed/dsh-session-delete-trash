@@ -8,14 +8,16 @@ With DeepSeek Harness 0.4.0-rc.1 and pnpm 10 installed, run
 `npm run test:harness`. The script installs the packed plugin in a temporary
 profile, checks the authenticated list route and drives the web UI in Chromium.
 Its synthetic session includes a completed turn because Harness hides blank
-sessions from the sidebar.
+sessions from the sidebar. The check opens both localized Overview tabs with
+external requests blocked. It verifies the README text independently of remote
+badges and screenshots.
 
 ## Manual test checklist
 
 These tests use only sessions you create yourself. Do **not** pick an existing
 conversation for the first run.
 
-## Install
+### Install
 
 Market install: open the plugin's details page in the DSH plugin manager and
 choose **Install**. The details page should show the plugin Overview from
@@ -23,12 +25,12 @@ choose **Install**. The details page should show the plugin Overview from
 and short description appear, the locale `meta.detail` entries or the README
 files did not ship.
 
-For a local checkout, run `npm ci` and `npm run build` first, then use
+For a local checkout, run `npm ci` and `npm run build`. Use
 `dsh plugin --profile <profile> add link:<path-to-this-repo>`, then restart DSH.
 
 Both paths need a DSH restart before the client bundle is served.
 
-## Trash and restore
+### Trash and restore
 
 1. Create a fresh throwaway conversation and send one short message. Note its title.
 2. Session row `…` menu → **Move session to trash…**
@@ -42,14 +44,14 @@ Both paths need a DSH restart before the client bundle is served.
      and size.
    - **Restore** returns it; the sidebar row reappears.
 
-## Permanent delete
+### Permanent delete
 
 5. Move the session to trash once more, open the trash page and click
    **Delete permanently**. Confirm the second prompt.
    - The entry disappears and the trash size shrinks.
    - The session must not come back after a page refresh or a DSH restart.
 
-## Page behaviour
+### Page behaviour
 
 6. Type in the search box. The list updates shortly after you stop typing
    (a short debounce), and the count line reads `<n> of <m> shown`.
@@ -61,7 +63,7 @@ Both paths need a DSH restart before the client bundle is served.
 9. Family grouping: delete a session that has children. The family appears once,
    children indented and read-only, and the actions apply to the whole family.
 
-## Refusal and recovery
+### Refusal and recovery
 
 10. Refusal test: start a prompt in a throwaway session so it is actively
     running, then try **Move session to trash…** from its row menu.
@@ -70,7 +72,7 @@ Both paths need a DSH restart before the client bundle is served.
 11. Startup recovery: hard to trigger by hand; the automated suite covers it with
     a simulated crash mid-purge. No manual step is required.
 
-## Where to look on disk
+### Where to look on disk
 
 - `$DSH_HOME/plugin-data/dsh-session-delete-trash/trash/manifest.json`
 - `$DSH_HOME/plugin-data/dsh-session-delete-trash/trash/entries/`

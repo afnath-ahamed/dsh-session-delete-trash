@@ -28,8 +28,8 @@ In the Harness web app, we undo a move for **Homepage redesign**, then restore *
 | --- | --- |
 | DeepSeek Harness | Package range `^0.4.0-rc.1`. CI checks `0.4.0-rc.1`. |
 | Node.js | 24 or later. CI uses Node.js 24. |
-| Windows | Used for development and local testing. |
-| Linux | CI runs the test suite, starts Harness, and checks the plugin’s `list` route. |
+| Windows | Undo and Restore tested in the Harness web app using Chromium. |
+| Linux | CI tests the plugin in Chromium and Firefox and verifies sidebar recovery in Harness using Chromium. |
 | macOS | Unverified. |
 
 ## Key Features
@@ -40,8 +40,6 @@ In the Harness web app, we undo a move for **Homepage redesign**, then restore *
 - **Use either language.** The interface supports English and Simplified Chinese.
 
 ## Getting Started
-
-<a id="install"></a>
 
 ### Quick start
 
@@ -79,15 +77,15 @@ You can permanently delete a single session or a group. You can also empty the t
 does not run automatic cleanup rules, remove attachments stored outside
 session directories, or expose deletion as an AI agent tool.
 
-<a id="development"></a>
-
 ## Architecture & Performance
 
 - **Host.** A single ES module handles routes, session checks, file moves, and recovery.
 - **Client.** The session menu, dialogs, and trash page run directly in Harness. The plugin has no runtime package dependencies.
 - **Testing.** Run `npm ci` and `npx playwright install chromium firefox`, then `npm run verify` to build, run unit, integration and browser tests, and check the package. See the [manual checklist](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/docs/TESTING.md) and [CI workflow](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/.github/workflows/ci.yml).
 
-In a [Windows benchmark](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/docs/report-startup-latency.md) of plugin `0.2.0`, consolidating 13 host modules into one reduced median cold import time from 10.252 ms to 5.563 ms across five runs per configuration.
+In 21 paired runs on Windows, median cold imports for the 0.4.3 bundles took 7.42 ms for the host and 2.56 ms for the client, down from 8.04 ms and 3.51 ms before bundling. These timings exclude application startup. Run `npm run benchmark` to measure local imports and `npm run profile` for grouping, search and UI timings.
+
+- **Coverage.** 89 Node regression tests, 4 Vitest tests and 20 Playwright scenarios in both Chromium and Firefox. A separate Harness test covers sidebar recovery, permanent deletion and both localized Overviews.
 
 ### Safety model
 
@@ -112,8 +110,6 @@ a session to its original project directory. If restoration fails, keep the
 entry and manifest together. Copying an entry directly into `$DSH_HOME/sessions/`
 skips the project directory.
 
-<a id="project-layout"></a>
-
 ## Project Directory Tree
 
 ```text
@@ -128,8 +124,8 @@ dsh-session-delete-trash/
 ├── locale/              # English and Simplified Chinese
 ├── docs/
 │   ├── index.html       # Project website
-│   ├── DETAIL.md
-│   ├── DETAIL.zh.md
+│   ├── banner.svg
+│   ├── banner.png
 │   ├── TESTING.md
 │   ├── readme-banner.webp
 │   ├── demo.gif
@@ -141,8 +137,6 @@ dsh-session-delete-trash/
 ├── cordis.patch.yml
 └── package.json
 ```
-
-<a id="privacy-and-security"></a>
 
 ## Privacy & Security
 

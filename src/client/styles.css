@@ -101,3 +101,8 @@
 .sesdel-trash-skeleton{display:flex;flex-direction:column;gap:8px;margin-top:12px;}
 .sesdel-trash-skel-row{height:44px;border-radius:8px;border:1px solid var(--dsw-alias-border-l,rgba(0,0,0,.1));background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.06));animation:sesdel-trash-pulse 1.2s ease-in-out infinite;}
 @keyframes sesdel-trash-pulse{0%,100%{opacity:.5}50%{opacity:1}}
+
+@media (max-width: 440px) {
+  .sesdel-trash-modal { box-sizing: border-box; min-width: 0; width: calc(100vw - 24px); overflow-wrap: anywhere; }
+  .sesdel-trash-footer { flex-wrap: wrap; }
+}

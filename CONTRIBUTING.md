@@ -64,6 +64,39 @@ screenshots, and test fixtures.
 - Review the package file list in `npm run verify` when adding runtime files.
   Update the `files` list in `package.json` if needed.
 
+## Brand assets
+
+Edit `docs/banner.svg` and run `npm run assets` with Playwright Chromium
+installed. Inspect the 1280 × 640 PNG and WebP outputs before committing
+them with their source. Font availability can affect rasterization. The website
+uses `docs/banner.png` for shared links. Both READMEs use `docs/readme-banner.webp`.
+GitHub's repository social preview is managed separately in Settings.
+
+## Measurement scripts
+
+- `npm run profile` measures inspection, move, list and restore with temporary
+  files. It also times grouping, rendering and debounced search in Chromium
+  with 100, 1,000 and 3,000 synthetic entries.
+- `npm run benchmark` starts 11 fresh processes per bundle and reports the
+  median import time. Build first. Compare on the same machine.
+- `npm run check:files` flags unreachable production modules and documentation
+  images without a reference. Review candidates before removing anything.
+
+## Performance testing
+
+Run `npm test` to check the 10,000-entry model budgets and unchanged-list
+polling cost. Investigate regressions before adjusting thresholds. Report the
+OS, Node version, dataset and timings with performance changes.
+
+## Release process
+
+1. Update the package and lockfile versions, changelog and both READMEs.
+2. Build and commit both bundles. Run `npm run verify` and `npm run test:harness`.
+3. Merge through a reviewed pull request after CI passes. Tag the merged commit
+   and create a GitHub release with What changed, Compatibility and install instructions.
+4. Publish from that clean commit with `npm publish --access public` after
+   release approval. Check the npm version and gitHead against the GitHub tag.
+
 ## Commit messages
 
 Use a short, descriptive subject with a prefix such as `fix:`, `feat:`,

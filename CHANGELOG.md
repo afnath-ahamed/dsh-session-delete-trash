@@ -5,6 +5,12 @@ All notable changes to this plugin are recorded here. Entries are newest first.
 Versions follow [Semantic Versioning](https://semver.org/). Until 1.0.0 a minor
 bump may include behaviour changes, so read the entry before upgrading.
 
+## Unreleased
+
+- Show the English or Simplified Chinese README in the Harness plugin Overview.
+- Add the recovery demo and verification links to the website.
+- Expand browser, accessibility and performance checks.
+
 ## 0.4.3 — 2026-12-30
 
 ### Development

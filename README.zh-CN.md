@@ -28,8 +28,8 @@
 | --- | --- |
 | DeepSeek Harness | 软件包声明的版本范围为 `^0.4.0-rc.1`。CI 使用 `0.4.0-rc.1`。 |
 | Node.js | 24 或更高版本。CI 使用 Node.js 24。 |
-| Windows | 用于开发和本地测试。 |
-| Linux | CI 运行测试套件，启动 Harness 并检查插件的 `list` 路由。 |
+| Windows | 已在 Chromium 中通过 Harness 网页版验证撤销和恢复。 |
+| Linux | CI 在 Chromium 和 Firefox 中测试插件，并在 Chromium 中验证真实 Harness 的侧栏恢复。 |
 | macOS | 尚未验证。 |
 
 ## 主要功能
@@ -40,9 +40,6 @@
 - **双语界面**。支持英语和简体中文。
 
 ## 开始使用
-
-<a id="快速上手"></a>
-<a id="安装"></a>
 
 ### 快速开始
 
@@ -79,15 +76,15 @@ dsh plugin --profile PROFILE_NAME add dsh-session-delete-trash
 可以彻底删除单个会话、整组会话或清空回收站。插件不按规则自动清理会话，
 不清除存储在会话目录之外的附件，也不向 AI 智能体提供删除工具。
 
-<a id="开发"></a>
-
 ## 架构与性能
 
 - **宿主**。单个 ES 模块负责路由、会话检查、文件移动和恢复。
 - **客户端**。会话菜单、对话框和回收站页面直接在 Harness 中运行。插件没有运行时包依赖。
 - **测试**。先运行 `npm ci` 和 `npx playwright install chromium firefox`，再运行 `npm run verify` 执行构建、单元测试、集成测试、浏览器测试和打包检查。参见[手动测试清单](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/docs/TESTING.md)和 [CI 工作流](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/.github/workflows/ci.yml)。
 
-在插件 `0.2.0` 的 [Windows 基准测试](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/docs/report-startup-latency.md)中，将 13 个宿主模块合并为一个后，冷导入耗时中位数从 10.252 毫秒降至 5.563 毫秒。每种配置各测试五次。
+在 Windows 上对比 21 轮独立的 Node.js 进程，模块化构建的宿主和客户端冷导入时间中位数分别为 7.42 ms 和 2.56 ms（重构前为 8.04 ms 和 3.51 ms）。这些数据来自 0.4.3，不含应用启动时间。运行 `npm run benchmark` 测量本机导入时间。运行 `npm run profile` 测量分组、搜索和界面响应时间。
+
+- **测试覆盖**。89 项 Node.js 回归测试、4 项 Vitest 测试和 20 个 Playwright 场景（分别在 Chromium 和 Firefox 中执行）。另有独立的 Harness 测试，验证侧栏恢复、永久删除和双语概览。
 
 ### 安全模型
 
@@ -111,8 +108,6 @@ dsh plugin --profile PROFILE_NAME add dsh-session-delete-trash
 如果恢复失败，请同时保留条目和索引文件。直接将条目复制到
 `$DSH_HOME/sessions/` 会跳过项目目录这一层。
 
-<a id="项目结构"></a>
-
 ## 项目目录结构
 
 ```text
@@ -127,8 +122,8 @@ dsh-session-delete-trash/
 ├── locale/              # 英语和简体中文
 ├── docs/
 │   ├── index.html       # 项目网站
-│   ├── DETAIL.md
-│   ├── DETAIL.zh.md
+│   ├── banner.svg
+│   ├── banner.png
 │   ├── TESTING.md
 │   ├── readme-banner.webp
 │   ├── demo.gif

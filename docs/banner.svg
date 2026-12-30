@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+  <title>DSH Session Delete Trash</title>
+  <desc>Move sessions to local trash, undo a move or restore a session later.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1">
+      <stop stop-color="#090919"/><stop offset="1" stop-color="#151328"/>
+    </linearGradient>
+    <linearGradient id="tile" x2="1" y2="1">
+      <stop stop-color="#5136c1"/><stop offset="1" stop-color="#1b155a"/>
+    </linearGradient>
+    <linearGradient id="accent">
+      <stop stop-color="#9760ff"/><stop offset="1" stop-color="#5aefd5"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#5d3be6" stop-opacity=".48"/><stop offset="1" stop-color="#5d3be6" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <path fill="url(#bg)" d="M0 0h1280v640H0z"/>
+  <circle cx="248" cy="320" r="295" fill="url(#halo)"/>
+  <g transform="translate(88 160) scale(5)">
+    <rect width="64" height="64" rx="15" fill="url(#tile)"/>
+    <g stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <path d="M18 22h28M26 22v-4h12v4M23 22l2 26h14l2-26M29 29v12M35 29v12" stroke="#ff7979"/>
+      <circle cx="47" cy="47" r="9" fill="#101126" stroke="#34e0ad"/>
+      <path d="M43 47l3 3 5-6" stroke="#34e0ad"/>
+    </g>
+  </g>
+  <g transform="translate(465 0)" font-family="Arial, sans-serif" fill="#f7f6ff">
+    <text y="220" font-size="56" font-weight="bold" letter-spacing="-1.6">DSH Session Delete Trash</text>
+    <text y="266" fill="#c6c4ec" font-size="26">Move sessions to trash. Undo now or restore later.</text>
+    <g transform="translate(0 302)" text-anchor="middle" font-size="20">
+      <rect width="176" height="44" rx="9" fill="url(#accent)"/>
+      <rect x="194" width="176" height="44" rx="9" fill="#29283f" stroke="#46445d"/>
+      <rect x="388" width="206" height="44" rx="9" fill="#29283f" stroke="#46445d"/>
+      <text x="88" y="29" fill="#101126" font-weight="bold">DSH plugin</text>
+      <text x="282" y="29">MIT License</text>
+      <text x="491" y="29">Offline · Private</text>
+    </g>
+    <g transform="translate(0 401)" font-size="22" font-weight="bold">
+      <circle cx="12" r="12" fill="#925aff"/><text x="36" y="8">Local trash</text>
+      <circle cx="203" r="12" fill="#53e5d0"/><text x="227" y="8">Undo</text>
+      <circle cx="344" r="12" fill="#ff4865"/><text x="368" y="8">Restore</text>
+      <circle cx="505" r="12" fill="#f7bd00"/><text x="529" y="8">Project groups</text>
+    </g>
+    <text y="462" fill="#53eed3" font-family="monospace" font-weight="bold" font-size="23">Plugins → Add plugin → dsh-session-delete-trash</text>
+  </g>
+</svg>
