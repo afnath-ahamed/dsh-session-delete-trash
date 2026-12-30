@@ -103,8 +103,9 @@ READMEs if the sample changes. Capture never overwrites published assets.
 ## Measurement scripts
 
 - `npm run profile` measures inspection, move, list and restore with temporary
-  files. It also times grouping, rendering and debounced search in Chromium
-  with 100, 1,000 and 3,000 synthetic entries. The default is seven runs.
+  files. It measures grouping in Node.js and rendering and debounced search
+  in Chromium with 100, 1,000 and 3,000 synthetic entries. The default is
+  seven runs.
   Set `PROFILE_RUNS` from 3 to 100 for median and nearest-rank p95 results.
   With fewer than 20 runs the reported p95 is the maximum.
 - `npm run benchmark` starts 11 fresh processes per bundle and reports the
@@ -126,8 +127,9 @@ package at 200 KiB. Review bundle growth before changing these budgets.
 1. Update the version in `package.json` and `package-lock.json`. Move the
    relevant changelog entries under the new version. Update both READMEs
    when behavior, compatibility or published measurements change.
-2. Run the checks in [Testing](#testing). Inspect the package file list and
-   commit any changes to generated bundles with their source.
+2. Run `npm run verify` and the packaged plugin checks in [Testing](#testing).
+   Inspect the package file list and commit any changes to generated bundles
+   with their source.
 3. Merge the release pull request after CI passes. Tag the merged commit
    as `vX.Y.Z` and create a GitHub release with **What changed**,
    **Compatibility** and **Install** instructions.
