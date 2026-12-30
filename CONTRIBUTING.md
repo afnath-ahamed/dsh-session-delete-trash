@@ -27,11 +27,9 @@ screenshots, and test fixtures.
 
 3. Make one focused change and include a regression test.
 4. Run `npm run verify` to build the plugin, run Node, Vitest and Playwright
-   suites, check syntax and inspect the npm package. Commit both generated
+   suites, check syntax and inspect the npm package. Commit changes to generated
    bundles with the source. CI checks that they match.
-5. For a packaged app check, install DeepSeek Harness 0.4.0-rc.1 and pnpm 10
-   on PATH and run `npm run test:harness`. Chromium checks Undo and Restore
-   against a synthetic session in a temporary home.
+5. For packaged web and Windows desktop checks, follow [Testing](#testing).
 
 ## Guidelines
 
@@ -55,6 +53,28 @@ screenshots, and test fixtures.
 - For UI changes, follow the [manual test checklist](docs/TESTING.md) with
   disposable sessions in an isolated profile. CI also checks that the plugin
   loads in a real Harness web app on Linux.
+
+### Packaged plugin checks
+
+- **Web** — Install DeepSeek Harness `0.4.0-rc.2` and pnpm 10 on PATH, then
+  run `npm run test:harness`. Chromium checks Undo, Restore, persistence
+  and interrupted moves with a synthetic session in a temporary home.
+  Linux CI covers both `0.4.0-rc.2` (primary) and `0.4.0-rc.1` (compatibility).
+- **Windows desktop** — With the standard per-user Harness installation,
+  run `npm run test:desktop`. It opens temporary app windows and checks
+  startup rollback in an isolated profile. Signed-in UI checks are manual.
+
+Set `SDT_EXPECT_HARNESS_VERSION` to the version under test to fail on a
+runtime mismatch. For example, run the following in Windows PowerShell
+with both primary targets installed.
+
+```powershell
+$env:SDT_EXPECT_HARNESS_VERSION = '0.4.0-rc.2'
+npm run test:harness
+npm run test:desktop
+```
+
+See [the testing guide](docs/TESTING.md) for setup and the manual checklist.
 
 ## Repository hygiene
 
@@ -103,12 +123,18 @@ package at 200 KiB. Review bundle growth before changing these budgets.
 
 ## Release process
 
-1. Update the package and lockfile versions, changelog and both READMEs.
-2. Build and commit both bundles. Run `npm run verify` and `npm run test:harness`.
-3. Merge through a reviewed pull request after CI passes. Tag the merged commit
-   and create a GitHub release with What changed, Compatibility and install instructions.
-4. Publish from that clean commit with `npm publish --access public` after
-   release approval. Check the npm version and gitHead against the GitHub tag.
+1. Update the version in `package.json` and `package-lock.json`. Move the
+   relevant changelog entries under the new version. Update both READMEs
+   when behavior, compatibility or published measurements change.
+2. Run the checks in [Testing](#testing). Inspect the package file list and
+   commit any changes to generated bundles with their source.
+3. Merge the release pull request after CI passes. Tag the merged commit
+   as `vX.Y.Z` and create a GitHub release with **What changed**,
+   **Compatibility** and **Install** instructions.
+4. After release approval, publish from a clean checkout of that tag with
+   `npm publish --access public`. Replace `X.Y.Z` with the released version
+   and compare `npm view dsh-session-delete-trash@X.Y.Z version gitHead`
+   with the release version and the commit shown by `git rev-list -1 vX.Y.Z`.
 
 ## Commit messages
 
