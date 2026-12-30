@@ -26,7 +26,7 @@
 
 | 环境 | 要求或测试情况 |
 | --- | --- |
-| Windows 桌面版 | 已在 DeepSeek Harness `0.4.0-rc.2` 上测试启动时的恢复功能。参见[手动界面测试清单](docs/TESTING.md#manual-test-checklist)。 |
+| Windows 桌面版 | 已在 DeepSeek Harness `0.4.0-rc.2` 上测试启动时的恢复功能。参见[手动界面测试清单](TESTING.md#manual-test-checklist)。 |
 | 网页版 | 已在 Windows 上使用 Chromium 测试 DeepSeek Harness `0.4.0-rc.2`。 |
 | Linux | CI 在 Chromium 和 Firefox 中测试插件。CI 还通过 Playwright 在 Chromium 中验证将会话移入回收站、撤销移动、恢复会话，以及重启 Harness 后回滚中断的移动操作。 |
 | 网页版 | CI 在 Chromium 中测试 DeepSeek Harness `0.4.0-rc.1`，以验证向后兼容性。 |

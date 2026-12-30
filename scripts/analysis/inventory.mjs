@@ -26,7 +26,7 @@ for (const lang of ['en', 'zh']) {
   const file = 'locale/' + lang + '.json'
   assert.ok(files.has(file))
   const detail = JSON.parse(readFileSync(file, 'utf8')).meta.detail
-  assert.equal(detail, lang === 'en' ? 'README.md' : 'README.zh-CN.md')
+  assert.equal(detail, lang === 'en' ? 'README.md' : 'docs/README.zh-CN.md')
   assert.ok(files.has(detail))
   const markdown = readFileSync(detail, 'utf8')
   assert.doesNotMatch(markdown, /<a\s+id=/i)

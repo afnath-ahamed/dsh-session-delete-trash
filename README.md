@@ -2,7 +2,7 @@
 
 Move DeepSeek Harness sessions to trash, undo a move, or restore a conversation later.
 
-**English** · [简体中文](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/README.zh-CN.md)
+**English** · [简体中文](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/docs/README.zh-CN.md)
 
 [![Latest GitHub release](https://img.shields.io/github/v/release/afnath-ahamed/dsh-session-delete-trash?style=flat-square&label=release&color=e05d44)](https://github.com/afnath-ahamed/dsh-session-delete-trash/releases/latest) [![Monthly npm downloads](https://img.shields.io/npm/dm/dsh-session-delete-trash?style=flat-square&logo=npm&label=downloads&color=4c1)](https://www.npmjs.com/package/dsh-session-delete-trash) [![MIT license](https://img.shields.io/badge/license-MIT-e05d44?style=flat-square)](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/LICENSE) [![GitHub discussions](https://img.shields.io/badge/GitHub-discussions-0e8ac2?style=flat-square&logo=github)](https://github.com/afnath-ahamed/dsh-session-delete-trash/discussions)
 

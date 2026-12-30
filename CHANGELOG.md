@@ -7,6 +7,11 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ## Unreleased
 
+## 0.4.8 — 2026-12-31
+
+- Move `README.zh-CN.md` to `docs/README.zh-CN.md` so `README.md` is the only root README file in the npm package, ensuring npmjs.com displays the English README while keeping the Simplified Chinese Overview in DeepSeek Harness.
+- Update the project website design and layout (`docs/index.html`).
+
 ## 0.4.7 — 2026-12-31
 
 - Align the English and Simplified Chinese READMEs, clarify compatibility and installation, and expand the project directory tree.

@@ -356,7 +356,7 @@ function setLanguage(lang) {
   document.title = chinese ? "DSH Session Delete Trash · DeepSeek Harness 会话回收站" : "DSH Session Delete Trash · Recoverable deletion for DeepSeek Harness"
   for (const el of elements) el.textContent = chinese ? el.dataset.zh : el.dataset.en
   for (const button of languages) button.setAttribute('aria-pressed', String(button.dataset.lang === lang))
-  document.querySelector('#docs').href = chinese ? 'https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/README.zh-CN.md' : 'https://github.com/afnath-ahamed/dsh-session-delete-trash#readme'
+  document.querySelector('#docs').href = chinese ? 'https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/docs/README.zh-CN.md' : 'https://github.com/afnath-ahamed/dsh-session-delete-trash#readme'
 }
 const menuToggle = document.querySelector('.menu-toggle')
 const mobileNav = document.querySelector('#mobile-nav')
