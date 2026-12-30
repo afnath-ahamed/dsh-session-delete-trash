@@ -39,18 +39,31 @@ export async function seedWorkspace(home) {
     { params: { [constants.ZSTD_c_checksumFlag]: 1 } })
   const file = join(dir, 'session.v4.jsonl.zstd')
   await writeFile(file, Buffer.concat([frame([header]), frame(events)]))
-  return { sessionId, file }
+  return { sessionId, file, header }
 }
 
-export async function verifyUI(url, { sessionId, file }) {
+export async function verifyUI(url, { sessionId, file }, restart) {
   const browser = await chromium.launch()
   try {
-    const page = await browser.newPage({ locale: 'en-US' })
+    const page = await browser.newPage({ locale: 'en-US', viewport: { width: 1024, height: 624 } })
+    const capture = process.env.SDT_CAPTURE_DIR
+    let frame = 0
+    async function snapshot(isTrash = false) {
+      if (!capture) return
+      await page.mouse.move(0, 0)
+      // Do not publish a local username or temporary directory in the demo.
+      const bytes = await page.screenshot({
+        animations: 'disabled',
+        style: '.sesdel-trash-project-path { display: none !important; }',
+      })
+      await writeFile(join(capture, 'frame-' + frame++ + '.png'), bytes)
+      if (isTrash) await writeFile(join(capture, 'trash.png'), bytes)
+    }
     page.setDefaultTimeout(10000)
     const row = page.locator('[data-row-key="session:' + sessionId + '"]')
     const text = name => page.getByText(name, { exact: true })
     const button = name => page.getByRole('button', { name, exact: true })
-    // Keep the packaged test offline, including external README media.
+    // Block outbound requests. Documentation images are served by the fixture.
     const localOnly = route => new URL(route.request().url()).origin === new URL(url).origin
       ? route.continue() : route.abort()
     await page.route('**/*', localOnly)
@@ -60,6 +73,29 @@ export async function verifyUI(url, { sessionId, file }) {
     await text('Get started').waitFor()
     await page.keyboard.press('Escape')
     await text('Get started').waitFor({ state: 'hidden' })
+    const reconnect = async (reboot, operationId) => {
+      if (reboot) {
+        await page.goto('about:blank')
+        url = await restart(operationId)
+        await page.goto(url, { timeout: 60000 })
+      } else {
+        await page.reload({ timeout: 60000 })
+      }
+      await text('Session trash').first().waitFor({ timeout: 30000 })
+      const welcome = text('Continue')
+      const prompt = text('Get started')
+      await welcome.or(prompt).first().waitFor({ timeout: 6000 }).catch(error => {
+        if (error.name !== 'TimeoutError') throw error
+      })
+      if (await welcome.isVisible()) {
+        await welcome.click()
+        await prompt.waitFor()
+      }
+      if (await prompt.isVisible()) {
+        await page.keyboard.press('Escape')
+        await prompt.waitFor({ state: 'hidden' })
+      }
+    }
     const openMenu = async () => {
       await row.hover()
       await row.locator('[data-context-menu-trigger]').evaluate(trigger => trigger.click())
@@ -78,27 +114,51 @@ export async function verifyUI(url, { sessionId, file }) {
       const restored = await readFile(file)
       expect(restored.subarray(0, baseline.length).equals(baseline)).toBe(true)
     }
-    const move = async () => {
+    const move = async (record = false) => {
       await openMenu()
       await text('Move session to trash…').click()
+      await expect(button('Move to trash')).toBeEnabled()
+      if (record) await snapshot()
       baseline = await readFile(file)
+      const result = page.waitForResponse(res => res.url().endsWith('/dsh-session-delete-trash/delete'))
       await button('Move to trash').click()
       await button('Undo').waitFor()
       await expect(row).toHaveCount(0)
+      return (await (await result).json()).operationId
     }
-    await move()
+    await snapshot()
+    await move(true)
+    await snapshot()
     await button('Undo').click()
     await page.getByText(/was restored from the trash/).waitFor()
     await button('Close').click()
     await expect(row).toBeVisible()
     await verifyLog()
-    await move()
+    await snapshot()
+    await move(true)
     await button('Close').click()
-    await text('Session trash').click()
+    for (const reboot of [false, true]) {
+      await reconnect(reboot)
+      await text('Session trash').first().click()
+      await expect(button('Restore')).toBeVisible({ timeout: 10000 })
+      await expect(row).toHaveCount(0)
+    }
+    console.log('[real-app] Trash survived browser reload and host restart')
+    await snapshot(true)
     await button('Restore').click()
     await text('Trash is empty').waitFor()
     await expect(row).toBeVisible()
     await verifyLog()
+    await snapshot()
+    await reconnect(true)
+    await expect(row).toBeVisible()
+    await verifyLog()
+    const interrupted = await move()
+    expect(interrupted).toBeTruthy()
+    await reconnect(true, interrupted)
+    await expect(row).toBeVisible({ timeout: 15000 })
+    await verifyLog()
+    console.log('[real-app] Restored session persisted and simulated interrupted move rolled back')
     // Only the generated session in this fresh profile can enter this check.
     await move()
     await button('Close').click()
@@ -113,10 +173,21 @@ export async function verifyUI(url, { sessionId, file }) {
     await text('Trash is empty').waitFor()
     await expect(row).toHaveCount(0)
     console.log('[real-app] Cancel preserved the entry and confirmed deletion cleared it')
+    // Serve the same documentation images locally for deterministic rendering.
+    for (const file of ['readme-banner.webp', 'demo.gif']) {
+      await page.route('**/docs/' + file, route => route.fulfill({ path: 'docs/' + file }))
+    }
     await text('Plugins').first().click()
     await text('Session Trash').first().click({ timeout: 30000 })
     await text('Overview').filter({ visible: true }).first().click()
     await text('Architecture & Performance').first().waitFor()
+    for (const file of ['readme-banner.webp', 'demo.gif']) {
+      const image = page.locator('img[src$="/docs/' + file + '"]').first()
+      await image.scrollIntoViewIfNeeded()
+      await expect.poll(() => image.evaluate(node => node.naturalWidth)).toBeGreaterThan(0)
+      await expect(image).toBeVisible()
+    }
+    await expect(page.locator('a[href$="/docs/trash.png"]').first()).toHaveCount(1)
     const other = await browser.newPage({
       locale: 'zh-CN', storageState: { cookies: await page.context().cookies(), origins: [] },
     })

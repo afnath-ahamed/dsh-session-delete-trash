@@ -7,10 +7,27 @@ Chromium and Firefox workflows, syntax checks and package inspection.
 With DeepSeek Harness 0.4.0-rc.1 and pnpm 10 installed, run
 `npm run test:harness`. The script installs the packed plugin in a temporary
 profile, checks the authenticated list route and drives the web UI in Chromium.
-Its synthetic session includes a completed turn because Harness hides blank
-sessions from the sidebar. The check opens both localized Overview tabs with
-external requests blocked. It verifies the README text independently of remote
-badges and screenshots.
+The synthetic conversation includes a completed turn because Harness hides
+blank sessions. The test reloads the page, restarts the host before and after
+Restore, then simulates interruption by removing the completion marker and
+setting the last move back to the executing phase while the host is stopped.
+It checks the original log bytes and sidebar row after recovery. External
+requests are blocked. The English Overview uses the local banner and GIF
+as fixtures, and the Chinese Overview is checked with images unavailable.
+
+## Windows desktop
+
+Run `npm run test:desktop` with the standard per-user Windows installation
+of DeepSeek Harness. Two temporary app windows may briefly appear. The test
+creates a fresh desktop profile and Electron data directory, installs the
+packed plugin there using the bundled CLI, and launches the real application
+with a simulated interrupted move. It verifies rollback, byte preservation
+and the empty trash manifest. It does not sign in or use the personal profile.
+
+To check signed-in desktop UI behavior, use a dedicated test account and a
+disposable profile. Follow the checklist below, including restarting the app
+with an entry in trash and once more after restoring it. Verify the session
+is under the original project and opens with its original messages.
 
 ## Manual test checklist
 

@@ -7,6 +7,9 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ## Unreleased
 
+- Verify trash persistence and interrupted moves across Harness restarts, including a Windows desktop startup check.
+- Add local performance measurements, browser rendering checks, bundle size budgets and documentation capture tools.
+
 ## 0.4.4 — 2026-12-30
 
 - Keep keyboard focus inside dialogs, restore focus on close and fit narrow screens.

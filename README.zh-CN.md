@@ -28,7 +28,7 @@
 | --- | --- |
 | DeepSeek Harness | 软件包声明的版本范围为 `^0.4.0-rc.1`。CI 使用 `0.4.0-rc.1`。 |
 | Node.js | 24 或更高版本。CI 使用 Node.js 24。 |
-| Windows | 已在 Chromium 中通过 Harness 网页版验证撤销和恢复。 |
+| Windows | 已在 Chromium 中测试网页版的撤销与恢复。桌面版 `0.4.0-rc.2` 已验证启动时回滚中断的移动操作。 |
 | Linux | CI 在 Chromium 和 Firefox 中测试插件，并在 Chromium 中验证真实 Harness 的侧栏恢复。 |
 | macOS | 尚未验证。 |
 
@@ -82,9 +82,23 @@ dsh plugin --profile PROFILE_NAME add dsh-session-delete-trash
 - **客户端**。会话菜单、对话框和回收站页面直接在 Harness 中运行。插件没有运行时包依赖。
 - **测试**。先运行 `npm ci` 和 `npx playwright install chromium firefox`，再运行 `npm run verify` 执行构建、单元测试、集成测试、浏览器测试和打包检查。参见[手动测试清单](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/docs/TESTING.md)和 [CI 工作流](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/.github/workflows/ci.yml)。
 
-在 Windows 上对比 21 轮独立的 Node.js 进程，模块化构建的宿主和客户端冷导入时间中位数分别为 7.42 ms 和 2.56 ms（重构前为 8.04 ms 和 3.51 ms）。这些数据来自 0.4.3，不含应用启动时间。运行 `npm run benchmark` 测量本机导入时间。运行 `npm run profile` 测量分组、搜索和界面响应时间。
+### 本地性能测量
 
-- **测试覆盖**。89 项 Node.js 回归测试、4 项 Vitest 测试和 20 个 Playwright 场景（分别在 Chromium 和 Firefox 中执行）。另有独立的 Harness 测试，验证侧栏恢复、永久删除和双语概览。
+在 Windows 上使用 Node.js 26.13.1 和 0.4.4 插件代码测试，每项运行 21 次。文件操作使用带有 250 个附加文件的临时会话。界面测试在 Chromium 中使用模拟列表，搜索时间包含输入防抖延迟。
+
+| 操作 | 中位数 | 第 95 百分位 |
+| --- | ---: | ---: |
+| 检查会话并统计大小 | 32.48 ms | 39.85 ms |
+| 移入回收站 | 47.63 ms | 54.66 ms |
+| 恢复会话 | 17.49 ms | 19.15 ms |
+| 打开 100 条记录 | 45.30 ms | 73.10 ms |
+| 打开 1,000 条记录 | 128.60 ms | 179.10 ms |
+| 打开 3,000 条记录 | 338.60 ms | 458.00 ms |
+| 在 3,000 条记录中搜索 | 157.40 ms | 172.70 ms |
+
+设置环境变量 `PROFILE_RUNS=21` 后运行 `npm run profile` 可复测。可另行运行 `npm run benchmark` 测量冷导入时间。实际耗时因硬件和负载而异。
+
+- **测试覆盖**。89 项 Node.js 回归测试、4 项 Vitest 测试和 22 个 Playwright 场景（分别在 Chromium 和 Firefox 中执行）。独立的 Harness 测试验证重载、主机重启、中断回滚、彻底删除和双语概览。
 
 ### 安全模型
 
