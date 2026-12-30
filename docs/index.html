@@ -16,9 +16,11 @@
 <meta property="og:image" content="https://afnath-ahamed.github.io/dsh-session-delete-trash/banner.png">
 <meta property="og:image:alt" content="DSH Session Delete Trash with a sample restore action">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="DSH Session Delete Trash">
+<meta name="twitter:description" content="Move DeepSeek Harness sessions to local trash, undo a move or restore a conversation later.">
 <meta name="twitter:image" content="https://afnath-ahamed.github.io/dsh-session-delete-trash/banner.png">
 <style>
-:root{color-scheme:dark;--bg:#100f19;--line:#343244;--mint:#77ebd0;--muted:#b6b3ca;--violet:#b9a4ff}
+:root{color-scheme:dark;--bg:#100f19;--line:#2d2a3d;--mint:#77ebd0;--muted:#b6b3ca;--violet:#b9a4ff}
 *{box-sizing:border-box}
 body{margin:0;background:radial-gradient(ellipse 58% 520px at 74% 230px,#29204680,transparent),var(--bg);color:#f6f5ff;font:16px/1.55 system-ui,"Segoe UI",sans-serif}
 .wrap{width:min(1110px,90%);margin:auto}
@@ -26,15 +28,35 @@ a{color:inherit;text-decoration:none}
 a:hover{color:var(--mint)}
 button,a{touch-action:manipulation}
 button{cursor:pointer;background:transparent;color:inherit;border:0;font:inherit}
-:focus-visible{outline:3px solid var(--mint);outline-offset:4px}
-header,nav,.brand,.actions,.bar,.row,.switch,.command,footer{display:flex;align-items:center;gap:14px}
-header,footer,.bar,.command{justify-content:space-between}
-header{padding:23px 0;border-bottom:1px solid var(--line)}
-.brand{font-size:17px;letter-spacing:-.4px;font-weight:700;gap:10px}
-nav,footer{font-size:14px;color:var(--muted);gap:24px}
-.switch{gap:3px;border:1px solid var(--line);border-radius:10px;padding:3px;font-size:13px}
-.switch button{padding:5px 10px;border-radius:7px}
-.switch [aria-pressed=true]{background:#39334f;color:white}
+:focus-visible{outline:3px solid var(--mint);outline-offset:3px}
+.header-inner,.nav-links,.nav-right,.brand,.actions,.bar,.row,.switch,.command,footer{display:flex;align-items:center;gap:14px}
+.header-inner,footer,.bar,.command{justify-content:space-between}
+.site-header{position:sticky;top:0;z-index:20;background:rgba(16,15,25,.82);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.header-inner{min-height:66px;padding:10px 0;gap:20px}
+.brand{font-size:16px;letter-spacing:-.02em;font-weight:650;gap:10px;white-space:nowrap;color:#f6f5ff;transition:opacity .15s ease}
+.brand:hover{color:#f6f5ff;opacity:.88}
+.brand img{display:block;width:30px;height:30px;flex:none;border-radius:8px}
+.nav-right{gap:24px}
+.nav-links{gap:24px;font-size:14px;font-weight:500;color:var(--muted)}
+.nav-links a{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;padding:4px 0;transition:color .15s ease}
+.nav-links a:hover{color:#f6f5ff}
+.nav-links svg{width:14px;height:14px;stroke-width:1.8;opacity:.75}
+.switch{gap:2px;background:#171523;border:1px solid #2b293b;border-radius:8px;padding:2px;font-size:12px;font-weight:500;flex:none}
+.switch button{padding:5px 9px;border-radius:6px;color:#9d98b5;white-space:nowrap;line-height:1.1;transition:color .15s ease,background-color .15s ease}
+.switch button:hover{color:#f6f5ff;background:#262336}
+.switch [aria-pressed=true]{background:#322c4a;color:#f6f5ff}
+.menu-toggle{display:none;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;border:1px solid #2b293b;background:#171523;color:#d8d4eb;flex:none;transition:background-color .15s ease,color .15s ease}
+.menu-toggle:hover{background:#262336;color:#fff}
+.menu-toggle svg{width:18px;height:18px}
+.mobile-nav{display:none;border-top:1px solid var(--line);background:#141220;padding:10px 0 14px}
+.mobile-nav.open{display:block}
+@media(min-width:661px){.mobile-nav.open{display:none}}
+.mobile-nav .wrap{display:flex;flex-direction:column;gap:4px}
+.mobile-nav a{display:flex;align-items:center;gap:6px;padding:10px 4px;font-size:15px;font-weight:500;color:#d8d4eb;border-bottom:1px solid rgba(52,50,68,.55)}
+.mobile-nav a:last-child{border-bottom:0}
+.mobile-nav a:hover{color:var(--mint)}
+.mobile-nav svg{width:14px;height:14px;opacity:.75}
+footer{font-size:14px;color:var(--muted);gap:24px}
 .hero{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:4%;padding:86px 0 94px}
 .eyebrow,.label{font:600 12px/1.5 Consolas,monospace;letter-spacing:1.5px;text-transform:uppercase;color:var(--violet)}
 .eyebrow:before{content:"";display:inline-block;width:7px;height:7px;background:var(--mint);border-radius:50%;margin-right:10px;vertical-align:2px}
@@ -87,6 +109,8 @@ td{color:var(--muted)}
 .notice{padding:19px 22px;border-left:3px solid #ff9d94;background:#281d28;color:#f6d8d8;border-radius:0 10px 10px 0;margin-top:24px}
 footer{border-top:1px solid var(--line);padding:32px 0 50px;flex-wrap:wrap}
 footer nav{flex-wrap:wrap;gap:14px}
+.recording{display:block;height:auto;width:100%;max-width:940px;margin:24px auto 0;border-radius:16px}
+.release{display:inline-flex;vertical-align:middle}
 @media(max-width:960px){
   .hero,.split{grid-template-columns:1fr;gap:40px}
   .hero{padding:52px 0}
@@ -95,11 +119,13 @@ footer nav{flex-wrap:wrap;gap:14px}
   .grid{grid-template-columns:1fr 1fr}
 }
 @media(max-width:660px){
-  header nav>a{display:none}
-  .brand{font-size:14px;gap:6px}
-  .brand img{width:30px;height:30px}
-  .switch button{padding:5px 6px}
-  header,nav{gap:6px}
+  .nav-links{display:none}
+  .menu-toggle{display:inline-flex}
+  .nav-right{gap:8px}
+  .brand{font-size:15px;gap:8px}
+  .brand img{width:28px;height:28px}
+  .header-inner{gap:10px}
+  .switch button{padding:5px 8px}
   .grid{grid-template-columns:1fr}
   .stage{padding:12px}
   .list{padding:12px}
@@ -112,28 +138,35 @@ footer nav{flex-wrap:wrap;gap:14px}
   .block{padding:38px 0}
   .lead{font-size:17px}
   .status{margin:0 10px 10px}
-  .brand{max-width:190px}
 }
-</style>
-<meta name="twitter:title" content="DSH Session Delete Trash">
-<meta name="twitter:description" content="Move DeepSeek Harness sessions to local trash, undo a move or restore a conversation later.">
-<style>
-.recording{display:block;height:auto;width:100%;max-width:940px;margin:24px auto 0;border-radius:16px}
-.release{display:inline-flex;vertical-align:middle}
 </style>
 </head>
 <body id="top">
-<header class="wrap">
-  <a class="brand" href="#top"><img src="icon.svg" width="38" height="38" alt="">DSH Session Delete Trash</a>
-  <nav>
-    <a href="#features" data-zh="功能">Features</a>
-    <a href="#install" data-zh="安装">Install</a>
-    <a href="https://github.com/afnath-ahamed/dsh-session-delete-trash">GitHub ↗</a>
-    <div class="switch" role="group" aria-label="Language / 语言">
-      <button data-lang="en" aria-pressed="true">EN</button>
-      <button data-lang="zh-CN" aria-pressed="false">简体中文</button>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="#top"><img src="icon.svg" width="30" height="30" alt=""><span data-zh="会话回收站">Session Trash</span></a>
+    <nav class="nav-right" aria-label="Primary">
+      <div class="nav-links">
+        <a href="#features" data-zh="功能">Features</a>
+        <a href="#install" data-zh="安装">Install</a>
+        <a href="https://github.com/afnath-ahamed/dsh-session-delete-trash">GitHub<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a>
+      </div>
+      <div class="switch" role="group" aria-label="Language / 语言">
+        <button data-lang="en" aria-pressed="true">EN</button>
+        <button data-lang="zh-CN" aria-pressed="false">中文</button>
+      </div>
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="mobile-nav" aria-label="Menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </nav>
+  </div>
+  <div id="mobile-nav" class="mobile-nav" hidden>
+    <div class="wrap">
+      <a href="#features" data-zh="功能">Features</a>
+      <a href="#install" data-zh="安装">Install</a>
+      <a href="https://github.com/afnath-ahamed/dsh-session-delete-trash">GitHub<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a>
     </div>
-  </nav>
+  </div>
 </header>
 <main class="wrap">
   <section class="hero">
@@ -280,6 +313,16 @@ for (const button of actions) button.onclick = () => {
   button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'))
   renderDemo()
 }
+const menuToggle = document.querySelector('.menu-toggle')
+const mobileNav = document.querySelector('#mobile-nav')
+function setMenuOpen(open) {
+  menuToggle.setAttribute('aria-expanded', String(open))
+  mobileNav.classList.toggle('open', open)
+  mobileNav.hidden = !open
+}
+menuToggle.onclick = () => setMenuOpen(menuToggle.getAttribute('aria-expanded') !== 'true')
+for (const link of mobileNav.querySelectorAll('a')) link.onclick = () => setMenuOpen(false)
+document.addEventListener('keydown', event => { if (event.key === 'Escape') setMenuOpen(false) })
 for (const button of languages) button.onclick = () => {
   setLanguage(button.dataset.lang)
   try { localStorage.setItem(preference, button.dataset.lang) } catch {}
