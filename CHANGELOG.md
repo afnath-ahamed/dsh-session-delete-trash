@@ -7,6 +7,9 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ## Unreleased
 
+- Test Harness `0.4.0-rc.2` as the primary web target alongside `0.4.0-rc.1` compatibility coverage; require the expected runtime version in CI.
+- Document the matching Windows desktop target and distinguish npm's latest release candidate from the newer alpha channel in both READMEs.
+
 ## 0.4.5 — 2026-12-30
 
 - Verify trash persistence and interrupted moves across Harness restarts, including a Windows desktop startup check.

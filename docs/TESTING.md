@@ -4,7 +4,7 @@ Run `npm ci` and `npx playwright install chromium firefox` once per checkout.
 Use `npm run verify` for the Node regression suite, Vitest with jsdom,
 Chromium and Firefox workflows, syntax checks and package inspection.
 
-With DeepSeek Harness 0.4.0-rc.1 and pnpm 10 installed, run
+With DeepSeek Harness 0.4.0-rc.2 and pnpm 10 installed, run
 `npm run test:harness`. The script installs the packed plugin in a temporary
 profile, checks the authenticated list route and drives the web UI in Chromium.
 The synthetic conversation includes a completed turn because Harness hides
@@ -15,6 +15,21 @@ It checks the original log bytes and sidebar row after recovery. External
 requests are blocked. The English Overview uses the local banner and GIF
 as fixtures, and the Chinese Overview is checked with images unavailable.
 
+CI pins both `0.4.0-rc.2` (primary) and `0.4.0-rc.1` (compatibility) in
+independent jobs. Each sets `SDT_EXPECT_HARNESS_VERSION`, so resolving a
+different CLI version fails the check. To reproduce the primary job:
+
+```sh
+npm install -g @deepseek-ai/dsh@0.4.0-rc.2 pnpm@10
+npm run test:harness
+```
+
+On 30 December 2026, npm's `latest` channel pointed to `0.4.0-rc.2` and
+`alpha` pointed to `0.4.1-alpha.1`; neither is a stable release. The alpha
+is not covered by this matrix. Review upstream releases before changing the
+pins, run the same target on web and desktop, and retain the older job while
+claiming its compatibility. Do not silently follow a moving dist-tag in CI.
+
 ## Windows desktop
 
 Run `npm run test:desktop` with the standard per-user Windows installation
@@ -23,6 +38,8 @@ creates a fresh desktop profile and Electron data directory, installs the
 packed plugin there using the bundled CLI, and launches the real application
 with a simulated interrupted move. It verifies rollback, byte preservation
 and the empty trash manifest. It does not sign in or use the personal profile.
+The test logs the installed runtime's `desktopVersion`. Set
+`SDT_EXPECT_HARNESS_VERSION=0.4.0-rc.2` to require the primary target.
 
 To check signed-in desktop UI behavior, use a dedicated test account and a
 disposable profile. Follow the checklist below, including restarting the app

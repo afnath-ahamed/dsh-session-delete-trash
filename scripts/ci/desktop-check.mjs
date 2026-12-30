@@ -17,6 +17,11 @@ const app = join(process.env.LOCALAPPDATA, 'Programs', 'DeepSeek Harness')
 const exe = join(app, 'DeepSeek Harness.exe')
 const cli = join(app, 'resources', 'app.asar', 'dsh', 'node_modules', '@deepseek-ai', 'dsh-desktop-host', 'lib', 'cli.js')
 assert.ok(existsSync(exe), 'Install DeepSeek Harness first')
+const runtime = JSON.parse(await readFile(join(app, 'resources', 'runtime', 'primary-runtime', 'runtime.json'), 'utf8'))
+console.log(`Desktop Harness: ${runtime.desktopVersion}`)
+if (process.env.SDT_EXPECT_HARNESS_VERSION) {
+  assert.equal(runtime.desktopVersion, process.env.SDT_EXPECT_HARNESS_VERSION, 'Unexpected desktop Harness version')
+}
 const home = await mkdtemp(join(tmpdir(), 'sdt-native-'))
 const env = { ...process.env, DSH_HOME: home, APPDATA: join(home, 'roaming'), LOCALAPPDATA: join(home, 'local') }
 const options = { cwd: home, env, windowsHide: true }

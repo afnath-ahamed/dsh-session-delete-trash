@@ -59,7 +59,9 @@ function log(message) {
  * explicitly. A local install is preferred when both exist, because that is
  * what a contributor testing against a checkout would expect.
  */
+let resolvedDshEntry
 function resolveDshEntry() {
+  if (resolvedDshEntry) return resolvedDshEntry
   const attempts = [createRequire(import.meta.url)]
 
   const globalRoot = runNpm(['root', '-g'])
@@ -72,9 +74,15 @@ function resolveDshEntry() {
     try {
       const manifestPath = require.resolve('@deepseek-ai/dsh/package.json')
       const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
+      const expected = process.env.SDT_EXPECT_HARNESS_VERSION
+      if (expected && manifest.version !== expected) {
+        throw new Error(`Expected Harness ${expected}, resolved ${manifest.version} at ${manifestPath}`)
+      }
       const bin = typeof manifest.bin === 'string' ? manifest.bin : manifest.bin?.dsh
       if (!bin) throw new Error('@deepseek-ai/dsh does not declare a "dsh" bin')
-      return join(dirname(manifestPath), bin)
+      resolvedDshEntry = join(dirname(manifestPath), bin)
+      log(`Harness ${manifest.version}: ${resolvedDshEntry}`)
+      return resolvedDshEntry
     } catch (error) {
       errors.push(error.message.split('\n')[0])
     }
@@ -240,6 +248,7 @@ async function callRoute(baseUrl, cookie, name, body) {
 }
 
 async function main() {
+  resolveDshEntry()
   const home = await mkdtemp(join(tmpdir(), 'dsh-sdt-ci-'))
   let child
   let getOutput = () => ''

@@ -10,7 +10,7 @@
 
 ![DSH Session Delete Trash 横幅及插件安装路径](https://raw.githubusercontent.com/afnath-ahamed/dsh-session-delete-trash/main/docs/readme-banner.webp)
 
-**DeepSeek Harness 插件** · 已在 Windows 和 Linux CI 中使用 Harness `0.4.0-rc.1` 测试。
+**DeepSeek Harness 插件** · 主要测试目标：Harness `0.4.0-rc.2` 网页版和 Windows 桌面版。
 
 ---
 
@@ -26,11 +26,16 @@
 
 | 环境 | 要求或测试情况 |
 | --- | --- |
-| DeepSeek Harness | 软件包声明的版本范围为 `^0.4.0-rc.1`。CI 使用 `0.4.0-rc.1`。 |
+| DeepSeek Harness | 软件包声明的版本范围为 `^0.4.0-rc.1`。CI 测试 `0.4.0-rc.2`，并保留 `0.4.0-rc.1` 的兼容性测试。 |
 | Node.js | 24 或更高版本。CI 使用 Node.js 24。 |
-| Windows | 已在 Chromium 中测试网页版的撤销与恢复。桌面版 `0.4.0-rc.2` 已验证启动时回滚中断的移动操作。 |
+| Windows | Harness `0.4.0-rc.2`：在 Chromium 中测试网页操作流程；桌面版测试启动回滚并进行手动界面检查。详见[测试范围](docs/TESTING.md)。 |
 | Linux | CI 在 Chromium 和 Firefox 中测试插件，并在 Chromium 中验证真实 Harness 的侧栏恢复。 |
 | macOS | 尚未验证。 |
+
+截至 2026 年 12 月 30 日，Harness 的 npm `latest` 为 `0.4.0-rc.2`。
+这是候选发布版，并非稳定版。更新的 `0.4.1-alpha.1` 属于 alpha 渠道，
+尚未作为本插件的验证目标。由于仍保留 rc.1 的测试，软件包版本范围保持不变；
+更新主要测试目标并不意味着必须提高最低支持版本。
 
 ## 主要功能
 

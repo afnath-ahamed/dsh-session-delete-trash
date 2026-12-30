@@ -10,7 +10,7 @@ Move DeepSeek Harness sessions to trash, undo a move, or restore a conversation 
 
 ![DSH Session Delete Trash with the plugin installation path](https://raw.githubusercontent.com/afnath-ahamed/dsh-session-delete-trash/main/docs/readme-banner.webp)
 
-**DeepSeek Harness plugin** · Tested with Harness `0.4.0-rc.1` on Windows and in Linux CI.
+**DeepSeek Harness plugin** · Primary test target: Harness `0.4.0-rc.2` for web and Windows desktop.
 
 ---
 
@@ -26,11 +26,17 @@ In the Harness web app, we undo a move for **Homepage redesign**, then restore *
 
 | Environment | Requirement or test coverage |
 | --- | --- |
-| DeepSeek Harness | Package range `^0.4.0-rc.1`. CI checks `0.4.0-rc.1`. |
+| DeepSeek Harness | Package range `^0.4.0-rc.1`. CI checks `0.4.0-rc.2` and retains `0.4.0-rc.1` compatibility coverage. |
 | Node.js | 24 or later. CI uses Node.js 24. |
-| Windows | Undo and Restore in Chromium. Startup rollback of an interrupted move in Desktop `0.4.0-rc.2`. |
+| Windows | Harness `0.4.0-rc.2`: web workflows in Chromium; desktop startup rollback and manual UI checks. See the [test coverage](docs/TESTING.md). |
 | Linux | CI tests the plugin in Chromium and Firefox and verifies sidebar recovery in Harness using Chromium. |
 | macOS | Unverified. |
+
+Harness's npm `latest` was `0.4.0-rc.2` when checked on 30 December 2026.
+It is a release candidate, not a stable release. The newer `0.4.1-alpha.1`
+is on the alpha channel and is not a verified target for this plugin.
+The package range stays unchanged because rc.1 remains covered; a newer test
+target does not require raising the minimum supported version.
 
 ## Key Features
 
