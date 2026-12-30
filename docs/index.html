@@ -148,11 +148,7 @@ td{color:#b7b2cb}
 .footer-links a{white-space:nowrap;padding:5px 8px;border-radius:7px;transition:color .15s ease,background-color .15s ease}
 .footer-links a:hover{color:var(--mint);background:rgba(119,235,208,.08)}
 .footer-links a:last-child{padding-right:0}
-.footer-bottom{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:22px;padding-top:18px;border-top:1px solid rgba(52,50,68,.55);font-size:12.5px;color:#938eab}
-.back-top{display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:999px;border:1px solid #3c3657;background:linear-gradient(180deg,#252138,#161423);color:#d7d1ee;font-size:12px;font-weight:500;line-height:1;box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 4px 12px -4px rgba(0,0,0,.55);transition:transform .16s ease,border-color .16s ease,color .16s ease}
-.back-top:hover{transform:translateY(-1px);border-color:var(--mint);color:var(--mint)}
-.back-top:active{transform:translateY(1px)}
-.back-top svg{width:12px;height:12px;stroke-width:2.2}
+.footer-bottom{display:flex;align-items:center;justify-content:center;text-align:center;margin-top:22px;padding-top:18px;border-top:1px solid rgba(52,50,68,.55);font-size:12.5px;color:#938eab}
 @media(max-width:960px){
   .hero,.split{grid-template-columns:1fr;gap:40px}
   .hero{padding:52px 0}
@@ -162,7 +158,7 @@ td{color:#b7b2cb}
   .grid{grid-template-columns:1fr 1fr}
 }
 @media(prefers-reduced-motion:reduce){
-  .stage,.stage:hover,.btn,.btn:hover,.btn:active,.release,.release:hover,.npm-pill,.npm-pill:hover,.npm-pill:active,article,article:hover,.copy,.copy:hover,.copy:active,.compat-links a,.compat-links a:hover,.compat-links a:active,.back-top,.back-top:hover,.back-top:active{transform:none;transition:none}
+  .stage,.stage:hover,.btn,.btn:hover,.btn:active,.release,.release:hover,.npm-pill,.npm-pill:hover,.npm-pill:active,article,article:hover,.copy,.copy:hover,.copy:active,.compat-links a,.compat-links a:hover,.compat-links a:active{transform:none;transition:none}
 }
 @media(max-width:660px){
   .nav-links{display:none}
@@ -345,7 +341,6 @@ td{color:#b7b2cb}
     </div>
     <div class="footer-bottom">
       <span data-zh="独立社区插件，与 DeepSeek 官方无隶属关系 · 本地运行 · 无遥测">Independent community plugin, not affiliated with DeepSeek · Local-only · No telemetry</span>
-      <a class="back-top" href="#top"><span data-zh="返回顶部">Back to top</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></a>
     </div>
   </div>
 </footer>
