@@ -5,7 +5,7 @@ test('site demo, release and verification links work in both languages', async (
   await page.route('https://**/*', route => route.abort())
   await page.goto(pathToFileURL('docs/index.html').href)
   await expect(page.locator('.release')).toHaveAttribute('href', /releases\/latest$/)
-  await expect(page.getByText('CI results')).toHaveAttribute('href', /workflows\/ci.yml$/)
+  await expect(page.getByRole('link', { name: 'CI results' })).toHaveAttribute('href', /workflows\/ci.yml$/)
   await expect.poll(() => page.locator('.recording').evaluate(img => img.naturalWidth)).toBeGreaterThan(0)
   for (const lang of ['zh-CN', 'en']) {
     await page.locator('[data-lang="' + lang + '"]').click()
