@@ -1804,7 +1804,7 @@ function registerRoutes(connection, service) {
 var package_default = {
   name: "dsh-session-delete-trash",
   version: "0.4.2",
-  description: "Delete DeepSeek Harness sessions safely â€” recoverable trash, undo, and verified permanent delete.",
+  description: "Delete DeepSeek Harness sessions safely — recoverable trash, undo, and verified permanent delete.",
   type: "module",
   main: "index.js",
   exports: {
@@ -1857,7 +1857,8 @@ var package_default = {
     check: "node --check index.js && node --check client.js",
     analyze: "node scripts/analysis/inventory.mjs",
     benchmark: "node scripts/analysis/benchmark.mjs",
-    verify: "npm test && npm run check && npm run test:browser && npm run analyze && npm pack --dry-run"
+    verify: "npm test && npm run check && npm run test:browser && npm run analyze && npm pack --dry-run",
+    "test:harness": "npm run build && node scripts/ci/real-app-check.mjs"
   },
   keywords: [
     "dsh",

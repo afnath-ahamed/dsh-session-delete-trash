@@ -7,6 +7,13 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ## Unreleased
 
+### Development
+
+- Split host, client and shared code into modules. esbuild generates the two
+  entry points with no runtime dependencies.
+- Added jsdom and browser tests alongside the existing Node suite. CI checks
+  the packed plugin in an isolated Harness web app and verifies generated files.
+
 ### Documentation
 
 - Both READMEs now show how to undo a move and restore a session in Harness, with a GIF and a still image of the trash page.

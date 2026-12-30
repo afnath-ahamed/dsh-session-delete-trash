@@ -85,7 +85,7 @@ dsh plugin --profile PROFILE_NAME add dsh-session-delete-trash
 
 - **宿主**。单个 ES 模块负责路由、会话检查、文件移动和恢复。
 - **客户端**。会话菜单、对话框和回收站页面直接在 Harness 中运行。插件没有运行时包依赖。
-- **测试**。运行 `npm run verify` 执行单元测试、集成测试、语法检查和打包预演。参见[手动测试清单](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/docs/TESTING.md)和 [CI 工作流](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/.github/workflows/ci.yml)。
+- **测试**。先运行 `npm ci` 和 `npx playwright install chromium firefox`，再运行 `npm run verify` 执行构建、单元测试、集成测试、浏览器测试和打包检查。参见[手动测试清单](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/docs/TESTING.md)和 [CI 工作流](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/.github/workflows/ci.yml)。
 
 在插件 `0.2.0` 的 [Windows 基准测试](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/docs/report-startup-latency.md)中，将 13 个宿主模块合并为一个后，冷导入耗时中位数从 10.252 毫秒降至 5.563 毫秒。每种配置各测试五次。
 
@@ -117,9 +117,13 @@ dsh plugin --profile PROFILE_NAME add dsh-session-delete-trash
 
 ```text
 dsh-session-delete-trash/
+├── index.js             # 生成的服务端入口
+├── client.js            # 生成的客户端入口
 ├── src/
-│   ├── index.js         # 路由、存储和恢复
-│   └── client.js        # 菜单、对话框和回收站页面
+│   ├── host/            # 路由、存储和恢复
+│   ├── client/          # 菜单、对话框和回收站页面
+│   └── shared/
+├── scripts/
 ├── locale/              # 英语和简体中文
 ├── docs/
 │   ├── index.html       # 项目网站
@@ -129,7 +133,8 @@ dsh-session-delete-trash/
 │   ├── readme-banner.webp
 │   ├── demo.gif
 │   └── trash.png
-├── test/
+├── tests/
+│   ├── browser/
 │   ├── unit/
 │   └── integration/
 ├── cordis.patch.yml
