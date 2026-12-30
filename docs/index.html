@@ -57,37 +57,51 @@ button{cursor:pointer;background:transparent;color:inherit;border:0;font:inherit
 .mobile-nav a:hover{color:var(--mint)}
 .mobile-nav svg{width:14px;height:14px;opacity:.75}
 footer{font-size:14px;color:var(--muted);gap:24px}
-.hero{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:4%;padding:86px 0 94px}
-.eyebrow,.label{font:600 12px/1.5 Consolas,monospace;letter-spacing:1.5px;text-transform:uppercase;color:var(--violet)}
-.eyebrow:before{content:"";display:inline-block;width:7px;height:7px;background:var(--mint);border-radius:50%;margin-right:10px;vertical-align:2px}
+.hero{display:grid;grid-template-columns:1.08fr .92fr;align-items:center;gap:48px;padding:82px 0 88px}
+.hero-meta{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.eyebrow,.label{font:600 12px/1.4 Consolas,monospace;letter-spacing:1.2px;text-transform:uppercase;color:var(--violet)}
+.eyebrow{display:inline-flex;align-items:center;gap:8px}
+.eyebrow:before{content:"";display:inline-block;width:7px;height:7px;background:var(--mint);border-radius:50%;flex:none}
+.release{display:inline-flex;align-items:center;padding:4px 9px;border-radius:999px;border:1px solid #3f385c;background:#1d1930;color:var(--mint);font:600 11.5px/1.1 Consolas,monospace;letter-spacing:.2px;transition:border-color .15s ease,background-color .15s ease,color .15s ease}
+.release:hover{border-color:var(--mint);background:#1b3130;color:#b2f7e6}
 h1,h2,h3,p{margin:0}
-h1{font-size:clamp(44px,5.1vw,70px);letter-spacing:-.048em;line-height:1.065;margin:20px 0 24px}
+h1{font-size:clamp(42px,5vw,66px);letter-spacing:-.045em;line-height:1.06;margin:20px 0 22px}
 h1 b{font-weight:inherit}
 h1 span{display:block;color:var(--mint)}
-[lang=zh-CN] h1{letter-spacing:-.03em;font-size:clamp(36px,4vw,56px);line-height:1.24}
+[lang=zh-CN] h1{letter-spacing:-.03em;font-size:clamp(36px,4vw,54px);line-height:1.24}
 p{color:var(--muted)}
-.lead{font-size:19px;max-width:455px}
-.actions{flex-wrap:wrap;margin-top:32px;gap:12px}
-.btn{padding:12px 21px;border-radius:10px;font-weight:600;font-size:15px;border:1px solid #49455c;background:#1c1a29}
-.primary{background:#7341dc;border-color:#9267f1;color:white}
-.primary:hover{background:#8250ed;color:white}
-.small{font-size:14px;color:var(--muted)}
-.stage{position:relative;isolation:isolate;padding:35px 18px;border:1px solid #494065;border-radius:24px;background:radial-gradient(ellipse at 15% 100%,#304878,transparent 55%),linear-gradient(125deg,#392963,#211d3c 55%,#234544)}
-.stage:before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:radial-gradient(#ffffff25 .8px,transparent 1px) 0 0/16px 16px}
-.window{border:1px solid #56516b;background:#171622;border-radius:15px;box-shadow:0 20px 50px #08061570;overflow:hidden}
-.bar{padding:14px 18px;background:#222031;border-bottom:1px solid var(--line);font-size:14px}
-.tag{font:12px Consolas,monospace;background:#39314f;color:#d0c0ff;padding:4px 9px;border-radius:5px}
-.list{padding:20px}
-.folder{font-size:13px;color:var(--muted);margin-bottom:6px}
-.row{padding:16px 0;gap:12px;font-size:15px}
-.row+.row{border-top:1px solid var(--line)}
-.row small{display:block;color:var(--muted);margin-top:4px;font-size:12px}
-.glyph{display:grid;place-items:center;width:36px;height:36px;border-radius:11px;background:#342c4e;color:var(--violet);flex:none}
+.lead{font-size:18px;line-height:1.6;max-width:500px;color:#c3bfd6}
+.actions{flex-wrap:wrap;margin-top:30px;gap:12px}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 19px;border-radius:10px;font-weight:600;font-size:14.5px;border:1px solid #3b374f;background:#191725;color:#f1efff;white-space:nowrap;transition:background-color .15s ease,border-color .15s ease,color .15s ease}
+.btn:hover{background:#232033;border-color:#565073;color:#fff}
+.btn svg{width:15px;height:15px;stroke-width:2}
+.primary{background:#7341dc;border-color:#8b60ea;color:#fff}
+.primary:hover{background:#8250ed;border-color:#a07bf2;color:#fff}
+.hero-sublink{display:inline-flex;align-items:center;gap:5px;margin-top:16px;font-size:13.5px;color:#9d98b5;transition:color .15s ease}
+.hero-sublink:hover{color:var(--mint)}
+.hero-sublink svg{width:13px;height:13px;opacity:.8}
+.stage{position:relative;padding:14px;border:1px solid #2e2a42;border-radius:20px;background:radial-gradient(ellipse 80% 60% at 85% 0%,#3a2e6340,transparent 70%),radial-gradient(ellipse 70% 50% at 15% 100%,#1f464530,transparent 70%),#141220;box-shadow:0 24px 60px rgba(4,3,12,.52)}
+.window{border:1px solid #343048;background:#181624;border-radius:14px;overflow:hidden}
+.bar{padding:13px 16px;background:#1f1c2d;border-bottom:1px solid var(--line);font-size:14px}
+.bar strong{font-weight:650;color:#f4f2ff}
+.tag{font:600 11px/1 Consolas,monospace;background:#2a2540;border:1px solid #3e3759;color:#cfc0ff;padding:5px 8px;border-radius:999px;letter-spacing:.3px}
+.list{padding:16px}
+.folder{display:flex;align-items:center;gap:7px;font-size:12.5px;color:#9f9ab6;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid rgba(52,50,68,.55)}
+.folder svg{width:14px;height:14px;stroke-width:1.8;color:var(--violet);flex:none}
+.row{padding:13px 0;gap:12px;font-size:14.5px;transition:opacity .18s ease}
+.row+.row{border-top:1px solid rgba(52,50,68,.65)}
+.row.is-restored .row-info{opacity:.55}
+.row-info{min-width:0}
+.row-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.row-badge{font:600 10.5px/1 system-ui,"Segoe UI",sans-serif;padding:3px 6px;border-radius:5px;background:#1a3533;border:1px solid #2f5e59;color:var(--mint);letter-spacing:.2px}
+.row small{display:block;color:#9893b0;margin-top:3px;font-size:12px}
+.glyph{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#28233c;color:var(--violet);flex:none}
 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.restore{margin-left:auto;color:var(--mint);border:1px solid #37625d;background:#183331;padding:7px 12px;border-radius:8px;font-size:13px;font-weight:600}
-.restore:hover{background:#20524c}
-.restore[aria-pressed=true]{color:#e0d5ff;background:#372c51;border-color:#69558e}
-.status{margin:0 16px 16px;padding:12px 14px;background:#262437;border-radius:9px;font-size:13px;color:#e4def5;min-height:44px}
+.restore{margin-left:auto;color:var(--mint);border:1px solid #2f5c57;background:#162e2c;padding:6px 12px;border-radius:8px;font-size:12.5px;font-weight:600;white-space:nowrap;transition:background-color .15s ease,border-color .15s ease,color .15s ease}
+.restore:hover{background:#1f4843;border-color:#448078}
+.restore[aria-pressed=true]{color:#dfd6ff;background:#2f2647;border-color:#5b4b80}
+.restore[aria-pressed=true]:hover{background:#3c3159}
+.status{margin:0 14px 14px;padding:10px 12px;background:#201d2f;border:1px solid rgba(63,56,92,.55);border-radius:9px;font-size:12.5px;color:#cfc9e6;min-height:38px;display:flex;align-items:center}
 section{scroll-margin-top:20px}
 .block{border-top:1px solid var(--line);padding:54px 0}
 h2{font-size:clamp(28px,3vw,38px);letter-spacing:-.035em;line-height:1.2;margin-bottom:30px}
@@ -171,29 +185,31 @@ footer nav{flex-wrap:wrap;gap:14px}
 <main class="wrap">
   <section class="hero">
     <div>
-      <div class="eyebrow" data-zh="DeepSeek Harness 社区插件">DeepSeek Harness plugin</div>
-      <a class="release" href="https://github.com/afnath-ahamed/dsh-session-delete-trash/releases/latest"><img alt="GitHub release" src="https://img.shields.io/github/v/release/afnath-ahamed/dsh-session-delete-trash?style=flat-square"></a>
-      <h1><b data-zh="移入回收站">Move to trash.</b><span data-zh="稍后恢复">Restore later.</span></h1>
-      <p class="lead" data-zh="把会话移入本地回收站，让侧栏更清爽。可以立即撤销，也可以稍后按项目找回对话。">Move sessions out of your sidebar and into local trash. Undo a move immediately or restore a conversation by project later.</p>
-      <div class="actions">
-        <a class="btn primary" href="#install" data-zh="安装插件 ↓">Install plugin ↓</a>
-        <a class="btn" id="docs" href="https://github.com/afnath-ahamed/dsh-session-delete-trash#readme" data-zh="使用文档">Documentation</a>
-        <a class="small" href="https://www.npmjs.com/package/dsh-session-delete-trash" data-zh="查看 npm ↗">View on npm ↗</a>
+      <div class="hero-meta">
+        <span class="eyebrow" data-zh="DeepSeek Harness 社区插件">DeepSeek Harness plugin</span>
+        <a class="release" href="https://github.com/afnath-ahamed/dsh-session-delete-trash/releases/latest">v0.4.6</a>
       </div>
+      <h1><b data-zh="移入回收站">Move to trash.</b><span data-zh="稍后恢复">Restore later.</span></h1>
+      <p class="lead" data-zh="把会话移入本地回收站，让侧栏更清爽。可以立即撤销，也可以稍后按项目找回对话。">Move sessions out of your sidebar and into local trash. Undo a move immediately or restore conversations by project later.</p>
+      <div class="actions">
+        <a class="btn primary" href="#install"><span data-zh="安装插件">Install plugin</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a>
+        <a class="btn" id="docs" href="https://github.com/afnath-ahamed/dsh-session-delete-trash#readme" data-zh="使用文档">Documentation</a>
+      </div>
+      <a class="hero-sublink" href="https://www.npmjs.com/package/dsh-session-delete-trash"><span data-zh="查看 npm">View on npm</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a>
     </div>
     <div class="stage">
       <div class="window">
-        <div class="bar"><strong data-zh="会话回收站">Session trash</strong><span class="tag" data-zh="交互演示">Interactive demo</span></div>
+        <div class="bar"><strong data-zh="会话回收站">Session Trash</strong><span class="tag" data-zh="交互演示">Interactive demo</span></div>
         <div class="list">
-          <div class="folder">Orchid Studio / 2 <span data-zh="个示例会话">sample sessions</span></div>
+          <div class="folder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.2l1.8 2h9A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/></svg><span id="demo-folder">Orchid Studio · 2 sample sessions</span></div>
           <div class="row">
             <span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13H9l-5 4zM8 9h8M8 13h5"/></svg></span>
-            <div><strong data-zh="主页改版">Homepage redesign</strong><small>2.4 MB</small></div>
+            <div class="row-info"><div class="row-title"><strong data-zh="主页改版">Homepage redesign</strong></div><small data-zh="2.4 MB · 2 小时前">2.4 MB · 2h ago</small></div>
             <button class="restore" aria-pressed="false">Restore</button>
           </div>
           <div class="row">
             <span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13H9l-5 4zM8 9h8M8 13h5"/></svg></span>
-            <div><strong data-zh="接口迁移">API migration</strong><small>860 KB</small></div>
+            <div class="row-info"><div class="row-title"><strong data-zh="接口迁移">API migration</strong></div><small data-zh="860 KB · 昨天">860 KB · Yesterday</small></div>
             <button class="restore" aria-pressed="false">Restore</button>
           </div>
         </div>
@@ -289,15 +305,37 @@ let chinese = false
 for (const el of elements) el.dataset.en = el.textContent
 function renderDemo() {
   const restored = []
+  let inTrash = 0
   for (const button of actions) {
     const active = button.getAttribute('aria-pressed') === 'true'
-    const name = button.closest('.row').querySelector('strong').textContent
-    if (active) restored.push(name)
-    button.textContent = active ? (chinese ? '重置' : 'Reset') : (chinese ? '恢复' : 'Restore')
+    const row = button.closest('.row')
+    const titleWrap = row.querySelector('.row-title')
+    const name = titleWrap.querySelector('strong').textContent
+    row.classList.toggle('is-restored', active)
+    let badge = titleWrap.querySelector('.row-badge')
+    if (active) {
+      restored.push(name)
+      if (!badge) {
+        badge = document.createElement('span')
+        badge.className = 'row-badge'
+        titleWrap.appendChild(badge)
+      }
+      badge.textContent = chinese ? '已恢复' : 'Restored'
+    } else {
+      inTrash += 1
+      if (badge) badge.remove()
+    }
+    button.textContent = active ? (chinese ? '撤销' : 'Undo') : (chinese ? '恢复' : 'Restore')
     button.setAttribute('aria-label', button.textContent + ' ' + name)
   }
+  const folder = document.querySelector('#demo-folder')
+  if (folder) {
+    folder.textContent = chinese
+      ? `Orchid Studio · ${inTrash} 个示例会话`
+      : `Orchid Studio · ${inTrash} sample ${inTrash === 1 ? 'session' : 'sessions'}`
+  }
   statusBox.textContent = restored.length
-    ? (chinese ? '已恢复示例会话：' : 'Restored in demo · ') + restored.join(' / ')
+    ? (chinese ? '已恢复至侧栏：' : 'Restored to sidebar · ') + restored.join(' / ')
     : (chinese ? statusBox.dataset.zh : statusBox.dataset.en)
 }
 function setLanguage(lang) {
