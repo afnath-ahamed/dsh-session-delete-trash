@@ -113,16 +113,25 @@ article .glyph{width:38px;height:38px;border-radius:11px;color:var(--mint);backg
 h3{font-size:17.5px;letter-spacing:-.015em;margin-bottom:8px;color:#f5f3ff}
 article p,td,th{font-size:14.5px;line-height:1.58}
 article p{color:#b7b2cb;text-wrap:pretty}
-.split{display:grid;grid-template-columns:1.25fr 1fr;gap:7%}
+.split{display:grid;grid-template-columns:1.18fr 1fr;gap:5%;align-items:start}
 .split>*{min-width:0}
-.command{margin:12px 0 20px;padding:10px 12px 10px 16px;border:1px solid var(--line);background:#191824;border-radius:10px;gap:8px}
-code{overflow-wrap:anywhere;color:var(--mint);font-size:14px}
-.copy{font-size:13px;padding:8px 12px;border-radius:7px;background:#39344c;flex:none}
-.copy:hover{background:#51476a}
+.install-card,.compat-card{padding:24px;border:1px solid #342f4a;border-radius:16px;background:linear-gradient(180deg,#201d2f,#161422);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),inset 0 -1px 0 rgba(0,0,0,.35),0 16px 36px -14px rgba(0,0,0,.78)}
+.install-step{font-size:14.5px;color:#c3bfd6;margin:0}
+.install-step+.install-step,.command+.install-step{margin-top:16px}
+.command{margin:10px 0 0;padding:8px 8px 8px 14px;border:1px solid #2e2942;background:linear-gradient(180deg,#110f1b,#151321);border-radius:11px;gap:10px;box-shadow:inset 0 2px 5px rgba(0,0,0,.45),inset 0 -1px 0 rgba(255,255,255,.04)}
+code{overflow-wrap:anywhere;color:var(--mint);font-size:13.5px}
+.copy{font-size:12.5px;font-weight:600;padding:7px 12px;border-radius:8px;border:1px solid #494266;background:linear-gradient(180deg,#342e4d,#241f36);color:#f1efff;flex:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 4px 10px -4px rgba(0,0,0,.6);transition:transform .14s ease,background .14s ease,border-color .14s ease,color .14s ease}
+.copy:hover{background:linear-gradient(180deg,#413961,#2d2744);border-color:var(--mint);color:#fff;transform:translateY(-1px)}
+.copy:active{transform:translateY(1px)}
+.install-note{margin-top:18px;padding-top:14px;border-top:1px solid rgba(52,50,68,.65);font-size:13.5px;color:#a9a4c2;line-height:1.55}
 table{border-collapse:collapse;width:100%}
-th,td{padding:12px 0;text-align:left;border-bottom:1px solid var(--line)}
-th{padding-right:14px;font-weight:600}
+th,td{padding:11px 0;text-align:left;border-bottom:1px solid rgba(52,50,68,.75);vertical-align:top}
+tr:last-child th,tr:last-child td{border-bottom:0}
+th{padding-right:16px;font-weight:600;color:#ece9ff;white-space:nowrap}
 td{color:var(--muted)}
+.compat-links{display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin-top:14px;padding-top:14px;border-top:1px solid rgba(52,50,68,.65);font-size:13.5px}
+.compat-links a{display:inline-flex;align-items:center;gap:4px;color:#b8b3cf;transition:color .15s ease}
+.compat-links a:hover{color:var(--mint)}
 .notice{display:flex;align-items:flex-start;gap:12px;padding:16px 20px;border:1px solid rgba(255,157,148,.24);border-left:3px solid #ff9d94;background:linear-gradient(180deg,#2f202e,#221723);color:#f6d8d8;border-radius:12px;margin-top:24px;font-size:14.5px;line-height:1.55;box-shadow:inset 0 1px 0 rgba(255,200,194,.1),0 10px 26px -12px rgba(0,0,0,.68)}
 .notice svg{width:18px;height:18px;color:#ff9d94;flex:none;margin-top:2px;stroke-width:2}
 footer{border-top:1px solid var(--line);padding:32px 0 50px;flex-wrap:wrap}
@@ -136,7 +145,7 @@ footer nav{flex-wrap:wrap;gap:14px}
   .grid{grid-template-columns:1fr 1fr}
 }
 @media(prefers-reduced-motion:reduce){
-  .stage,.stage:hover,.btn,.btn:hover,.btn:active,.release,.release:hover,.npm-pill,.npm-pill:hover,.npm-pill:active,article,article:hover{transform:none;transition:none}
+  .stage,.stage:hover,.btn,.btn:hover,.btn:active,.release,.release:hover,.npm-pill,.npm-pill:hover,.npm-pill:active,article,article:hover,.copy,.copy:hover,.copy:active{transform:none;transition:none}
 }
 @media(max-width:660px){
   .nav-links{display:none}
@@ -264,23 +273,32 @@ footer nav{flex-wrap:wrap;gap:14px}
   </section>
   <div class="split block">
     <section id="install">
+      <div class="section-label" data-zh="快速开始">Setup</div>
       <h2 data-zh="安装插件">Install</h2>
-      <p data-zh="在 Harness 中打开「插件 → 添加插件」，输入以下软件包名并安装。">Open Plugins → Add plugin in Harness. Enter this package name and install it.</p>
-      <div class="command"><code>dsh-session-delete-trash</code><button class="copy" aria-live="polite" data-zh="复制">Copy</button></div>
-      <p data-zh="也可在终端安装。请将 PROFILE_NAME 替换为你的配置名称。">Or use the terminal. Replace PROFILE_NAME with your Harness profile.</p>
-      <div class="command"><code>dsh plugin --profile PROFILE_NAME add dsh-session-delete-trash</code><button class="copy" aria-live="polite" data-zh="复制">Copy</button></div>
-      <p data-zh="重启 Harness。在会话菜单中选择「移入回收站…」，稍后可在侧栏的「会话回收站」中恢复。">Restart Harness. Choose “Move session to trash…” from a session’s menu. Open Session trash in the sidebar to restore it later.</p>
+      <div class="install-card">
+        <p class="install-step" data-zh="在 Harness 中打开「插件 → 添加插件」，输入以下软件包名并安装。">Open Plugins → Add plugin in Harness. Enter this package name and install it.</p>
+        <div class="command"><code>dsh-session-delete-trash</code><button class="copy" aria-live="polite" data-zh="复制">Copy</button></div>
+        <p class="install-step" data-zh="也可在终端安装。请将 PROFILE_NAME 替换为你的配置名称。">Or use the terminal. Replace PROFILE_NAME with your Harness profile.</p>
+        <div class="command"><code>dsh plugin --profile PROFILE_NAME add dsh-session-delete-trash</code><button class="copy" aria-live="polite" data-zh="复制">Copy</button></div>
+        <p class="install-note" data-zh="重启 Harness。在会话菜单中选择「移入回收站…」，稍后可在侧栏的「会话回收站」中恢复。">Restart Harness. Choose “Move session to trash…” from a session’s menu. Open Session Trash in the sidebar to restore it later.</p>
+      </div>
     </section>
     <section>
+      <div class="section-label" data-zh="运行环境">Environment</div>
       <h2 data-zh="兼容性">Compatibility</h2>
-      <table>
-        <tr><th>DeepSeek Harness</th><td><code>^0.4.0-rc.1</code></td></tr>
-        <tr><th>Node.js</th><td data-zh="24 或更高版本">24 or later</td></tr>
-        <tr><th>Windows</th><td data-zh="桌面版 0.4.0-rc.2 启动恢复及 Chromium 网页版">Desktop 0.4.0-rc.2 startup recovery and Chromium web app</td></tr>
-        <tr><th>Linux</th><td data-zh="双浏览器测试及 Harness 侧栏恢复">Chromium, Firefox and Harness sidebar recovery</td></tr>
-        <tr><th>macOS</th><td data-zh="尚未验证">Unverified</td></tr>
-      </table>
-      <p><a href="https://github.com/afnath-ahamed/dsh-session-delete-trash/actions/workflows/ci.yml" data-zh="自动测试结果">CI results</a> · <a href="https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/scripts/ci/harness-ui.mjs" data-zh="Harness 测试">Harness test</a></p>
+      <div class="compat-card">
+        <table>
+          <tr><th>DeepSeek Harness</th><td><code>^0.4.0-rc.1</code></td></tr>
+          <tr><th>Node.js</th><td data-zh="24 或更高版本">24 or later</td></tr>
+          <tr><th>Windows</th><td data-zh="桌面版 0.4.0-rc.2 启动恢复及 Chromium 网页版">Desktop 0.4.0-rc.2 startup recovery and Chromium web app</td></tr>
+          <tr><th>Linux</th><td data-zh="双浏览器测试及 Harness 侧栏恢复">Chromium, Firefox and Harness sidebar recovery</td></tr>
+          <tr><th>macOS</th><td data-zh="尚未验证">Unverified</td></tr>
+        </table>
+        <div class="compat-links">
+          <a href="https://github.com/afnath-ahamed/dsh-session-delete-trash/actions/workflows/ci.yml" data-zh="自动测试结果">CI results</a>
+          <a href="https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/scripts/ci/harness-ui.mjs" data-zh="Harness 测试">Harness test</a>
+        </div>
+      </div>
     </section>
   </div>
 </main>
