@@ -18,7 +18,12 @@ for (const name of [pkg.main, pkg.dsh.bundle.patch, ...Object.values(pkg.exports
 for (const lang of ['en', 'zh']) {
   const file = 'locale/' + lang + '.json'
   assert.ok(files.has(file))
-  assert.ok(files.has(JSON.parse(readFileSync(file, 'utf8')).meta.detail))
+  const detail = JSON.parse(readFileSync(file, 'utf8')).meta.detail
+  assert.equal(detail, lang === 'en' ? 'README.md' : 'README.zh-CN.md')
+  assert.ok(files.has(detail))
+  const markdown = readFileSync(detail, 'utf8')
+  assert.doesNotMatch(markdown, /<a\s+id=/i)
+  for (const asset of ['readme-banner.webp', 'demo.gif', 'trash.png']) assert.ok(markdown.includes(asset))
 }
 for (const file of files) assert.doesNotMatch(file, /^(src|tests|scripts|node_modules)\//)
 console.log(files.size, 'files,', pack.unpackedSize, 'unpacked bytes, no runtime dependencies')

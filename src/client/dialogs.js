@@ -7,6 +7,7 @@ export function createDialogs({ state, t, messageFor, callApiWithRetry }) {
       state.currentClose = null
       previous()
     }
+    const trigger = document.activeElement
     const overlay = document.createElement('div')
     overlay.className = 'sesdel-trash-overlay'
     const modal = document.createElement('div')
@@ -14,6 +15,8 @@ export function createDialogs({ state, t, messageFor, callApiWithRetry }) {
     modal.setAttribute('role', 'dialog')
     modal.setAttribute('aria-modal', 'true')
     const title = document.createElement('div')
+    title.id = 'sesdel-trash-dialog-title'
+    modal.setAttribute('aria-labelledby', title.id)
     title.className = 'sesdel-trash-title'
     title.textContent = cfg.title
     const body = document.createElement('div')
@@ -33,10 +36,23 @@ export function createDialogs({ state, t, messageFor, callApiWithRetry }) {
     function close() {
       document.removeEventListener('keydown', onKey)
       if (overlay.parentNode !== null) overlay.parentNode.removeChild(overlay)
-      if (state.currentClose === close) state.currentClose = null
+      if (state.currentClose === close) {
+        state.currentClose = null
+        if (trigger?.isConnected) trigger.focus()
+      }
     }
     function onKey(event) {
       if (event.key === 'Escape') close()
+      if (event.key !== 'Tab') return
+      const buttons = modal.querySelectorAll('button:not(:disabled)')
+      const first = buttons[0]
+      const last = buttons[buttons.length - 1]
+      if (!first || !modal.contains(document.activeElement)
+        || document.activeElement === (event.shiftKey ? first : last)) {
+        event.preventDefault()
+        const next = event.shiftKey ? last : first
+        next?.focus()
+      }
     }
     overlay.addEventListener('click', event => { if (event.target === overlay) close() })
     document.addEventListener('keydown', onKey)

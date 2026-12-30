@@ -14,6 +14,13 @@ The only network surface it adds is **inbound**: routes on DSH's own
 authenticated Connection channel under `/api/dsh-session-delete-trash/*`, which
 your local DSH UI calls. Those routes answer your browser and nothing else.
 
+## Documentation images
+
+The plugin Overview uses the README. A viewer that loads remote images may
+contact GitHub and Shields.io for screenshots, the demo and badges. These
+requests use fixed public URLs. They do not include session content or project
+paths. The instructions remain readable when remote images are blocked.
+
 ## What it reads
 
 To show a size estimate and to move a session, the plugin reads:

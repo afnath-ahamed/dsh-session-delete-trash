@@ -1834,10 +1834,6 @@ var package_default = {
     "index.js",
     "client.js",
     "locale",
-    "docs/DETAIL.md",
-    "docs/DETAIL.zh.md",
-    "docs/preview.svg",
-    "docs/preview.zh.svg",
     "docs/TESTING.md",
     "icon.svg",
     "cordis.patch.yml",
@@ -1856,8 +1852,11 @@ var package_default = {
     "test:browser": "npm run build && playwright test",
     check: "node --check index.js && node --check client.js",
     analyze: "node scripts/analysis/inventory.mjs",
+    profile: "npm run build && node scripts/profile.mjs",
+    assets: "node scripts/banner-to-png.mjs",
+    "check:files": "node scripts/analysis/dead-files.mjs",
     benchmark: "node scripts/analysis/benchmark.mjs",
-    verify: "npm test && npm run check && npm run test:browser && npm run analyze && npm pack --dry-run",
+    verify: "npm test && npm run check && npm run test:browser && npm run analyze && npm run check:files && npm pack --dry-run",
     "test:harness": "npm run build && node scripts/ci/real-app-check.mjs"
   },
   keywords: [

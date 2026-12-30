@@ -21,6 +21,7 @@ jobs:
       - run: npm run verify
       - run: git diff --exit-code -- index.js client.js
       - run: npm run benchmark
+      - run: npm run profile
 
   real-app:
     runs-on: ubuntu-latest
