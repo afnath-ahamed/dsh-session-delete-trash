@@ -1,4 +1,16 @@
-# Manual test checklist
+# Testing
+
+Run `npm ci` and `npx playwright install chromium firefox` once per checkout.
+Use `npm run verify` for the Node regression suite, Vitest with jsdom,
+Chromium and Firefox workflows, syntax checks and package inspection.
+
+With DeepSeek Harness 0.4.0-rc.1 and pnpm 10 installed, run
+`npm run test:harness`. The script installs the packed plugin in a temporary
+profile, checks the authenticated list route and drives the web UI in Chromium.
+Its synthetic session includes a completed turn because Harness hides blank
+sessions from the sidebar.
+
+## Manual test checklist
 
 These tests use only sessions you create yourself. Do **not** pick an existing
 conversation for the first run.
@@ -11,7 +23,7 @@ choose **Install**. The details page should show the plugin Overview from
 and short description appear, the locale `meta.detail` entries or the README
 files did not ship.
 
-From a local checkout instead:
+For a local checkout, run `npm ci` and `npm run build` first, then use
 `dsh plugin --profile <profile> add link:<path-to-this-repo>`, then restart DSH.
 
 Both paths need a DSH restart before the client bundle is served.

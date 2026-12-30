@@ -201,7 +201,7 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
   let payload = { ok: true, entries: fixtures }
   globalThis.fetch = async () => ({ async json() { return payload } })
   try {
-    await import('../../src/client.js')
+    await import('../../client.js')
     const page = mountTrashPage(factory, body)
     teardown = page.unmount
     await new Promise(resolve => setTimeout(resolve, 20))
@@ -413,7 +413,7 @@ test('session ID is always shown once: identifier titles use an Untitled session
   }
   globalThis.fetch = async () => ({ async json() { return payload } })
   try {
-    await import('../../src/client.js?family-dedupe=1')
+    await import('../../client.js?family-dedupe=1')
     teardown = mountTrashPage(factory, body).unmount
     await new Promise(resolve => setTimeout(resolve, 20))
 
@@ -481,7 +481,7 @@ test('trash panel groups a session family under its root: children are read-only
     return { async json() { return payload } }
   }
   try {
-    await import('../../src/client.js?family-grouping=1')
+    await import('../../client.js?family-grouping=1')
     teardown = mountTrashPage(factory, body).unmount
     await new Promise(resolve => setTimeout(resolve, 20))
 
@@ -598,7 +598,7 @@ test('trash separates families into project sections with visible counts, projec
   }
   globalThis.fetch = async () => ({ async json() { return payload } })
   try {
-    await import('../../src/client.js?project-sections=1')
+    await import('../../client.js?project-sections=1')
     teardown = mountTrashPage(factory, body).unmount
     await new Promise(resolve => setTimeout(resolve, 20))
 
@@ -741,7 +741,7 @@ test('locale-bound translate returns plain strings: count-aware copy renders ins
   }
 
   try {
-    await import('../../src/client.js?locale-contract=1')
+    await import('../../client.js?locale-contract=1')
     factory(name => {
       if (name === 'react') return fakeReact
       throw new Error(`unexpected require ${name}`)
@@ -850,7 +850,7 @@ test('malformed entries with non-string titles and fields still render', async (
     effect(fn) { return fn() },
   }
   try {
-    await import('../../src/client.js?malformed-entries=1')
+    await import('../../client.js?malformed-entries=1')
     factory(name => {
       if (name === 'react') return fakeReact
       throw new Error(`unexpected require ${name}`)
@@ -937,7 +937,7 @@ test('purge confirms completion instead of staying on Working for a row and for 
   const dialogButtons = () => allElements(overlay()).filter(el => el.tagName === 'button')
   const pause = () => new Promise(resolve => setTimeout(resolve, 20))
   try {
-    await import('../../src/client.js?purge-completion=1')
+    await import('../../client.js?purge-completion=1')
     teardown = mountTrashPage(factory, body).unmount
     await pause()
     assert.equal(byClass(body, 'sesdel-trash-row').length, 2)
@@ -1008,7 +1008,7 @@ test('trash list picks up deletions made elsewhere while the panel is open', asy
   let listCalls = 0
   globalThis.fetch = async () => { listCalls += 1; return { async json() { return { ok: true, entries } } } }
   try {
-    await import('../../src/client.js?live-refresh=1')
+    await import('../../client.js?live-refresh=1')
     const page = mountTrashPage(factory, body)
     teardown = page.unmount
     await new Promise(resolve => setTimeout(resolve, 20))
@@ -1058,7 +1058,7 @@ test('background refresh neither disturbs an open dialog nor repaints an unchang
   let listCalls = 0
   globalThis.fetch = async () => { listCalls += 1; return { async json() { return { ok: true, entries } } } }
   try {
-    await import('../../src/client.js?refresh-guards=1')
+    await import('../../client.js?refresh-guards=1')
     const page = mountTrashPage(factory, body)
     teardown = page.unmount
     await new Promise(resolve => setTimeout(resolve, 20))
@@ -1116,7 +1116,7 @@ test('a renamed project repaints while the entry ids stay the same', async () =>
   }]
   globalThis.fetch = async () => ({ async json() { return { ok: true, entries } } })
   try {
-    await import('../../src/client.js?rename-refresh=1')
+    await import('../../client.js?rename-refresh=1')
     const page = mountTrashPage(state.factory, body)
     teardown = page.unmount
     await new Promise(resolve => setTimeout(resolve, 20))
@@ -1144,7 +1144,7 @@ test('entries caught in a parent cycle stay visible', async () => {
   ]
   globalThis.fetch = async () => ({ async json() { return { ok: true, entries } } })
   try {
-    await import('../../src/client.js?cycle-list=1')
+    await import('../../client.js?cycle-list=1')
     const page = mountTrashPage(state.factory, body)
     teardown = page.unmount
     await new Promise(resolve => setTimeout(resolve, 20))
@@ -1173,7 +1173,7 @@ test('a background poll stays quiet when the host is briefly busy', async () => 
     },
   })
   try {
-    await import('../../src/client.js?quiet-busy=1')
+    await import('../../client.js?quiet-busy=1')
     const page = mountTrashPage(state.factory, body)
     teardown = page.unmount
     await new Promise(resolve => setTimeout(resolve, 20))
@@ -1209,7 +1209,7 @@ test('a malformed listing containing a null row still renders the valid rows', a
     },
   })
   try {
-    await import('../../src/client.js?null-entry=1')
+    await import('../../client.js?null-entry=1')
     const page = mountTrashPage(state.factory, body)
     teardown = page.unmount
     await new Promise(resolve => setTimeout(resolve, 20))
@@ -1238,7 +1238,7 @@ test('a user restore retries past a poll that holds the host lock for a moment',
     },
   })
   try {
-    await import('../../src/client.js?busy-retry=1')
+    await import('../../client.js?busy-retry=1')
     const page = mountTrashPage(state.factory, body)
     teardown = page.unmount
     await new Promise(resolve => setTimeout(resolve, 20))
@@ -1356,7 +1356,7 @@ test('active locale snapshot drives count-aware copy and follows a live language
   globalThis.setInterval = (fn, ms) => ({ fn, ms })
   globalThis.clearInterval = () => {}
   try {
-    await import('../../src/client.js?locale-live=1')
+    await import('../../client.js?locale-live=1')
     state.factory(name => {
       if (name === 'react') return fakeReact
       throw new Error(`unexpected require ${name}`)
@@ -1428,7 +1428,7 @@ test('narrow trash panels get an intentional two-row card and wide rows stay inl
   const { head, body, state } = stubPageGlobals()
   globalThis.fetch = async () => ({ async json() { return { ok: true, entries: [] } } })
   try {
-    await import('../../src/client.js?narrow-layout-css=1')
+    await import('../../client.js?narrow-layout-css=1')
     const page = mountTrashPage(state.factory, body)
     teardown = page.unmount
     const style = head.children.find(el => el.attributes['data-plugin'] === 'dsh-session-delete-trash')
@@ -1476,7 +1476,7 @@ test('sidebar, session row, empty state and menu each use a distinct fitted glyp
   ]
   globalThis.fetch = async () => ({ async json() { return { ok: true, entries } } })
   try {
-    await import('../../src/client.js?icon-roles=1')
+    await import('../../client.js?icon-roles=1')
     const page = mountTrashPage(state.factory, body)
     teardown = page.unmount
     await new Promise(resolve => setTimeout(resolve, 20))
@@ -1550,7 +1550,7 @@ test('an unreadable recovered entry is marked, cannot be restored, and still all
     return { async json() { return { ok: true, entries } } }
   }
   try {
-    await import('../../src/client.js?unreadable-entry=1')
+    await import('../../client.js?unreadable-entry=1')
     const page = mountTrashPage(state.factory, body)
     teardown = page.unmount
     await new Promise(resolve => setTimeout(resolve, 20))
@@ -1634,7 +1634,7 @@ test('restoring a session whose project was removed opens an Ungrouped notice an
     },
   })
   try {
-    await import('../../src/client.js?restore-notice=1')
+    await import('../../client.js?restore-notice=1')
     const page = mountTrashPage(state.factory, body)
     teardown = page.unmount
     await new Promise(resolve => setTimeout(resolve, 20))
@@ -1702,7 +1702,7 @@ test('an orphaned restore whose project folder is gone explains the state withou
     },
   })
   try {
-    await import('../../src/client.js?restore-notice-gone=1')
+    await import('../../client.js?restore-notice-gone=1')
     const page = mountTrashPage(state.factory, body)
     teardown = page.unmount
     await new Promise(resolve => setTimeout(resolve, 20))
@@ -1741,7 +1741,7 @@ test('an ordinary restore that reattached its project shows no notice', async ()
     },
   })
   try {
-    await import('../../src/client.js?restore-notice-attached=1')
+    await import('../../client.js?restore-notice-attached=1')
     const page = mountTrashPage(state.factory, body)
     teardown = page.unmount
     await new Promise(resolve => setTimeout(resolve, 20))

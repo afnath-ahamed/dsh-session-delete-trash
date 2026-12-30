@@ -22,7 +22,7 @@ test('client registers the icon slot, the menu entry, and the trash page slots',
     removeEventListener() {},
   }
   try {
-    await import('../../src/client.js')
+    await import('../../client.js')
     assert.equal(typeof factory, 'function')
     const fakeCreateElement = (type, props, ...children) => ({ type, props, children })
     const fakeRequire = name => {
@@ -129,7 +129,7 @@ test('an unavailable slots service never prevents the menu contributions', async
     addEventListener() {}, removeEventListener() {},
   }
   try {
-    await import(`../../src/client.js?fallback=${Date.now()}`)
+    await import(`../../client.js?fallback=${Date.now()}`)
     const client = factory(() => ({ createElement() {} }))
     const menuRegistrations = []
     const ctx = {

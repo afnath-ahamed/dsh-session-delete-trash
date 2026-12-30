@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import { constants, zstdCompressSync } from 'node:zlib'
 import {
   PLUGIN_VERSION, createJournalStore, createSessionDeleteService, encodeSegment,
-} from '../src/index.js'
+} from '../index.js'
 
 export const silentLogger = { warn() {}, error() {}, info() {} }
 

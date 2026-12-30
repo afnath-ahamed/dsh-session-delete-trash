@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { MAX_RECORDS, createAuditLog } from '../../src/index.js'
+import { MAX_RECORDS, createAuditLog } from '../../index.js'
 import { makeHome, cleanup, silentLogger } from '../helpers.mjs'
 
 function numberedLines(from, count) {

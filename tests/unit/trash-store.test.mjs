@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createTrashStore } from '../../src/index.js'
+import { createTrashStore } from '../../index.js'
 
 const silent = { warn() {} }
 

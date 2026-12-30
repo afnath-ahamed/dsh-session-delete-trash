@@ -13,12 +13,13 @@
  * `list` route through the authenticated channel. A response means the host
  * half loaded, registered its routes, and executed a handler.
  *
- * It touches no real user data: DSH_HOME is a throwaway directory, and `list`
- * is read-only. No other route is called.
+ * Installs the packed tarball in a fresh temporary home and exercises Undo
+ * and Restore on a synthetic session through Chromium.
  */
 
-import { spawn, spawnSync } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { seedWorkspace, verifyUI } from './harness-ui.mjs'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -118,9 +119,7 @@ function runNpm(args) {
 }
 
 function fail(message, output) {
-  process.stderr.write(`[real-app] FAIL: ${message}\n`)
-  if (output) process.stderr.write(`\n--- dsh web output ---\n${output}\n`)
-  process.exit(1)
+  throw new Error([message, output].filter(Boolean).join('\n').replace(/token=[\w-]+/g, 'token=***'))
 }
 
 /**
@@ -240,18 +239,17 @@ async function callRoute(baseUrl, cookie, name, body) {
 }
 
 async function main() {
-  // Use the DSH_HOME the caller prepared, because that is where the plugin was
-  // installed. Creating a second throwaway home here would boot an app without
-  // the plugin in it, and the only symptom would be a confusing 404. When no
-  // home is supplied, make one so the script stays runnable on its own.
-  const supplied = process.env.DSH_HOME
-  const home = supplied ?? (await mkdtemp(join(tmpdir(), 'dsh-sdt-ci-')))
-  await mkdir(home, { recursive: true })
-  log(`DSH_HOME: ${home}${supplied ? '' : ' (created)'}`)
-
+  const home = await mkdtemp(join(tmpdir(), 'dsh-sdt-ci-'))
   let child
   let getOutput = () => ''
   try {
+    const env = { ...process.env, DSH_HOME: home }
+    const archive = execFileSync(process.execPath, [npmCliPath(), 'pack', '--silent', '--pack-destination', home],
+      { encoding: 'utf8', env }).trim()
+    execFileSync('tar', ['-xzf', join(home, archive), '-C', home])
+    execFileSync(process.execPath, [resolveDshEntry(), 'plugin', '--profile', 'web', 'add', join(home, 'package')],
+      { env, stdio: 'inherit' })
+    const sample = await seedWorkspace(home)
     const booted = await bootDsh(home)
     child = booted.child
     getOutput = booted.getOutput
@@ -294,7 +292,7 @@ async function main() {
     // A fresh DSH_HOME has an empty trash, so the listing must be empty and
     // well-formed rather than merely present.
     const entries = parsed.entries ?? parsed.items
-    if (result.status === 200 && entries !== undefined && !Array.isArray(entries)) {
+    if (result.status !== 200 || !parsed.ok || !Array.isArray(entries) || entries.length !== 0) {
       fail(`trash listing is not an array: ${JSON.stringify(parsed).slice(0, 400)}`, getOutput())
     }
     log(`list handler returned JSON (entries: ${Array.isArray(entries) ? entries.length : 'n/a'})`)
@@ -306,18 +304,19 @@ async function main() {
     }
     log(`manifest declares client platform "${pkg.dsh.client.platform}"`)
 
+    await verifyUI(booted.url, sample)
     log('PASS')
   } finally {
-    if (child) child.kill('SIGKILL')
-    // Only remove a home this script created. A supplied DSH_HOME belongs to
-    // the caller (CI prepares it and installs the plugin into it), so deleting
-    // it would destroy state outside our ownership.
-    if (supplied === undefined) {
-      await rm(home, { recursive: true, force: true }).catch(() => {})
+    if (child && child.exitCode === null && child.signalCode === null) {
+      const exited = new Promise(resolve => child.once('exit', resolve))
+      child.kill('SIGKILL')
+      await exited
     }
+    await rm(home, { recursive: true, force: true, maxRetries: 5 })
   }
 }
 
 main().catch(error => {
-  fail(error?.stack || String(error))
+  console.error(String(error?.stack || error).replace(/token=[\w-]+/g, 'token=***'))
+  process.exitCode = 1
 })

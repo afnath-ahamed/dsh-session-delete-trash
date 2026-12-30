@@ -15,23 +15,21 @@ screenshots, and test fixtures.
 
 1. Fork the repository, clone your fork, and create a branch such as
    `fix/restore-session` or `docs/testing`.
-2. Use Node.js 24 or later with npm. No dependency installation or build
-   step is required.
-3. From the repository root, run the tests before making changes.
+2. Use Node.js 24 or later and install development dependencies.
 
    ```sh
+   npm ci
+   npx playwright install chromium firefox
    npm test
    ```
 
-4. Make one focused change and add tests for the affected behavior.
-5. Run the full local checks before opening a pull request.
-
-   ```sh
-   npm run verify
-   ```
-
-   This runs the unit and integration tests, checks both JavaScript entry
-   points for syntax errors, and previews the npm package contents.
+3. Make one focused change and include a regression test.
+4. Run `npm run verify` to build the plugin, run Node, Vitest and Playwright
+   suites, check syntax and inspect the npm package. Commit both generated
+   bundles with the source. CI checks that they match.
+5. For a packaged app check, install DeepSeek Harness 0.4.0-rc.1 and pnpm 10
+   on PATH and run `npm run test:harness`. Chromium checks Undo and Restore
+   against a synthetic session in a temporary home.
 
 ## Guidelines
 
@@ -47,10 +45,10 @@ screenshots, and test fixtures.
 
 ## Testing
 
-- Put focused tests in `test/unit/` and service or route tests in
-  `test/integration/`. For bug fixes, include a regression test that fails
+- Put focused tests in `tests/unit/` and service or route tests in
+  `tests/integration/`. For bug fixes, include a regression test that fails
   before the fix and passes afterward.
-- For filesystem tests, use the helpers in `test/helpers.mjs` with a temporary
+- For filesystem tests, use the helpers in `tests/helpers.mjs` with a temporary
   `DSH_HOME`. Never use real conversations or a personal DSH profile.
 - For UI changes, follow the [manual test checklist](docs/TESTING.md) with
   disposable sessions in an isolated profile. CI also checks that the plugin
@@ -58,11 +56,11 @@ screenshots, and test fixtures.
 
 ## Repository hygiene
 
-- Keep the host service, routes, journal, and trash store in `src/index.js`.
-  A single module reduces startup overhead. Preserve exports used by tests.
-- Edit the menu, dialogs, and trash page directly in `src/client.js`.
-  Both entry points are plain ES modules. Discuss new runtime dependencies
-  in an issue before adding them.
+- Edit host logic in `src/host/`, UI and CSS in `src/client/`, and common
+  helpers in `src/shared/`. Run `npm run build` to regenerate `index.js` and
+  `client.js`. Keep runtime dependencies at zero.
+- Use `npm run analyze` to inspect package contents and `npm run benchmark`
+  to measure cold imports.
 - Review the package file list in `npm run verify` when adding runtime files.
   Update the `files` list in `package.json` if needed.
 
@@ -86,6 +84,6 @@ To undo a merged change, open a pull request with a revert commit.
 ## Translations
 
 Update English and Simplified Chinese together. Dialog and trash page strings
-live in `src/client.js`. Plugin titles and descriptions live in
+live in `src/client/locale.js`. Plugin titles and descriptions live in
 `locale/en.json` and `locale/zh.json`. Keep both READMEs in sync when
 documented behavior changes.

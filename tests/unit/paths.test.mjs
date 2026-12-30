@@ -5,7 +5,7 @@ import { writeFile } from 'node:fs/promises'
 import { constants, zstdCompressSync } from 'node:zlib'
 import {
   encodeSegment, readCompressedFirstLine, readFirstLine, resolveSessionDirectory,
-} from '../../src/index.js'
+} from '../../index.js'
 import { makeHome, cleanup, addSession } from '../helpers.mjs'
 
 test('resolveSessionDirectory accepts only <sessions>/<project>/<encoded id>/<log>', async (t) => {

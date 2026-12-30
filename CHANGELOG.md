@@ -5,20 +5,21 @@ All notable changes to this plugin are recorded here. Entries are newest first.
 Versions follow [Semantic Versioning](https://semver.org/). Until 1.0.0 a minor
 bump may include behaviour changes, so read the entry before upgrading.
 
-## Unreleased
+## 0.4.3 — 2026-12-30
+
+### Development
+
+- Split host, client and shared code into modules. esbuild generates the two
+  entry points with no runtime dependencies.
+- Added jsdom and browser tests alongside the existing Node suite. CI checks
+  the packed plugin in an isolated Harness web app and verifies generated files.
 
 ### Documentation
 
-- Both READMEs now show how to undo a move and restore a session in Harness, with a GIF and a still image of the trash page.
-
-- **Clearer recovery and deletion guidance.** Both READMEs and the in-app guides now explain how to restore a session to its original project. Keep `trash/entries/` and `trash/manifest.json` together if recovery fails. The guides also warn that **Empty trash** includes sessions hidden by filters.
-- **Both READMEs were restructured to the same shape and the same facts.** They now follow Overview, Key Features, Status and scope, Compatibility, Install, Use, Where data lives, Safety model, Project layout, Privacy and security, Development, License — the order the sibling `dsh-project-icons` README uses. The two languages had drifted to 93 and 85 lines with different sections, so a Chinese reader was told a different safety story from an English one. The English and Simplified Chinese files now carry the identical section list.
-- **Missing capabilities are stated as a scope section instead of a footnote.** The old status line was buried in the feature list and named the absent features by their internal blueprint terms. It now says what the user is not protected against: no selective-scope or policy-based deletion, no attachment garbage collection, and no agent tool.
-- **Features name the controls that exist.** “Size and age filters” became the five real filter chips — All, Today, Last 7 days, Older than 30 days, Large 1 MB+ — and the screenshot that already shipped in `docs/` is now shown in the README instead of being referenced only from the in-app Overview.
-- **The safety model records three guarantees it already kept but did not describe:** a refusal writes nothing because the activity gate runs before any mutation, a failed post-move verification is an error rather than a warning, and the audit trail is capped at 5,000 records and stays within that bound across restarts.
-- **The Development section no longer duplicates CONTRIBUTING and CHANGELOG.** The startup measurement (10.252 ms → 5.563 ms) appeared in three files and is now kept in the changelog alone; the README links out instead.
-- **Removed a test step that described a control the app does not render.** `docs/TESTING.md` told testers to use a “sort selector”, but the trash page has no sort UI: its internal sort is fixed to newest-first.
-- No runtime code changed: `src/index.js` and `src/client.js` are untouched, so there is no behavioural difference and the published bundle is identical. The release exists so the corrected documentation reaches the app through the normal npm update.
+- Updated both READMEs with a recovery demo, installation instructions,
+  the source layout and testing commands.
+- Clarified project recovery and permanent deletion. Emptying the trash
+  includes sessions hidden by filters.
 
 ## 0.4.2 — 2026-12-30
 

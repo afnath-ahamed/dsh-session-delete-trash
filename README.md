@@ -85,7 +85,7 @@ session directories, or expose deletion as an AI agent tool.
 
 - **Host.** A single ES module handles routes, session checks, file moves, and recovery.
 - **Client.** The session menu, dialogs, and trash page run directly in Harness. The plugin has no runtime package dependencies.
-- **Testing.** Run `npm run verify` for unit and integration tests, syntax checks, and a package dry run. See the [manual checklist](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/docs/TESTING.md) and [CI workflow](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/.github/workflows/ci.yml).
+- **Testing.** Run `npm ci` and `npx playwright install chromium firefox`, then `npm run verify` to build, run unit, integration and browser tests, and check the package. See the [manual checklist](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/docs/TESTING.md) and [CI workflow](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/.github/workflows/ci.yml).
 
 In a [Windows benchmark](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/docs/report-startup-latency.md) of plugin `0.2.0`, consolidating 13 host modules into one reduced median cold import time from 10.252 ms to 5.563 ms across five runs per configuration.
 
@@ -118,9 +118,13 @@ skips the project directory.
 
 ```text
 dsh-session-delete-trash/
+├── index.js             # Generated host bundle
+├── client.js            # Generated client bundle
 ├── src/
-│   ├── index.js         # Routes, storage, and recovery
-│   └── client.js        # Menu, dialogs, and trash page
+│   ├── host/            # Routes, storage, and recovery
+│   ├── client/          # Menu, dialogs, and trash page
+│   └── shared/
+├── scripts/
 ├── locale/              # English and Simplified Chinese
 ├── docs/
 │   ├── index.html       # Project website
@@ -130,7 +134,8 @@ dsh-session-delete-trash/
 │   ├── readme-banner.webp
 │   ├── demo.gif
 │   └── trash.png
-├── test/
+├── tests/
+│   ├── browser/
 │   ├── unit/
 │   └── integration/
 ├── cordis.patch.yml
