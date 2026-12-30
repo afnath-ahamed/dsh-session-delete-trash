@@ -120,27 +120,36 @@ skips the project directory.
 
 ```text
 dsh-session-delete-trash/
-├── index.js             # Generated host bundle
-├── client.js            # Generated client bundle
+├── .github/                  # CI workflows and issue templates
+├── index.js                  # Generated host bundle
+├── client.js                 # Generated client bundle
+├── icon.svg                  # Plugin icon
 ├── src/
-│   ├── host/            # Routes, storage, and recovery
-│   ├── client/          # Menu, dialogs, and trash page
-│   └── shared/
+│   ├── host/                 # Routes, storage, and recovery
+│   ├── client/               # Menu, dialogs, and trash page
+│   └── shared/               # Shared errors and ID utilities
 ├── scripts/
-├── locale/              # English and Simplified Chinese
+│   ├── analysis/             # Analysis and benchmarks
+│   ├── ci/                   # Harness integration checks
+│   ├── build.mjs             # Bundle generation
+│   └── profile.mjs           # Performance profiling
+├── locale/                   # English and Simplified Chinese
 ├── docs/
-│   ├── index.html       # Project website
-│   ├── banner.svg
-│   ├── banner.png
-│   ├── TESTING.md
+│   ├── index.html            # Project website
+│   ├── history/              # Historical reports
+│   ├── TESTING.md            # Testing documentation
 │   ├── readme-banner.webp
 │   ├── demo.gif
 │   └── trash.png
 ├── tests/
-│   ├── browser/
-│   ├── unit/
-│   └── integration/
+│   ├── browser/              # Playwright tests
+│   ├── unit/                 # Unit tests
+│   ├── integration/          # Integration tests
+│   └── helpers.mjs           # Shared test utilities
 ├── cordis.patch.yml
+├── playwright.config.js
+├── vitest.config.js
+├── package-lock.json
 └── package.json
 ```
 
