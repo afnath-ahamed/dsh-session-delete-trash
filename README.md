@@ -52,16 +52,6 @@ In the Harness web app, we undo a move for **Homepage redesign**, then restore *
 
 Use **Undo** before closing the dialog, or open **Session trash** in the sidebar to restore the session later.
 
-### Install from a terminal or local checkout
-
-For a terminal installation, replace `PROFILE_NAME` with your Harness profile.
-
-```sh
-dsh plugin --profile PROFILE_NAME add dsh-session-delete-trash
-```
-
-For a local checkout, select the repository folder in **Add plugin**. Restart Harness after either installation method.
-
 ### Use
 
 | Task | Steps |
