@@ -7,6 +7,8 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ## Unreleased
 
+## 0.4.5 — 2026-12-30
+
 - Verify trash persistence and interrupted moves across Harness restarts, including a Windows desktop startup check.
 - Add local performance measurements, browser rendering checks, bundle size budgets and documentation capture tools.
 
