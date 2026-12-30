@@ -59,27 +59,29 @@ button{cursor:pointer;background:transparent;color:inherit;border:0;font:inherit
 footer{font-size:14px;color:var(--muted);gap:24px}
 .hero{display:grid;grid-template-columns:.88fr 1.12fr;align-items:center;gap:44px;padding:74px 0 80px}
 .hero-meta{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
-.eyebrow,.label{font:600 12px/1.4 Consolas,monospace;letter-spacing:1.2px;text-transform:uppercase;color:var(--violet)}
+.eyebrow,.label{font:600 11.5px/1.4 Consolas,monospace;letter-spacing:1.1px;text-transform:uppercase;color:#b8b3cf}
 .eyebrow{display:inline-flex;align-items:center;gap:8px}
-.eyebrow:before{content:"";display:inline-block;width:7px;height:7px;background:var(--mint);border-radius:50%;flex:none}
-.release{display:inline-flex;align-items:center;padding:4px 9px;border-radius:999px;border:1px solid #3f385c;background:#1d1930;color:var(--mint);font:600 11.5px/1.1 Consolas,monospace;letter-spacing:.2px;transition:border-color .15s ease,background-color .15s ease,color .15s ease}
-.release:hover{border-color:var(--mint);background:#1b3130;color:#b2f7e6}
+.eyebrow:before{content:"";display:inline-block;width:6px;height:6px;background:var(--mint);border-radius:50%;flex:none}
+.release{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;border:1px solid #3c3657;background:#1b182a;color:#cfc3ff;font:600 11.5px/1.15 Consolas,monospace;letter-spacing:.2px;transition:border-color .15s ease,background-color .15s ease,color .15s ease}
+.release:hover{border-color:var(--mint);background:#1b3130;color:var(--mint)}
 h1,h2,h3,p{margin:0}
-h1{font-size:clamp(42px,5vw,66px);letter-spacing:-.045em;line-height:1.06;margin:20px 0 22px}
+h1{font-size:clamp(36px,4.2vw,56px);letter-spacing:-.042em;line-height:1.08;margin:18px 0 20px}
 h1 b{font-weight:inherit}
 h1 span{display:block;color:var(--mint)}
-[lang=zh-CN] h1{letter-spacing:-.03em;font-size:clamp(36px,4vw,54px);line-height:1.24}
+[lang=zh-CN] h1{letter-spacing:-.03em;font-size:clamp(34px,3.8vw,50px);line-height:1.24}
 p{color:var(--muted)}
-.lead{font-size:18px;line-height:1.6;max-width:500px;color:#c3bfd6}
-.actions{flex-wrap:wrap;margin-top:30px;gap:12px}
+.lead{font-size:17.5px;line-height:1.58;max-width:460px;color:#c3bfd6;text-wrap:pretty}
+.actions{flex-wrap:wrap;margin-top:28px;gap:12px}
 .btn{display:inline-flex;align-items:center;gap:8px;padding:11px 19px;border-radius:10px;font-weight:600;font-size:14.5px;border:1px solid #3b374f;background:#191725;color:#f1efff;white-space:nowrap;transition:background-color .15s ease,border-color .15s ease,color .15s ease}
 .btn:hover{background:#232033;border-color:#565073;color:#fff}
 .btn svg{width:15px;height:15px;stroke-width:2}
 .primary{background:#7341dc;border-color:#8b60ea;color:#fff}
 .primary:hover{background:#8250ed;border-color:#a07bf2;color:#fff}
-.hero-sublink{display:inline-flex;align-items:center;gap:5px;margin-top:16px;font-size:13.5px;color:#9d98b5;transition:color .15s ease}
-.hero-sublink:hover{color:var(--mint)}
-.hero-sublink svg{width:13px;height:13px;opacity:.8}
+.hero-trust{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:18px;font-size:13px;color:#938eab}
+.hero-trust a{display:inline-flex;align-items:center;gap:4px;color:#b8b3cf;transition:color .15s ease}
+.hero-trust a:hover{color:var(--mint)}
+.hero-trust svg{width:12px;height:12px;opacity:.8}
+.hero-trust .dot{color:#4e4966}
 .stage{position:relative;padding:12px;border:1px solid #2e2a42;border-radius:18px;background:radial-gradient(ellipse 80% 60% at 85% 0%,#3a2e6340,transparent 70%),radial-gradient(ellipse 70% 50% at 15% 100%,#1f464530,transparent 70%),#141220;box-shadow:0 24px 60px rgba(4,3,12,.52)}
 .window{border:1px solid #343048;background:#181624;border-radius:12px;overflow:hidden}
 .bar{padding:11px 14px;background:#1f1c2d;border-bottom:1px solid var(--line);font-size:13.5px}
@@ -174,12 +176,20 @@ footer nav{flex-wrap:wrap;gap:14px}
         <a class="release" href="https://github.com/afnath-ahamed/dsh-session-delete-trash/releases/latest">v0.4.6</a>
       </div>
       <h1><b data-zh="移入回收站">Move to trash.</b><span data-zh="稍后恢复">Restore later.</span></h1>
-      <p class="lead" data-zh="把会话移入本地回收站，让侧栏更清爽。可以立即撤销，也可以稍后按项目找回对话。">Move sessions out of your sidebar and into local trash. Undo a move immediately or restore conversations by project later.</p>
+      <p class="lead" data-zh="把会话移入本地回收站，可立即撤销，也能按项目随时找回。">Move sessions to local trash. Undo immediately, or restore by project anytime.</p>
       <div class="actions">
         <a class="btn primary" href="#install"><span data-zh="安装插件">Install plugin</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a>
-        <a class="btn" id="docs" href="https://github.com/afnath-ahamed/dsh-session-delete-trash#readme" data-zh="使用文档">Documentation</a>
+        <a class="btn" id="docs" href="https://github.com/afnath-ahamed/dsh-session-delete-trash#readme"><span data-zh="使用文档">Documentation</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a>
       </div>
-      <a class="hero-sublink" href="https://www.npmjs.com/package/dsh-session-delete-trash"><span data-zh="查看 npm">View on npm</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a>
+      <div class="hero-trust">
+        <span data-zh="MIT 许可">MIT License</span>
+        <span class="dot" aria-hidden="true">·</span>
+        <span data-zh="纯本地存储">Local-only</span>
+        <span class="dot" aria-hidden="true">·</span>
+        <span data-zh="无遥测">No telemetry</span>
+        <span class="dot" aria-hidden="true">·</span>
+        <a href="https://www.npmjs.com/package/dsh-session-delete-trash"><span data-zh="查看 npm">View on npm</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a>
+      </div>
     </div>
     <div class="stage">
       <div class="window">
