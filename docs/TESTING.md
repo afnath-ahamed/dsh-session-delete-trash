@@ -55,7 +55,7 @@ conversation for the first run.
 
 Market install: open the plugin's details page in the DSH plugin manager and
 choose **Install**. The details page should show the plugin Overview from
-`README.md` (English UI) or `README.zh-CN.md` (Chinese UI); if only the title
+`README.md` (English UI) or `docs/README.zh-CN.md` (Chinese UI); if only the title
 and short description appear, the locale `meta.detail` entries or the README
 files did not ship.
 

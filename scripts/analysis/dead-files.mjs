@@ -11,7 +11,7 @@ const result = await build({
   platform: 'node', loader: { '.css': 'text' }, outdir: 'out', metafile: true, write: false,
 })
 const unused = files('src').filter(file => !Object.hasOwn(result.metafile.inputs, file))
-const refs = ['README.md', 'README.zh-CN.md', 'docs/index.html', 'scripts/banner-to-png.mjs', 'CONTRIBUTING.md']
+const refs = ['README.md', 'docs/README.zh-CN.md', 'docs/index.html', 'scripts/banner-to-png.mjs', 'CONTRIBUTING.md']
   .map(path => readFileSync(path, 'utf8')).join('\n')
 for (const asset of readdirSync('docs').filter(name => /\.(png|webp|gif|svg)$/.test(name))) {
   if (!refs.includes(asset)) unused.push('docs/' + asset)
