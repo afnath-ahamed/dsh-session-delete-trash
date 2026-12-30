@@ -33,18 +33,18 @@ button{cursor:pointer;background:transparent;color:inherit;border:0;font:inherit
 .header-inner,.bar,.command{justify-content:space-between}
 .site-header{position:sticky;top:0;z-index:20;background:rgba(16,15,25,.82);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
 .header-inner{min-height:66px;padding:10px 0;gap:20px}
-.brand{font-size:16px;letter-spacing:-.02em;font-weight:650;gap:10px;white-space:nowrap;color:#f6f5ff;transition:opacity .15s ease}
+.brand{font-size:16px;letter-spacing:-.02em;font-weight:650;line-height:1;gap:10px;white-space:nowrap;color:#f6f5ff;transition:opacity .15s ease}
 .brand:hover{color:#f6f5ff;opacity:.88}
 .brand img{display:block;width:30px;height:30px;flex:none;border-radius:8px}
 .nav-right{gap:24px}
 .nav-links{gap:24px;font-size:14px;font-weight:500;color:var(--muted)}
-.nav-links a{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;padding:4px 0;transition:color .15s ease}
+.nav-links a{display:inline-flex;align-items:center;gap:4px;line-height:1;white-space:nowrap;padding:6px 0;transition:color .15s ease}
 .nav-links a:hover{color:#f6f5ff}
-.nav-links svg{width:14px;height:14px;stroke-width:1.8;opacity:.75}
-.switch{gap:2px;background:#171523;border:1px solid #2b293b;border-radius:8px;padding:2px;font-size:12px;font-weight:500;flex:none}
-.switch button{padding:5px 9px;border-radius:6px;color:#9d98b5;white-space:nowrap;line-height:1.1;transition:color .15s ease,background-color .15s ease}
+.nav-links svg{display:block;width:13px;height:13px;stroke-width:2;opacity:.8;flex:none}
+.switch{gap:2px;background:linear-gradient(180deg,#12101c,#171524);border:1px solid #302b44;border-radius:9px;padding:3px;font-size:12px;font-weight:600;flex:none;box-shadow:inset 0 1px 3px rgba(0,0,0,.4)}
+.switch button{display:inline-flex;align-items:center;justify-content:center;height:26px;min-width:40px;padding:0 10px;border-radius:6px;color:#9d98b5;white-space:nowrap;line-height:1;transition:color .15s ease,background .15s ease,box-shadow .15s ease}
 .switch button:hover{color:#f6f5ff;background:#262336}
-.switch [aria-pressed=true]{background:#322c4a;color:#f6f5ff}
+.switch [aria-pressed=true]{background:linear-gradient(180deg,#3d355b,#2b2542);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 2px 6px rgba(0,0,0,.4)}
 .menu-toggle{display:none;align-items:center;justify-content:center;width:34px;height:34px;border-radius:8px;border:1px solid #2b293b;background:#171523;color:#d8d4eb;flex:none;transition:background-color .15s ease,color .15s ease}
 .menu-toggle:hover{background:#262336;color:#fff}
 .menu-toggle svg{width:18px;height:18px}
