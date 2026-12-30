@@ -26,16 +26,13 @@
 
 | 环境 | 要求或测试情况 |
 | --- | --- |
-| DeepSeek Harness | 软件包声明的版本范围为 `^0.4.0-rc.1`。CI 测试 `0.4.0-rc.2`，并保留 `0.4.0-rc.1` 的兼容性测试。 |
-| Node.js | 24 或更高版本。CI 使用 Node.js 24。 |
-| Windows | Harness `0.4.0-rc.2`：在 Chromium 中测试网页操作流程；桌面版测试启动回滚并进行手动界面检查。详见[测试范围](docs/TESTING.md)。 |
-| Linux | CI 在 Chromium 和 Firefox 中测试插件，并在 Chromium 中验证真实 Harness 的侧栏恢复。 |
+| Windows 桌面版 | 已在 DeepSeek Harness `0.4.0-rc.2` 上测试启动时的恢复功能。参见[手动界面测试清单](docs/TESTING.md#manual-test-checklist)。 |
+| 网页版 | 已在 Windows 上使用 Chromium 测试 DeepSeek Harness `0.4.0-rc.2`。 |
+| Linux | CI 在 Chromium 和 Firefox 中测试插件。CI 还通过 Playwright 在 Chromium 中验证将会话移入回收站、撤销移动、恢复会话，以及重启 Harness 后回滚中断的移动操作。 |
+| 网页版 | CI 在 Chromium 中测试 DeepSeek Harness `0.4.0-rc.1`，以验证向后兼容性。 |
 | macOS | 尚未验证。 |
 
-截至 2026 年 12 月 30 日，Harness 的 npm `latest` 为 `0.4.0-rc.2`。
-这是候选发布版，并非稳定版。更新的 `0.4.1-alpha.1` 属于 alpha 渠道，
-尚未作为本插件的验证目标。由于仍保留 rc.1 的测试，软件包版本范围保持不变；
-更新主要测试目标并不意味着必须提高最低支持版本。
+**运行要求**：Node.js 24 或更高版本，以及 DeepSeek Harness `^0.4.0-rc.1`。
 
 ## 主要功能
 
@@ -54,16 +51,6 @@
 4. 核对涉及的会话，然后点击「移入回收站」。
 
 关闭对话框前可点击「撤销」，也可稍后在侧栏的「会话回收站」中恢复会话。
-
-### 从终端或本地目录安装
-
-从终端安装时，请将 `PROFILE_NAME` 替换为你使用的 Harness 配置名称。
-
-```sh
-dsh plugin --profile PROFILE_NAME add dsh-session-delete-trash
-```
-
-从本地安装时，在「添加插件」中选择仓库目录。使用以上任一方式安装后，请重启 Harness。
 
 ### 使用
 
@@ -131,27 +118,36 @@ dsh plugin --profile PROFILE_NAME add dsh-session-delete-trash
 
 ```text
 dsh-session-delete-trash/
-├── index.js             # 生成的服务端入口
-├── client.js            # 生成的客户端入口
+├── .github/                  # CI 工作流和议题模板
+├── index.js                  # 构建生成的宿主端脚本
+├── client.js                 # 构建生成的客户端脚本
+├── icon.svg                  # 插件图标
 ├── src/
-│   ├── host/            # 路由、存储和恢复
-│   ├── client/          # 菜单、对话框和回收站页面
-│   └── shared/
+│   ├── host/                 # 路由、存储和恢复
+│   ├── client/               # 菜单、对话框和回收站页面
+│   └── shared/               # 共用的错误处理和 ID 工具
 ├── scripts/
-├── locale/              # 英语和简体中文
+│   ├── analysis/             # 代码分析和基准测试
+│   ├── ci/                   # Harness 集成检查
+│   ├── build.mjs             # 打包脚本
+│   └── profile.mjs           # 性能分析
+├── locale/                   # 英语和简体中文
 ├── docs/
-│   ├── index.html       # 项目网站
-│   ├── banner.svg
-│   ├── banner.png
-│   ├── TESTING.md
+│   ├── index.html            # 项目网站
+│   ├── history/              # 历史报告
+│   ├── TESTING.md            # 测试文档
 │   ├── readme-banner.webp
 │   ├── demo.gif
 │   └── trash.png
 ├── tests/
-│   ├── browser/
-│   ├── unit/
-│   └── integration/
+│   ├── browser/              # Playwright 测试
+│   ├── unit/                 # 单元测试
+│   ├── integration/          # 集成测试
+│   └── helpers.mjs           # 共用测试工具
 ├── cordis.patch.yml
+├── playwright.config.js
+├── vitest.config.js
+├── package-lock.json
 └── package.json
 ```
 
