@@ -7,6 +7,10 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ## Unreleased
 
+## 0.4.4 — 2026-12-30
+
+- Keep keyboard focus inside dialogs, restore focus on close and fit narrow screens.
+
 - Show the English or Simplified Chinese README in the Harness plugin Overview.
 - Add the recovery demo and verification links to the website.
 - Expand browser, accessibility and performance checks.
