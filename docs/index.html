@@ -29,7 +29,7 @@ a:hover{color:var(--mint)}
 button,a{touch-action:manipulation}
 button{cursor:pointer;background:transparent;color:inherit;border:0;font:inherit}
 :focus-visible{outline:3px solid var(--mint);outline-offset:3px}
-.header-inner,.nav-links,.nav-right,.brand,.actions,.bar,.row,.switch,.command,footer{display:flex;align-items:center;gap:14px}
+.header-inner,.nav-links,.nav-right,.brand,.actions,.bar,.switch,.command,footer{display:flex;align-items:center;gap:14px}
 .header-inner,footer,.bar,.command{justify-content:space-between}
 .site-header{position:sticky;top:0;z-index:20;background:rgba(16,15,25,.82);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
 .header-inner{min-height:66px;padding:10px 0;gap:20px}
@@ -57,7 +57,7 @@ button{cursor:pointer;background:transparent;color:inherit;border:0;font:inherit
 .mobile-nav a:hover{color:var(--mint)}
 .mobile-nav svg{width:14px;height:14px;opacity:.75}
 footer{font-size:14px;color:var(--muted);gap:24px}
-.hero{display:grid;grid-template-columns:1.08fr .92fr;align-items:center;gap:48px;padding:82px 0 88px}
+.hero{display:grid;grid-template-columns:.88fr 1.12fr;align-items:center;gap:44px;padding:74px 0 80px}
 .hero-meta{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
 .eyebrow,.label{font:600 12px/1.4 Consolas,monospace;letter-spacing:1.2px;text-transform:uppercase;color:var(--violet)}
 .eyebrow{display:inline-flex;align-items:center;gap:8px}
@@ -80,28 +80,17 @@ p{color:var(--muted)}
 .hero-sublink{display:inline-flex;align-items:center;gap:5px;margin-top:16px;font-size:13.5px;color:#9d98b5;transition:color .15s ease}
 .hero-sublink:hover{color:var(--mint)}
 .hero-sublink svg{width:13px;height:13px;opacity:.8}
-.stage{position:relative;padding:14px;border:1px solid #2e2a42;border-radius:20px;background:radial-gradient(ellipse 80% 60% at 85% 0%,#3a2e6340,transparent 70%),radial-gradient(ellipse 70% 50% at 15% 100%,#1f464530,transparent 70%),#141220;box-shadow:0 24px 60px rgba(4,3,12,.52)}
-.window{border:1px solid #343048;background:#181624;border-radius:14px;overflow:hidden}
-.bar{padding:13px 16px;background:#1f1c2d;border-bottom:1px solid var(--line);font-size:14px}
+.stage{position:relative;padding:12px;border:1px solid #2e2a42;border-radius:18px;background:radial-gradient(ellipse 80% 60% at 85% 0%,#3a2e6340,transparent 70%),radial-gradient(ellipse 70% 50% at 15% 100%,#1f464530,transparent 70%),#141220;box-shadow:0 24px 60px rgba(4,3,12,.52)}
+.window{border:1px solid #343048;background:#181624;border-radius:12px;overflow:hidden}
+.bar{padding:11px 14px;background:#1f1c2d;border-bottom:1px solid var(--line);font-size:13.5px}
 .bar strong{font-weight:650;color:#f4f2ff}
 .tag{font:600 11px/1 Consolas,monospace;background:#2a2540;border:1px solid #3e3759;color:#cfc0ff;padding:5px 8px;border-radius:999px;letter-spacing:.3px}
-.list{padding:16px}
-.folder{display:flex;align-items:center;gap:7px;font-size:12.5px;color:#9f9ab6;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid rgba(52,50,68,.55)}
-.folder svg{width:14px;height:14px;stroke-width:1.8;color:var(--violet);flex:none}
-.row{padding:13px 0;gap:12px;font-size:14.5px;transition:opacity .18s ease}
-.row+.row{border-top:1px solid rgba(52,50,68,.65)}
-.row.is-restored .row-info{opacity:.55}
-.row-info{min-width:0}
-.row-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.row-badge{font:600 10.5px/1 system-ui,"Segoe UI",sans-serif;padding:3px 6px;border-radius:5px;background:#1a3533;border:1px solid #2f5e59;color:var(--mint);letter-spacing:.2px}
-.row small{display:block;color:#9893b0;margin-top:3px;font-size:12px}
+.recording{display:block;width:100%;height:auto;background:#11101a}
+.media-caption{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-top:1px solid rgba(52,50,68,.75);background:#181624;font-size:12.5px;color:#9f9ab6}
+.media-caption a{color:var(--mint);white-space:nowrap}
+.media-caption a:hover{text-decoration:underline}
 .glyph{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#28233c;color:var(--violet);flex:none}
 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.restore{margin-left:auto;color:var(--mint);border:1px solid #2f5c57;background:#162e2c;padding:6px 12px;border-radius:8px;font-size:12.5px;font-weight:600;white-space:nowrap;transition:background-color .15s ease,border-color .15s ease,color .15s ease}
-.restore:hover{background:#1f4843;border-color:#448078}
-.restore[aria-pressed=true]{color:#dfd6ff;background:#2f2647;border-color:#5b4b80}
-.restore[aria-pressed=true]:hover{background:#3c3159}
-.status{margin:0 14px 14px;padding:10px 12px;background:#201d2f;border:1px solid rgba(63,56,92,.55);border-radius:9px;font-size:12.5px;color:#cfc9e6;min-height:38px;display:flex;align-items:center}
 section{scroll-margin-top:20px}
 .block{border-top:1px solid var(--line);padding:54px 0}
 h2{font-size:clamp(28px,3vw,38px);letter-spacing:-.035em;line-height:1.2;margin-bottom:30px}
@@ -123,8 +112,6 @@ td{color:var(--muted)}
 .notice{padding:19px 22px;border-left:3px solid #ff9d94;background:#281d28;color:#f6d8d8;border-radius:0 10px 10px 0;margin-top:24px}
 footer{border-top:1px solid var(--line);padding:32px 0 50px;flex-wrap:wrap}
 footer nav{flex-wrap:wrap;gap:14px}
-.recording{display:block;height:auto;width:100%;max-width:940px;margin:24px auto 0;border-radius:16px}
-.release{display:inline-flex;vertical-align:middle}
 @media(max-width:960px){
   .hero,.split{grid-template-columns:1fr;gap:40px}
   .hero{padding:52px 0}
@@ -141,17 +128,14 @@ footer nav{flex-wrap:wrap;gap:14px}
   .header-inner{gap:10px}
   .switch button{padding:5px 8px}
   .grid{grid-template-columns:1fr}
-  .stage{padding:12px}
-  .list{padding:12px}
-  .row{font-size:14px;gap:7px}
-  .row .glyph{display:none}
+  .stage{padding:8px}
+  .media-caption{flex-direction:column;align-items:flex-start;gap:4px}
   .command{flex-wrap:wrap}
   .command code{flex:1;min-width:135px}
   .actions{gap:10px}
   .btn{padding:11px 14px}
   .block{padding:38px 0}
   .lead{font-size:17px}
-  .status{margin:0 10px 10px}
 }
 </style>
 </head>
@@ -199,30 +183,14 @@ footer nav{flex-wrap:wrap;gap:14px}
     </div>
     <div class="stage">
       <div class="window">
-        <div class="bar"><strong data-zh="会话回收站">Session Trash</strong><span class="tag" data-zh="交互演示">Interactive demo</span></div>
-        <div class="list">
-          <div class="folder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.2l1.8 2h9A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/></svg><span id="demo-folder">Orchid Studio · 2 sample sessions</span></div>
-          <div class="row">
-            <span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13H9l-5 4zM8 9h8M8 13h5"/></svg></span>
-            <div class="row-info"><div class="row-title"><strong data-zh="主页改版">Homepage redesign</strong></div><small data-zh="2.4 MB · 2 小时前">2.4 MB · 2h ago</small></div>
-            <button class="restore" aria-pressed="false">Restore</button>
-          </div>
-          <div class="row">
-            <span class="glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v13H9l-5 4zM8 9h8M8 13h5"/></svg></span>
-            <div class="row-info"><div class="row-title"><strong data-zh="接口迁移">API migration</strong></div><small data-zh="860 KB · 昨天">860 KB · Yesterday</small></div>
-            <button class="restore" aria-pressed="false">Restore</button>
-          </div>
+        <div class="bar"><strong data-zh="会话回收站">Session Trash</strong><span class="tag" data-zh="实机演示">Harness demo</span></div>
+        <img class="recording" width="1024" height="624" decoding="async" src="demo.gif" alt="Move a sample session to trash, undo the move, and restore a second session in DeepSeek Harness">
+        <div class="media-caption">
+          <span data-zh="在 Harness 中移入回收站、撤销并恢复示例会话">Move to trash, undo, and restore in Harness</span>
+          <a href="demo.gif" data-zh="查看大图">Full size</a>
         </div>
-        <div role="status" class="status" data-zh="试试「恢复」。演示仅使用示例数据。">Try Restore. This demo uses sample data only.</div>
       </div>
     </div>
-  </section>
-  <section class="block">
-    <h2 data-zh="撤销操作和恢复会话">Undo and Restore in Harness</h2>
-    <details>
-      <summary data-zh="查看操作演示">Watch the session recovery demo</summary>
-      <img class="recording" width="1024" height="624" loading="lazy" src="demo.gif" alt="Move, undo and restore a sample session in Harness">
-    </details>
   </section>
   <section id="features" class="block">
     <h2 data-zh="管理会话">Managing your sessions</h2>
@@ -298,46 +266,9 @@ footer nav{flex-wrap:wrap;gap:14px}
 <script>
 const elements = document.querySelectorAll('[data-zh]')
 const languages = document.querySelectorAll('[data-lang]')
-const statusBox = document.querySelector('.status')
-const actions = document.querySelectorAll('.restore')
 const preference = 'dsh-session-delete-trash:site-language'
 let chinese = false
 for (const el of elements) el.dataset.en = el.textContent
-function renderDemo() {
-  const restored = []
-  let inTrash = 0
-  for (const button of actions) {
-    const active = button.getAttribute('aria-pressed') === 'true'
-    const row = button.closest('.row')
-    const titleWrap = row.querySelector('.row-title')
-    const name = titleWrap.querySelector('strong').textContent
-    row.classList.toggle('is-restored', active)
-    let badge = titleWrap.querySelector('.row-badge')
-    if (active) {
-      restored.push(name)
-      if (!badge) {
-        badge = document.createElement('span')
-        badge.className = 'row-badge'
-        titleWrap.appendChild(badge)
-      }
-      badge.textContent = chinese ? '已恢复' : 'Restored'
-    } else {
-      inTrash += 1
-      if (badge) badge.remove()
-    }
-    button.textContent = active ? (chinese ? '撤销' : 'Undo') : (chinese ? '恢复' : 'Restore')
-    button.setAttribute('aria-label', button.textContent + ' ' + name)
-  }
-  const folder = document.querySelector('#demo-folder')
-  if (folder) {
-    folder.textContent = chinese
-      ? `Orchid Studio · ${inTrash} 个示例会话`
-      : `Orchid Studio · ${inTrash} sample ${inTrash === 1 ? 'session' : 'sessions'}`
-  }
-  statusBox.textContent = restored.length
-    ? (chinese ? '已恢复至侧栏：' : 'Restored to sidebar · ') + restored.join(' / ')
-    : (chinese ? statusBox.dataset.zh : statusBox.dataset.en)
-}
 function setLanguage(lang) {
   chinese = lang === 'zh-CN'
   document.documentElement.lang = lang
@@ -345,11 +276,6 @@ function setLanguage(lang) {
   for (const el of elements) el.textContent = chinese ? el.dataset.zh : el.dataset.en
   for (const button of languages) button.setAttribute('aria-pressed', String(button.dataset.lang === lang))
   document.querySelector('#docs').href = chinese ? 'https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/README.zh-CN.md' : 'https://github.com/afnath-ahamed/dsh-session-delete-trash#readme'
-  renderDemo()
-}
-for (const button of actions) button.onclick = () => {
-  button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'))
-  renderDemo()
 }
 const menuToggle = document.querySelector('.menu-toggle')
 const mobileNav = document.querySelector('#mobile-nav')
