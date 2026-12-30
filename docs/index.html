@@ -103,12 +103,16 @@ p{color:var(--muted)}
 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 section{scroll-margin-top:20px}
 .block{border-top:1px solid var(--line);padding:54px 0}
-h2{font-size:clamp(28px,3vw,38px);letter-spacing:-.035em;line-height:1.2;margin-bottom:30px}
+.section-label{display:inline-flex;align-items:center;gap:8px;margin-bottom:10px;font:600 11.5px/1.4 Consolas,monospace;letter-spacing:1.1px;text-transform:uppercase;color:#9d98b5}
+.section-label:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--violet);box-shadow:0 0 8px rgba(185,164,255,.6)}
+h2{font-size:clamp(28px,3vw,38px);letter-spacing:-.035em;line-height:1.2;margin-bottom:30px;text-shadow:0 4px 18px rgba(0,0,0,.4)}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
-article{padding:25px;background:#191824;border:1px solid var(--line);border-radius:15px}
-article .glyph{color:var(--mint);background:#203635;margin-bottom:18px}
-h3{font-size:18px;margin-bottom:8px}
-article p,td,th{font-size:15px}
+article{padding:24px;background:linear-gradient(180deg,#201d2f,#161422);border:1px solid #342f4a;border-radius:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),inset 0 -1px 0 rgba(0,0,0,.35),0 14px 32px -14px rgba(0,0,0,.75);transition:transform .2s cubic-bezier(.22,1,.36,1),border-color .2s ease,box-shadow .2s ease}
+article:hover{transform:translateY(-3px);border-color:#4c446e;box-shadow:inset 0 1px 0 rgba(255,255,255,.13),inset 0 -1px 0 rgba(0,0,0,.35),0 20px 38px -12px rgba(0,0,0,.85),0 0 0 1px rgba(119,235,208,.12)}
+article .glyph{width:38px;height:38px;border-radius:11px;color:var(--mint);background:linear-gradient(180deg,#264744,#182f2d);border:1px solid rgba(119,235,208,.24);box-shadow:inset 0 1px 0 rgba(119,235,208,.22),0 6px 14px -4px rgba(0,0,0,.55);margin-bottom:18px}
+h3{font-size:17.5px;letter-spacing:-.015em;margin-bottom:8px;color:#f5f3ff}
+article p,td,th{font-size:14.5px;line-height:1.58}
+article p{color:#b7b2cb;text-wrap:pretty}
 .split{display:grid;grid-template-columns:1.25fr 1fr;gap:7%}
 .split>*{min-width:0}
 .command{margin:12px 0 20px;padding:10px 12px 10px 16px;border:1px solid var(--line);background:#191824;border-radius:10px;gap:8px}
@@ -119,7 +123,8 @@ table{border-collapse:collapse;width:100%}
 th,td{padding:12px 0;text-align:left;border-bottom:1px solid var(--line)}
 th{padding-right:14px;font-weight:600}
 td{color:var(--muted)}
-.notice{padding:19px 22px;border-left:3px solid #ff9d94;background:#281d28;color:#f6d8d8;border-radius:0 10px 10px 0;margin-top:24px}
+.notice{display:flex;align-items:flex-start;gap:12px;padding:16px 20px;border:1px solid rgba(255,157,148,.24);border-left:3px solid #ff9d94;background:linear-gradient(180deg,#2f202e,#221723);color:#f6d8d8;border-radius:12px;margin-top:24px;font-size:14.5px;line-height:1.55;box-shadow:inset 0 1px 0 rgba(255,200,194,.1),0 10px 26px -12px rgba(0,0,0,.68)}
+.notice svg{width:18px;height:18px;color:#ff9d94;flex:none;margin-top:2px;stroke-width:2}
 footer{border-top:1px solid var(--line);padding:32px 0 50px;flex-wrap:wrap}
 footer nav{flex-wrap:wrap;gap:14px}
 @media(max-width:960px){
@@ -131,7 +136,7 @@ footer nav{flex-wrap:wrap;gap:14px}
   .grid{grid-template-columns:1fr 1fr}
 }
 @media(prefers-reduced-motion:reduce){
-  .stage,.stage:hover,.btn,.btn:hover,.btn:active,.release,.release:hover,.npm-pill,.npm-pill:hover,.npm-pill:active{transform:none;transition:none}
+  .stage,.stage:hover,.btn,.btn:hover,.btn:active,.release,.release:hover,.npm-pill,.npm-pill:hover,.npm-pill:active,article,article:hover{transform:none;transition:none}
 }
 @media(max-width:660px){
   .nav-links{display:none}
@@ -218,6 +223,7 @@ footer nav{flex-wrap:wrap;gap:14px}
     </div>
   </section>
   <section id="features" class="block">
+    <div class="section-label" data-zh="核心功能">Features</div>
     <h2 data-zh="管理会话">Managing your sessions</h2>
     <div class="grid">
       <article>
@@ -251,7 +257,10 @@ footer nav{flex-wrap:wrap;gap:14px}
         <p data-zh="插件将回收站和操作记录保存在 DSH_HOME 下，不发送遥测数据。">The plugin keeps trash and operation records under DSH_HOME. It sends no telemetry.</p>
       </article>
     </div>
-    <p class="notice" data-zh="「清空回收站…」会彻底删除所有条目，包括因搜索或筛选而隐藏的会话。确认后无法撤销。">Empty trash permanently deletes every entry, including sessions hidden by search or filters. Once confirmed, this cannot be undone.</p>
+    <div class="notice" role="note">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+      <span data-zh="「清空回收站…」会彻底删除所有条目，包括因搜索或筛选而隐藏的会话。确认后无法撤销。">Empty trash permanently deletes every entry, including sessions hidden by search or filters. Once confirmed, this cannot be undone.</span>
+    </div>
   </section>
   <div class="split block">
     <section id="install">
