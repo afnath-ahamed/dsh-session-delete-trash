@@ -7,6 +7,11 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ## Unreleased
 
+## 0.4.7 — 2026-12-31
+
+- Align the English and Simplified Chinese READMEs, clarify compatibility and installation, and expand the project directory tree.
+- Update contributor guidance for testing and releases. Plugin behavior is unchanged.
+
 ## 0.4.6 — 2026-12-30
 
 - Test Harness `0.4.0-rc.2` as the primary web target alongside `0.4.0-rc.1` compatibility coverage; require the expected runtime version in CI.
