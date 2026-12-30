@@ -17,6 +17,7 @@
  * and Restore on a synthetic session through Chromium.
  */
 
+import { simulateInterruptedMove } from './interrupted-move.mjs'
 import { seedWorkspace, verifyUI } from './harness-ui.mjs'
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
@@ -242,6 +243,23 @@ async function main() {
   const home = await mkdtemp(join(tmpdir(), 'dsh-sdt-ci-'))
   let child
   let getOutput = () => ''
+  async function stop() {
+    if (child && child.exitCode === null && child.signalCode === null) {
+      const exited = new Promise(resolve => child.once('exit', resolve))
+      child.kill('SIGKILL')
+      await exited
+    }
+  }
+  async function restart(interruptedMove) {
+    await stop()
+    if (interruptedMove) {
+      await simulateInterruptedMove(home, interruptedMove)
+    }
+    const next = await bootDsh(home)
+    child = next.child
+    getOutput = next.getOutput
+    return next.url
+  }
   try {
     const env = { ...process.env, DSH_HOME: home }
     const archive = execFileSync(process.execPath, [npmCliPath(), 'pack', '--silent', '--pack-destination', home],
@@ -304,14 +322,10 @@ async function main() {
     }
     log(`manifest declares client platform "${pkg.dsh.client.platform}"`)
 
-    await verifyUI(booted.url, sample)
+    await verifyUI(booted.url, sample, restart)
     log('PASS')
   } finally {
-    if (child && child.exitCode === null && child.signalCode === null) {
-      const exited = new Promise(resolve => child.once('exit', resolve))
-      child.kill('SIGKILL')
-      await exited
-    }
+    await stop()
     await rm(home, { recursive: true, force: true, maxRetries: 5 })
   }
 }

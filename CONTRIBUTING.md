@@ -15,7 +15,9 @@ screenshots, and test fixtures.
 
 1. Fork the repository, clone your fork, and create a branch such as
    `fix/restore-session` or `docs/testing`.
-2. Use Node.js 24 or later and install development dependencies.
+2. Use Node.js 24.15.0 or newer in the 24.x line, or Node.js 26 or later.
+   The locked jsdom and Vitest versions exclude Node.js 25. This requirement
+   applies to development tooling. Install the locked dependencies.
 
    ```sh
    npm ci
@@ -72,11 +74,19 @@ them with their source. Font availability can affect rasterization. The website
 uses `docs/banner.png` for shared links. Both READMEs use `docs/readme-banner.webp`.
 GitHub's repository social preview is managed separately in Settings.
 
+Run `npm run assets` to also produce the 192 px touch icon from `icon.svg`.
+With FFmpeg on PATH and the Harness test prerequisites installed, use
+`npm run capture` to generate a GIF and trash screenshot in `analysis/demo/`.
+Review every frame for private information and update the captions in both
+READMEs if the sample changes. Capture never overwrites published assets.
+
 ## Measurement scripts
 
 - `npm run profile` measures inspection, move, list and restore with temporary
   files. It also times grouping, rendering and debounced search in Chromium
-  with 100, 1,000 and 3,000 synthetic entries.
+  with 100, 1,000 and 3,000 synthetic entries. The default is seven runs.
+  Set `PROFILE_RUNS` from 3 to 100 for median and nearest-rank p95 results.
+  With fewer than 20 runs the reported p95 is the maximum.
 - `npm run benchmark` starts 11 fresh processes per bundle and reports the
   median import time. Build first. Compare on the same machine.
 - `npm run check:files` flags unreachable production modules and documentation
@@ -87,6 +97,9 @@ GitHub's repository social preview is managed separately in Settings.
 Run `npm test` to check the 10,000-entry model budgets and unchanged-list
 polling cost. Investigate regressions before adjusting thresholds. Report the
 OS, Node version, dataset and timings with performance changes.
+
+Package analysis caps the host at 80 KiB, client at 64 KiB and unpacked
+package at 200 KiB. Review bundle growth before changing these budgets.
 
 ## Release process
 

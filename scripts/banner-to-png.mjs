@@ -5,6 +5,17 @@ import { readFile, writeFile } from 'node:fs/promises'
 const browser = await chromium.launch()
 try {
   const page = await browser.newPage()
+  const icon = await readFile('icon.svg', 'utf8')
+  const logo = await page.evaluate(async svg => {
+    const image = new Image()
+    image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 192
+    canvas.getContext('2d').drawImage(image, 0, 0, 192, 192)
+    return canvas.toDataURL().split(',')[1]
+  }, icon)
+  await writeFile('docs/logo.png', Buffer.from(logo, 'base64'))
   const source = await readFile('docs/banner.svg', 'utf8')
   await page.setContent(source)
   const bounds = await page.locator('svg > g').last().evaluate(node => node.getBoundingClientRect().right)

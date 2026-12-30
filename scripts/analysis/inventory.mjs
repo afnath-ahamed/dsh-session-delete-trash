@@ -10,6 +10,13 @@ const result = JSON.parse(execFileSync(process.execPath, [
   process.env.npm_execpath, 'pack', '--dry-run', '--json', '--ignore-scripts',
 ], { encoding: 'utf8' }))
 const pack = Array.isArray(result) ? result[0] : result[pkg.name]
+// Leave modest headroom above 0.4.4. Review payload changes before raising limits.
+const limits = { 'index.js': 81920, 'client.js': 65536 }
+for (const [path, limit] of Object.entries(limits)) {
+  const bytes = pack.files.find(file => file.path === path)?.size
+  assert.ok(bytes > 0 && bytes <= limit, path + ' measured ' + bytes + ' bytes, limit ' + limit)
+}
+assert.ok(pack.unpackedSize <= 204800, 'Unpacked package exceeds 200 KiB')
 const files = new Set(pack.files.map(file => file.path))
 for (const name of [pkg.main, pkg.dsh.bundle.patch, ...Object.values(pkg.exports)]) {
   if (name.includes('*')) continue

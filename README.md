@@ -28,7 +28,7 @@ In the Harness web app, we undo a move for **Homepage redesign**, then restore *
 | --- | --- |
 | DeepSeek Harness | Package range `^0.4.0-rc.1`. CI checks `0.4.0-rc.1`. |
 | Node.js | 24 or later. CI uses Node.js 24. |
-| Windows | Undo and Restore tested in the Harness web app using Chromium. |
+| Windows | Undo and Restore in Chromium. Startup rollback of an interrupted move in Desktop `0.4.0-rc.2`. |
 | Linux | CI tests the plugin in Chromium and Firefox and verifies sidebar recovery in Harness using Chromium. |
 | macOS | Unverified. |
 
@@ -83,9 +83,23 @@ session directories, or expose deletion as an AI agent tool.
 - **Client.** The session menu, dialogs, and trash page run directly in Harness. The plugin has no runtime package dependencies.
 - **Testing.** Run `npm ci` and `npx playwright install chromium firefox`, then `npm run verify` to build, run unit, integration and browser tests, and check the package. See the [manual checklist](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/docs/TESTING.md) and [CI workflow](https://github.com/afnath-ahamed/dsh-session-delete-trash/blob/main/.github/workflows/ci.yml).
 
-In 21 paired runs on Windows, median cold imports for the 0.4.3 bundles took 7.42 ms for the host and 2.56 ms for the client, down from 8.04 ms and 3.51 ms before bundling. These timings exclude application startup. Run `npm run benchmark` to measure local imports and `npm run profile` for grouping, search and UI timings.
+### Local performance measurements
 
-- **Coverage.** 89 Node regression tests, 4 Vitest tests and 20 Playwright scenarios in both Chromium and Firefox. A separate Harness test covers sidebar recovery, permanent deletion and both localized Overviews.
+Each operation ran 21 times on Windows with Node.js 26.13.1 and the 0.4.4 plugin code. File operations used a temporary session with 250 sidecar files. Chromium rendered synthetic listings. Search includes the input debounce delay.
+
+| Operation | Median | 95th percentile |
+| --- | ---: | ---: |
+| Inspect session and measure size | 32.48 ms | 39.85 ms |
+| Move to trash | 47.63 ms | 54.66 ms |
+| Restore | 17.49 ms | 19.15 ms |
+| Open 100 entries | 45.30 ms | 73.10 ms |
+| Open 1,000 entries | 128.60 ms | 179.10 ms |
+| Open 3,000 entries | 338.60 ms | 458.00 ms |
+| Search 3,000 entries | 157.40 ms | 172.70 ms |
+
+Set the environment variable `PROFILE_RUNS=21` and run `npm run profile` to repeat the measurements. Use `npm run benchmark` separately for cold imports. Results depend on hardware and load.
+
+- **Coverage.** 89 Node regression tests, 4 Vitest tests and 22 Playwright scenarios in both Chromium and Firefox. Separate Harness checks cover reloads, restarts, interrupted moves, permanent deletion and both localized Overviews.
 
 ### Safety model
 
