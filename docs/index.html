@@ -320,6 +320,16 @@ for (const button of document.querySelectorAll('.copy')) button.onclick = async 
 let lang = navigator.language.startsWith('zh') ? 'zh-CN' : 'en'
 try { lang = localStorage.getItem(preference) || lang } catch {}
 setLanguage(lang === 'zh-CN' ? lang : 'en')
+const releaseLink = document.querySelector('.release')
+if (releaseLink) {
+  fetch('https://api.github.com/repos/afnath-ahamed/dsh-session-delete-trash/releases/latest', { headers: { accept: 'application/vnd.github+json' } })
+    .then(response => (response.ok ? response.json() : null))
+    .then(data => {
+      const tag = typeof data?.tag_name === 'string' ? data.tag_name.trim() : ''
+      if (tag) releaseLink.textContent = tag.startsWith('v') ? tag : `v${tag}`
+    })
+    .catch(() => {})
+}
 </script>
 </body>
 </html>
