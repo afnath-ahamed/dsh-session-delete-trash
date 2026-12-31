@@ -7,6 +7,15 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ## Unreleased
 
+## 0.5.0 — 2027-01-01
+
+- **Trash analytics board.** The Session trash page now opens with a board between the title and the filter row: four tiles (sessions, projects, on-disk size, oldest session), a composition donut over the same totals, a per-project size ranking with the project name on each bar, and an age-allocation strip. Every figure comes from the existing `list` payload, so there is no host change, no new route and no extra request.
+- **It keeps itself current.** The board rides the page's existing three-second read and its wake-up on focus; there is deliberately no refresh button. A changed payload patches the affected numbers in place (tile text, donut arcs, bar widths) without rebuilding the board or moving the scroll, and an unchanged payload mutates nothing.
+- **Percentages are honest.** Shares are largest-remainder integers that always add up to 100, so three equal projects read 34 / 33 / 33 instead of the old 33.3 × 3 = 99.9.
+- The permanent one-line hint above the list is gone; the restore and delete instructions now appear in the empty state only, where they are useful.
+- The header action names what it will remove: `Empty trash (n)`.
+- The npm payload no longer ships `CONTRIBUTING.md`, `SECURITY.md` and `PRIVACY.md` (they stay in the repository), which keeps the unpacked package under its size cap after the board landed.
+
 ## 0.4.9 — 2027-01-01
 
 - Show the bin icon in the Session trash page header, so the page states the same identity as the sidebar row that opens it. The glyph sits beside the heading rather than inside it, which keeps the heading text exact and the title column aligned with the summary line below.

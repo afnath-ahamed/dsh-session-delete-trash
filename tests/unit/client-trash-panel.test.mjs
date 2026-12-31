@@ -225,8 +225,26 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
     assert.equal(page.pageRoot.className, 'sesdel-trash-page')
     const texts = elements.map(el => el._text).filter(Boolean)
     assert.ok(texts.includes('Session trash'))
-    assert.ok(texts.includes('1 project · 4 sessions · 2.0 MB'), `summary text missing: ${texts.join(' | ')}`)
-    assert.ok(texts.includes('Restore a session to bring it back to the sidebar. Deleting permanently cannot be undone.'))
+    // The board states the same totals graphically, once: one project, four
+    // sessions, 2.0 MB. The old text summary and the permanent hint line are
+    // gone from a populated page; the hint now lives only in the empty state.
+    assert.deepEqual(byClass(body, 'sesdel-board-kpi-label').map(el => el._text), [
+      'Sessions', 'Projects', 'On-disk size', 'Oldest session',
+    ])
+    assert.deepEqual(byClass(body, 'sesdel-board-kpi-value').map(el => el._text).slice(0, 3), ['4', '1', '2.0 MB'])
+    assert.equal(byClass(body, 'sesdel-trash-summary').length, 0, 'the text summary slab is replaced by the board')
+    assert.equal(byClass(body, 'sesdel-trash-hint').length, 0, 'the permanent hint line is not chrome on a populated page')
+    assert.equal(byClass(body, 'sesdel-trash-board').length, 1, 'exactly one analytics board sits above the toolbar')
+    assert.equal(byText(body, 'Empty trash (4)'), undefined)
+    // The mounts sit inside .sesdel-trash-pagebody, so compare the body's own
+    // children: the board must come before the toolbar and the filter chips.
+    const pageBody = byClass(body, 'sesdel-trash-pagebody')[0]
+    const bodyChildren = pageBody.children.map(child => child.className)
+    assert.ok(
+      bodyChildren.indexOf('sesdel-trash-board') >= 0
+        && bodyChildren.indexOf('sesdel-trash-board') < bodyChildren.indexOf('sesdel-trash-toolbar'),
+      'the board sits above the search and filter controls: ' + bodyChildren.join(' | '),
+    )
 
     let rows = byClass(body, 'sesdel-trash-row')
     assert.equal(rows.length, 4)
@@ -259,13 +277,15 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
     for (const button of purgeButtons) {
       assert.equal(button.className, 'sesdel-trash-btn sesdel-trash-btn-quiet-danger')
     }
-    const emptyButton = buttons.find(button => button._text === 'Empty trash…')
+    const emptyButton = buttons.find(button => button._text.startsWith('Empty trash'))
+    assert.ok(emptyButton, 'the head must carry the Empty trash action')
+    assert.match(emptyButton._text, /^Empty trash \(\d+\)$/)
     assert.equal(emptyButton.className, 'sesdel-trash-btn sesdel-trash-btn-primary sesdel-trash-btn-danger')
     // A page is navigated away from via its sidebar row, so it carries no Close button.
     assert.equal(buttons.some(button => button._text === 'Close'), false, 'trash page must not render a Close button')
     const pageActions = byClass(body, 'sesdel-trash-pageactions')[0]
     assert.ok(pageActions, 'page header must own the action seat')
-    assert.equal(allElements(pageActions).includes(emptyButton), true, 'Empty trash… lives in the page header')
+    assert.equal(allElements(pageActions).includes(emptyButton), true, 'Empty trash (n) lives in the page header')
     assert.equal(byClass(body, 'sesdel-trash-title')[0]._text, 'Session trash')
     // The header states the page identity: the same bin glyph the sidebar row
     // uses. It sits beside the heading, never inside it, so the heading text
@@ -389,8 +409,12 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
     assert.deepEqual(emptyTexts, [
       'Trash is empty',
       'Sessions you move to trash will appear here, ready to restore.',
+      // The restore/delete instructions live here, where they are useful, instead
+      // of costing a permanent line above the list.
+      'Restore a session to bring it back to the sidebar. Deleting permanently cannot be undone.',
     ])
     assert.equal(byClass(body, 'sesdel-trash-toolbar').length, 0, 'empty trash shows no search/filter controls')
+    assert.equal(byClass(body, 'sesdel-trash-board').length, 0, 'no analytics board over an empty trash')
   } finally {
     teardown()
     delete globalThis.window
@@ -496,7 +520,10 @@ test('trash panel groups a session family under its root: children are read-only
     teardown = mountTrashPage(factory, body).unmount
     await new Promise(resolve => setTimeout(resolve, 20))
 
-    assert.ok(byClass(body, 'sesdel-trash-summary')[0]._text.includes('2 groups · 5 sessions · 1.3 MB'))
+    // The board replaces the old text summary: five flat entries are two
+    // families, so the sessions tile must count family members, not roots.
+    assert.equal(byClass(body, 'sesdel-board-kpi-value')[0]._text, '5', 'sessions tile counts subagents')
+    assert.equal(byClass(body, 'sesdel-board-kpi-value')[1]._text, '1', 'one project groups every family')
     const families = byClass(body, 'sesdel-trash-family')
     assert.equal(families.length, 2, 'five flat entries must render as two family/group cards')
     assert.equal(byClass(body, 'sesdel-trash-row').length, 2, 'only one root row per group')
@@ -625,7 +652,15 @@ test('trash separates families into project sections with visible counts, projec
     const chip = label => allElements(body).find(el => el.tagName === 'button' && el._text === label)
     const clearButton = byClass(body, 'sesdel-trash-linkbtn')[0]
 
-    assert.equal(byClass(body, 'sesdel-trash-summary')[0]._text, '3 projects · 5 groups · 6 sessions · 6.3 MB')
+    // Board totals: three projects, six sessions (one of them a subagent),
+    // 6.3 MB on disk. Ranking is by bytes, so the shares are integer percents
+    // that add up to exactly 100.
+    const kpis = byClass(body, 'sesdel-board-kpi-value').map(el => el._text)
+    assert.deepEqual(kpis.slice(0, 3), ['6', '3', '6.3 MB'])
+    assert.deepEqual(byClass(body, 'sesdel-board-rank-name').map(el => el._text), ['Beta docs', 'Alpha app', 'Alpha app'])
+    assert.equal(byClass(body, 'sesdel-board-rank-value')[0]._text, '3.8 MB', 'ranking is ordered by bytes, biggest first')
+    const shares = byClass(body, 'sesdel-board-rank-share').map(el => Number(el._text.replace('%', '')))
+    assert.equal(shares.reduce((sum, share) => sum + share, 0), 100, 'project shares are integers summing to 100')
     assert.deepEqual(sections(), [
       { name: 'Alpha app', path: 'C:\\work\\alpha', count: '3 sessions', titles: ['Alpha newest', 'Alpha older'] },
       { name: 'Beta docs', path: 'D:\\work\\beta', count: '2 sessions', titles: ['Beta notes', 'Beta decisions'] },
@@ -965,11 +1000,20 @@ test('purge confirms completion instead of staying on Working for a row and for 
     assert.deepEqual(dialogButtons().map(el => [el._text, el.disabled]), [['Close', false]])
     assert.equal(requests.filter(request => request.name === 'purge').at(-1).body.entryIds[0], 'tr_done_0001')
     assert.deepEqual(titles(body), ['Last to go'], 'the list refreshed behind the dialog')
+    assert.equal(byClass(body, 'sesdel-board-kpi-value')[0]._text, '1', 'the board moved with the rows')
+    assert.equal(byClass(body, 'sesdel-board-kpi-value')[2]._text, '2.0 KB', 'the size tile dropped the purged bytes')
     button(overlay(), 'Close').trigger('click')
     assert.equal(overlay(), undefined, 'Close dismisses the completed dialog')
 
     // Empty trash: the second entry and the same confirmation flow must finish the same way.
-    button(body, 'Empty trash…').trigger('click')
+    // The head button names the count it will remove; the dialog keeps the plain label.
+    const headButton = allElements(body).find(el => el.tagName === 'button' && el._text.startsWith('Empty trash'))
+    assert.ok(headButton, 'the head must carry the Empty trash action')
+    // The head button is built when the view mounts, so its label states the
+    // mount-time count; a purge is never started from a stale number without
+    // the confirmation dialog naming the action again.
+    assert.match(headButton._text, /^Empty trash \(\d+\)$/, 'the head button states a session count')
+    headButton.trigger('click')
     button(overlay(), 'Empty trash…').trigger('click')
     await pause()
     assert.ok(overlay())
@@ -1379,7 +1423,10 @@ test('active locale snapshot drives count-aware copy and follows a live language
     render({ t: () => 'en-seat' })
     await pause()
     assert.ok(byText(body, 'Session trash'), 'English heading renders')
-    assert.equal(byClass(body, 'sesdel-trash-summary')[0]._text, '1 project · 1 group · 2 sessions · 3.0 KB')
+    assert.deepEqual(byClass(body, 'sesdel-board-kpi-label').map(el => el._text), [
+      'Sessions', 'Projects', 'On-disk size', 'Oldest session',
+    ], 'board labels are English')
+    assert.deepEqual(byClass(body, 'sesdel-board-kpi-value').map(el => el._text).slice(0, 3), ['2', '1', '3.0 KB'])
     assert.ok(byText(body, '1 subagent'), 'English count-aware family copy renders')
 
     // The user switches to Chinese in Settings. The renderer hands the page a
@@ -1389,12 +1436,14 @@ test('active locale snapshot drives count-aware copy and follows a live language
     render({ t: () => 'zh-seat' })
     await pause()
     assert.ok(byText(body, '会话回收站'), `plain bound copy follows the switch: ${body.textContent.slice(0, 300)}`)
-    assert.equal(byClass(body, 'sesdel-trash-hint')[0]._text, '恢复会把会话放回侧栏；彻底删除后无法撤销。')
-    assert.equal(
-      byClass(body, 'sesdel-trash-summary')[0]._text,
-      '1 个项目 · 1 组 · 2 个会话 · 3.0 KB',
-      'count-aware summary follows the live active locale',
-    )
+    assert.deepEqual(byClass(body, 'sesdel-board-kpi-label').map(el => el._text), [
+      '会话', '项目', '占用空间', '最早移入',
+    ], 'count-aware board labels follow the live active locale')
+    // The head is a two-label row, so its own `_text` stays empty and the copy
+    // lives on its children; read the heading span directly.
+    const rankingHeadLabel = byClass(body, 'sesdel-board-heading')[0]._text
+    assert.equal(rankingHeadLabel.startsWith('各项目占用空间'), true, `ranking heading follows the locale, got: ${JSON.stringify(rankingHeadLabel)}`)
+    assert.equal(byClass(body, 'sesdel-trash-hint').length, 0, 'the permanent hint line is gone from a populated page')
     assert.ok(byText(body, '1 个子代理'), 'count-aware family copy is Chinese, not frozen English')
     assert.ok(byText(body, '子代理'), 'the child tag uses the Chinese dictionary')
     assert.equal(byText(body, 'Subagent'), undefined, 'no English count-aware copy is left behind')
@@ -1413,7 +1462,9 @@ test('active locale snapshot drives count-aware copy and follows a live language
     render({ t: () => 'en-seat-2' })
     await pause()
     assert.ok(byText(body, 'Session trash'), 'switching back restores the English heading')
-    assert.equal(byClass(body, 'sesdel-trash-summary')[0]._text, '1 project · 1 group · 2 sessions · 3.0 KB')
+    assert.deepEqual(byClass(body, 'sesdel-board-kpi-label').map(el => el._text), [
+      'Sessions', 'Projects', 'On-disk size', 'Oldest session',
+    ], 'switching back restores the English board labels')
     assert.ok(byText(body, '1 subagent'))
   } finally {
     for (const slot of effectSlots) {
