@@ -7,6 +7,11 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ## Unreleased
 
+## 0.5.3 — 2027-01-01
+
+- **Light mode for the analytics board.** The board's surfaces, tiles, chart wells, donut track, bars and legend were built on fixed `rgba(255,255,255,…)` overlays, so a light theme painted white-on-white. Every one of those values now resolves through a `--dsw-alias-*` design token with a light-appropriate fallback, so the board follows the active theme in both directions. Strictly CSS-only: no host, logic or markup change.
+- Released from `cc2656c` (PR #55). The version bump landed in this commit rather than in the CSS change, so the tag, the npm tarball and the repository agree from here on.
+
 ## 0.5.2 — 2027-01-01
 
 - **Refine the Trash analytics board with responsive 3D depth.** Top-lit gradients, specular rims, recessed bar/strip wells, KPI hover lift, side-by-side donut and legend, tighter project-name-to-bar alignment, color-linked 3D age chips, and clean narrow/phone container queries (`<= 620px` and `<= 420px`) within the `340px` panel height budget. Strictly CSS-only; no host, logic, or other UI changes.
