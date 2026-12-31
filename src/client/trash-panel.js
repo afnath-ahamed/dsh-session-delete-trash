@@ -1,13 +1,19 @@
 import { ICONS, domGlyph } from './icons.js'
-import { buildProjectSections, buildTrashGroups, sameTrashListing, trashMatches, trashSearchFields, trashSort } from './model.js'
+import {
+  buildProjectSections, buildTrashBoard, buildTrashGroups, sameTrashListing,
+  trashMatches, trashSearchFields, trashSort,
+} from './model.js'
 import { entryText, formatBytes, formatDate, sameSessionIdentifier } from './format.js'
+import { createBoard } from './board.js'
 
 export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor, openRestoredNotice, callApi, state }) {
   // The trash page is a read-only view of durable host state, and sessions can
   // leave the list from anywhere — this plugin's own menu, another plugin, a
   // second window, or the CLI. The host announces `api-session/removed` inside
   // its own process, which never reaches a browser listener, so the page stays
-  // correct by re-reading on a timer instead of trusting one mount-time read.
+  // current by re-reading on a timer and on wake-up instead of trusting one
+  // mount-time read. Nothing on the page is refreshed by hand: the analytics
+  // board and the rows both ride this same read.
   const TRASH_POLL_MS = 3000
   const TRASH_FILTERS = [
     ['all', 'filterAll'], ['today', 'filterToday'], ['7d', 'filter7d'],
@@ -32,9 +38,13 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
     const emptyBody = document.createElement('div')
     emptyBody.className = 'sesdel-trash-empty-body'
     emptyBody.textContent = t('trashEmptyBody')
+    const emptyHint = document.createElement('div')
+    emptyHint.className = 'sesdel-trash-empty-hint'
+    emptyHint.textContent = t('trashHint')
     empty.appendChild(emptyIcon)
     empty.appendChild(emptyTitle)
     empty.appendChild(emptyBody)
+    empty.appendChild(emptyHint)
     host.body.appendChild(empty)
     // A page has no Close button: the sidebar row is the way back.
     if (host.actions !== undefined) {
@@ -59,11 +69,10 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
       return groupsCache
     }
 
-    const summary = document.createElement('div')
-    summary.className = 'sesdel-trash-summary'
-    const hint = document.createElement('div')
-    hint.className = 'sesdel-trash-hint'
-    hint.textContent = t('trashHint')
+    // The board replaces the old text summary and the permanent hint line: one
+    // region that states the totals graphically, once, and stays current by
+    // itself. There is deliberately no refresh control anywhere on this page.
+    const board = createBoard({ t })
 
     const toolbar = document.createElement('div')
     toolbar.className = 'sesdel-trash-toolbar'
@@ -121,8 +130,7 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
     const listHost = document.createElement('div')
     listHost.className = 'sesdel-trash-list'
 
-    host.body.appendChild(summary)
-    host.body.appendChild(hint)
+    host.body.appendChild(board.root)
     host.body.appendChild(toolbar)
     host.body.appendChild(filters)
     host.body.appendChild(results)
@@ -144,7 +152,10 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
     const emptyButton = document.createElement('button')
     emptyButton.type = 'button'
     emptyButton.className = 'sesdel-trash-btn sesdel-trash-btn-primary sesdel-trash-btn-danger'
-    emptyButton.textContent = t('emptyTrash')
+    // The head states how much the destructive action will remove. It is the one
+    // count the board cannot express, because the board disappears with the rows.
+    emptyButton.textContent = t('emptyTrashCount', entries.length)
+    emptyButton.title = t('emptyTrash')
     emptyButton.addEventListener('click', () => {
       openConfirm({
         title: t('purgeTitle'),
@@ -418,14 +429,16 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
       setEntries(nextEntries) {
         entries = Array.isArray(nextEntries) ? nextEntries : []
         groupsCache = null
-        const totalBytes = entries.reduce((sum, entry) => sum + (Number(entry.sizeBytes) || 0), 0)
         const groups = grouped()
-        const projectCount = new Set(groups.map(group => group.project.key)).size
-        summary.textContent = t('trashSummary', projectCount, groups.length, entries.length, formatBytes(totalBytes))
+        // Rebuilt from the same groups the list uses, then patched in place by
+        // the board: an unchanged payload is skipped, a changed one writes the
+        // moved numbers without rebuilding any node or disturbing the scroll.
+        board.update(buildTrashBoard(groups, Date.now(), t))
         apply()
       },
       destroy() {
         clearTimeout(searchTimer)
+        board.destroy()
       },
     }
   }
@@ -463,7 +476,7 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
     // carries the same bin glyph the row does. The tile is a sibling of the heading,
     // never a child: the `h2` keeps its exact text (and its accessible name), and
     // only the wrapper takes the free space, which keeps the title column aligned
-    // with the summary line below it.
+    // with the first tile of the board below it.
     const headingGroup = document.createElement('div')
     headingGroup.className = 'sesdel-trash-heading'
     const titleTile = document.createElement('span')

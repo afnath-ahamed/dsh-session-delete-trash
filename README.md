@@ -36,6 +36,7 @@ In the Harness web app, we undo a move for **Homepage redesign**, then restore *
 
 ## Key Features
 
+- **See what is in the trash at a glance.** An analytics board above the list shows sessions, projects, disk size and the oldest entry, a size-composition donut, a per-project size ranking and an age-allocation strip. It updates itself from the page's existing read — no refresh button — and patches only the numbers that changed.
 - **Find a conversation.** Browse by project or search by title, session ID, or project. Filter by age or size and sort by date, size, or title.
 - **Keep related sessions together.** Moving a parent includes its subagent sessions. Forks stay in the sidebar.
 - **Recover a session.** Undo the last move in the dialog or restore a session group from trash. You can reconnect a restored session to a removed project if its folder still exists.
