@@ -71,6 +71,27 @@ test('there is no refresh control anywhere on the page', async ({ page }) => {
   expect(offenders).toEqual([])
 })
 
+test('the head action states the real session count, never a mount-time zero', async ({ page }) => {
+  await boot(page)
+  const label = () => page.locator('.sesdel-trash-pageactions button').textContent()
+  expect(await label()).toBe('Empty trash (3)')
+  // The board and the rows agree with it, so a frozen label cannot hide.
+  expect(await page.locator('.sesdel-board-kpi-value').first().textContent()).toBe('3')
+  expect(await page.locator('.sesdel-trash-row').count()).toBe(3)
+})
+
+test('the head count follows the listing when the trash changes underneath', async ({ page }) => {
+  const state = await boot(page)
+  const label = () => page.locator('.sesdel-trash-pageactions button').textContent()
+  state.entries = ENTRIES.slice(1)
+  await page.evaluate(() => window.fixture.pageRoot().refresh())
+  await expect(page.locator('.sesdel-trash-pageactions button')).toHaveText('Empty trash (2)')
+  state.entries = ENTRIES.slice(0, 1)
+  await page.evaluate(() => window.fixture.pageRoot().refresh())
+  await expect(page.locator('.sesdel-trash-pageactions button')).toHaveText('Empty trash (1)')
+  expect(await label()).toBe('Empty trash (1)')
+})
+
 test('the four tiles state distinct facts, not the same total four times', async ({ page }) => {
   await boot(page)
   expect(await page.locator('.sesdel-board-kpi-label').allTextContents())

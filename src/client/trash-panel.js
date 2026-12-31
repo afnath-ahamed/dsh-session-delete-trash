@@ -152,9 +152,14 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
     const emptyButton = document.createElement('button')
     emptyButton.type = 'button'
     emptyButton.className = 'sesdel-trash-btn sesdel-trash-btn-primary sesdel-trash-btn-danger'
-    // The head states how much the destructive action will remove. It is the one
-    // count the board cannot express, because the board disappears with the rows.
-    emptyButton.textContent = t('emptyTrashCount', entries.length)
+    // The head states how much the destructive action will remove. One writer
+    // owns that number: `setEmptyLabel` runs from `setEntries`, so the label is
+    // only ever painted from a listing that actually arrived. Reading `entries`
+    // at build time froze the mount-time zero and nothing rewrote it later.
+    function setEmptyLabel(listing) {
+      emptyButton.textContent = t('emptyTrashCount', Array.isArray(listing) ? listing.length : 0)
+    }
+    setEmptyLabel(entries)
     emptyButton.title = t('emptyTrash')
     emptyButton.addEventListener('click', () => {
       openConfirm({
@@ -429,6 +434,10 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
       setEntries(nextEntries) {
         entries = Array.isArray(nextEntries) ? nextEntries : []
         groupsCache = null
+        // The head count is refreshed from the same listing that feeds the rows
+        // and the board, so it can never disagree with what is on screen, and a
+        // purge shrinks it in the same paint instead of leaving the old number.
+        setEmptyLabel(entries)
         const groups = grouped()
         // Rebuilt from the same groups the list uses, then patched in place by
         // the board: an unchanged payload is skipped, a changed one writes the

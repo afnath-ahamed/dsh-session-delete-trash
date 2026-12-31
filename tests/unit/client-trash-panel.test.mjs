@@ -235,7 +235,9 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
     assert.equal(byClass(body, 'sesdel-trash-summary').length, 0, 'the text summary slab is replaced by the board')
     assert.equal(byClass(body, 'sesdel-trash-hint').length, 0, 'the permanent hint line is not chrome on a populated page')
     assert.equal(byClass(body, 'sesdel-trash-board').length, 1, 'exactly one analytics board sits above the toolbar')
-    assert.equal(byText(body, 'Empty trash (4)'), undefined)
+    // The destructive action states the real number of sessions it would remove,
+    // not the mount-time zero that a stale closure used to freeze in place.
+    assert.ok(byText(body, 'Empty trash (4)'), 'the head button carries the listing count')
     // The mounts sit inside .sesdel-trash-pagebody, so compare the body's own
     // children: the board must come before the toolbar and the filter chips.
     const pageBody = byClass(body, 'sesdel-trash-pagebody')[0]
@@ -279,7 +281,8 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
     }
     const emptyButton = buttons.find(button => button._text.startsWith('Empty trash'))
     assert.ok(emptyButton, 'the head must carry the Empty trash action')
-    assert.match(emptyButton._text, /^Empty trash \(\d+\)$/)
+    // Assert the value, not the shape: a pattern-only check passed a frozen (0).
+    assert.equal(emptyButton._text, 'Empty trash (4)', 'the label states the four listed sessions')
     assert.equal(emptyButton.className, 'sesdel-trash-btn sesdel-trash-btn-primary sesdel-trash-btn-danger')
     // A page is navigated away from via its sidebar row, so it carries no Close button.
     assert.equal(buttons.some(button => button._text === 'Close'), false, 'trash page must not render a Close button')
@@ -1002,6 +1005,9 @@ test('purge confirms completion instead of staying on Working for a row and for 
     assert.deepEqual(titles(body), ['Last to go'], 'the list refreshed behind the dialog')
     assert.equal(byClass(body, 'sesdel-board-kpi-value')[0]._text, '1', 'the board moved with the rows')
     assert.equal(byClass(body, 'sesdel-board-kpi-value')[2]._text, '2.0 KB', 'the size tile dropped the purged bytes')
+    // The head count follows the listing in the same paint: one session left.
+    const afterPurge = allElements(body).find(el => el.tagName === 'button' && el._text.startsWith('Empty trash'))
+    assert.equal(afterPurge._text, 'Empty trash (1)', 'the head count shrank with the rows')
     button(overlay(), 'Close').trigger('click')
     assert.equal(overlay(), undefined, 'Close dismisses the completed dialog')
 
@@ -1009,10 +1015,7 @@ test('purge confirms completion instead of staying on Working for a row and for 
     // The head button names the count it will remove; the dialog keeps the plain label.
     const headButton = allElements(body).find(el => el.tagName === 'button' && el._text.startsWith('Empty trash'))
     assert.ok(headButton, 'the head must carry the Empty trash action')
-    // The head button is built when the view mounts, so its label states the
-    // mount-time count; a purge is never started from a stale number without
-    // the confirmation dialog naming the action again.
-    assert.match(headButton._text, /^Empty trash \(\d+\)$/, 'the head button states a session count')
+    assert.equal(headButton._text, 'Empty trash (1)', 'the head button states the real remaining count')
     headButton.trigger('click')
     button(overlay(), 'Empty trash…').trigger('click')
     await pause()
