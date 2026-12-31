@@ -7,6 +7,10 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ## Unreleased
 
+## 0.5.1 — 2027-01-01
+
+- **Fix `Empty trash (0)` on a populated page.** The head action read its count once, while the view was still being built and no listing had arrived, so it always painted zero and nothing rewrote it afterwards. The label now has a single writer that runs from `setEntries`, from the same listing that feeds the rows and the board, so the number matches what is on screen and shrinks with a purge in the same paint. Asserted in unit and browser tests by value (`Empty trash (4)`, then `(1)` after a purge) instead of by shape.
+
 ## 0.5.0 — 2027-01-01
 
 - **Trash analytics board.** The Session trash page now opens with a board between the title and the filter row: four tiles (sessions, projects, on-disk size, oldest session), a composition donut over the same totals, a per-project size ranking with the project name on each bar, and an age-allocation strip. Every figure comes from the existing `list` payload, so there is no host change, no new route and no extra request.
