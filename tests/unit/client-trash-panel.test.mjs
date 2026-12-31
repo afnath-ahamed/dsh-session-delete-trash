@@ -267,6 +267,17 @@ test('trash panel renders summary, rows, actions, search, filters, sort, clear a
     assert.ok(pageActions, 'page header must own the action seat')
     assert.equal(allElements(pageActions).includes(emptyButton), true, 'Empty trash… lives in the page header')
     assert.equal(byClass(body, 'sesdel-trash-title')[0]._text, 'Session trash')
+    // The header states the page identity: the same bin glyph the sidebar row
+    // uses. It sits beside the heading, never inside it, so the heading text
+    // above stays exact and the glyph is decorative only.
+    const headingGroup = byClass(body, 'sesdel-trash-heading')[0]
+    assert.ok(headingGroup, 'page header must pair the title with its icon')
+    const headerGlyphs = allElements(headingGroup).filter(el => el.tagName === 'svg')
+    assert.equal(headerGlyphs.length, 1, 'page header carries exactly one bin glyph')
+    assert.equal(headerGlyphs[0].attributes['aria-hidden'], 'true', 'header glyph is decorative')
+    assert.equal(byClass(headingGroup, 'sesdel-trash-titletile')[0].attributes['aria-hidden'], 'true', 'tile is decorative')
+    assert.equal(allElements(byClass(body, 'sesdel-trash-title')[0]).some(el => el.tagName === 'svg'), false, 'the glyph must not live inside the heading')
+    assert.equal(byClass(body, 'sesdel-trash-title')[0].textContent, 'Session trash', 'heading text stays exact beside the glyph')
 
     // --- search ---
     const search = byClass(body, 'sesdel-trash-search')[0]

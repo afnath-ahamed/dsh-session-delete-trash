@@ -1803,7 +1803,7 @@ function registerRoutes(connection, service) {
 // package.json
 var package_default = {
   name: "dsh-session-delete-trash",
-  version: "0.4.8",
+  version: "0.4.9",
   description: "Delete DeepSeek Harness sessions safely — recoverable trash, undo, and verified permanent delete.",
   type: "module",
   main: "index.js",
