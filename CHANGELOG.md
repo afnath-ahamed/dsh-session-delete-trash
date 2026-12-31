@@ -7,6 +7,10 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ## Unreleased
 
+## 0.4.9 — 2027-01-01
+
+- Show the bin icon in the Session trash page header, so the page states the same identity as the sidebar row that opens it. The glyph sits beside the heading rather than inside it, which keeps the heading text exact and the title column aligned with the summary line below.
+
 ## 0.4.8 — 2026-12-31
 
 - Move `README.zh-CN.md` to `docs/README.zh-CN.md` so `README.md` is the only root README file in the npm package, ensuring npmjs.com displays the English README while keeping the Simplified Chinese Overview in DeepSeek Harness.

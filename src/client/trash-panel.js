@@ -459,10 +459,23 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
     root.className = 'sesdel-trash-page'
     const head = document.createElement('div')
     head.className = 'sesdel-trash-pagehead'
+    // The page and the sidebar row that opens it share one identity, so the header
+    // carries the same bin glyph the row does. The tile is a sibling of the heading,
+    // never a child: the `h2` keeps its exact text (and its accessible name), and
+    // only the wrapper takes the free space, which keeps the title column aligned
+    // with the summary line below it.
+    const headingGroup = document.createElement('div')
+    headingGroup.className = 'sesdel-trash-heading'
+    const titleTile = document.createElement('span')
+    titleTile.className = 'sesdel-trash-titletile'
+    titleTile.setAttribute('aria-hidden', 'true')
+    titleTile.appendChild(domGlyph(ICONS.trashPanel))
     const heading = document.createElement('h2')
     heading.className = 'sesdel-trash-title'
     heading.textContent = t('trashTitle')
-    head.appendChild(heading)
+    headingGroup.appendChild(titleTile)
+    headingGroup.appendChild(heading)
+    head.appendChild(headingGroup)
     const actions = document.createElement('div')
     actions.className = 'sesdel-trash-pageactions'
     head.appendChild(actions)
