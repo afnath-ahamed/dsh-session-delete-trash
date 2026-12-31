@@ -7,6 +7,10 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ## Unreleased
 
+## 0.5.2 — 2027-01-01
+
+- **Refine the Trash analytics board with responsive 3D depth.** Top-lit gradients, specular rims, recessed bar/strip wells, KPI hover lift, side-by-side donut and legend, tighter project-name-to-bar alignment, color-linked 3D age chips, and clean narrow/phone container queries (`<= 620px` and `<= 420px`) within the `340px` panel height budget. Strictly CSS-only; no host, logic, or other UI changes.
+
 ## 0.5.1 — 2027-01-01
 
 - **Fix `Empty trash (0)` on a populated page.** The head action read its count once, while the view was still being built and no listing had arrived, so it always painted zero and nothing rewrote it afterwards. The label now has a single writer that runs from `setEntries`, from the same listing that feeds the rows and the board, so the number matches what is on screen and shrinks with a purge in the same paint. Asserted in unit and browser tests by value (`Empty trash (4)`, then `(1)` after a purge) instead of by shape.
