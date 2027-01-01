@@ -26,9 +26,22 @@ function entryText(value) {
   return typeof value === 'string' ? value : ''
 }
 
+const dateFormatter = (() => {
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      year: 'numeric', month: 'numeric', day: 'numeric',
+      hour: 'numeric', minute: '2-digit', second: '2-digit',
+    })
+  } catch {
+    return null
+  }
+})()
+
 function formatDate(milliseconds) {
   try {
-    return new Date(milliseconds).toLocaleString()
+    const date = new Date(milliseconds)
+    if (Number.isNaN(date.getTime())) return String(milliseconds)
+    return dateFormatter !== null ? dateFormatter.format(date) : date.toLocaleString()
   } catch {
     return String(milliseconds)
   }

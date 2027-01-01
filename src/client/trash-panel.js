@@ -60,10 +60,12 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
     // listing, not on search/filter/sort. Built once per refresh and reused
     // until the next listing arrives.
     let groupsCache = null
+    let defaultSectionsCache = null
     let searchIndex = null
     function grouped() {
       if (groupsCache === null) {
         groupsCache = buildTrashGroups(entries, t('unknownProject'))
+        defaultSectionsCache = null
         searchIndex = null
       }
       return groupsCache
@@ -405,7 +407,10 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
       const target = typeof document.createDocumentFragment === 'function'
         ? document.createDocumentFragment()
         : listHost
-      for (const section of buildProjectSections(visible, viewState.sort)) target.appendChild(buildProjectSection(section))
+      const sections = !active && defaultSectionsCache !== null
+        ? defaultSectionsCache
+        : buildProjectSections(visible, viewState.sort)
+      for (const section of sections) target.appendChild(buildProjectSection(section))
       if (target !== listHost) listHost.appendChild(target)
     }
 
@@ -439,10 +444,11 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
         // purge shrinks it in the same paint instead of leaving the old number.
         setEmptyLabel(entries)
         const groups = grouped()
+        defaultSectionsCache = buildProjectSections(groups, 'newest')
         // Rebuilt from the same groups the list uses, then patched in place by
         // the board: an unchanged payload is skipped, a changed one writes the
         // moved numbers without rebuilding any node or disturbing the scroll.
-        board.update(buildTrashBoard(groups, Date.now(), t))
+        board.update(buildTrashBoard(groups, Date.now(), t, defaultSectionsCache))
         apply()
       },
       // The listing did not move, but the clock did: re-evaluate the
@@ -452,7 +458,7 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
       // place without rebuilding the list or disturbing the scroll.
       tick() {
         if (groupsCache === null) return
-        board.update(buildTrashBoard(groupsCache, Date.now(), t))
+        board.update(buildTrashBoard(groupsCache, Date.now(), t, defaultSectionsCache))
       },
       destroy() {
         clearTimeout(searchTimer)
@@ -533,6 +539,7 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
     // newest read is allowed to paint, so a slow earlier response can never
     // overwrite fresher rows.
     let readSeq = 0
+    let inFlightCount = 0
     let disposed = false
 
     function clearBody() {
@@ -554,7 +561,13 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
     const refresh = async ({ quiet = false } = {}) => {
       if (disposed) return
       const seq = ++readSeq
-      const res = await callApi('list', {})
+      inFlightCount += 1
+      let res
+      try {
+        res = await callApi('list', {})
+      } finally {
+        inFlightCount -= 1
+      }
       // Unmounted, or a newer read already answered: neither may paint.
       if (disposed || seq !== readSeq) return
       if (!res.ok) {
@@ -596,7 +609,8 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
     // stand the read down. Returning to the tab or the window is treated as
     // "probably stale" and does read, because that is exactly when the user
     // has come back to look.
-    const canRead = () => state.currentClose === null
+    const canRead = () => inFlightCount === 0
+      && state.currentClose === null
       && !(typeof document !== 'undefined' && document.visibilityState === 'hidden')
     const poll = () => {
       if (canRead()) refresh({ quiet: true }).catch(() => { /* the next tick retries */ })

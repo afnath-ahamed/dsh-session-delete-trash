@@ -36,13 +36,17 @@ function buildTrashGroups(entries, unknownProject) {
       roots.push(entry)
     }
   }
-  const collect = (entry, depth, seen) => {
-    const out = [{ entry, depth }]
+  const collect = (entry, depth, seen, out = []) => {
+    out.push({ entry, depth })
     seen.add(entry.entryId)
-    const kids = (childrenByParent.get(entry.sessionId) ?? []).slice()
-      .sort((a, b) => (a.deletedAt || 0) - (b.deletedAt || 0) || String(a.title || '').localeCompare(String(b.title || '')))
-    for (const kid of kids) {
-      if (!seen.has(kid.entryId)) out.push(...collect(kid, depth + 1, seen))
+    const kids = childrenByParent.get(entry.sessionId)
+    if (kids !== undefined) {
+      const sorted = kids.length > 1
+        ? kids.slice().sort((a, b) => (a.deletedAt || 0) - (b.deletedAt || 0) || String(a.title || '').localeCompare(String(b.title || '')))
+        : kids
+      for (const kid of sorted) {
+        if (!seen.has(kid.entryId)) collect(kid, depth + 1, seen, out)
+      }
     }
     return out
   }
@@ -152,8 +156,8 @@ function relativeAge(deletedAt, now, t) {
 
 // Everything the analytics board shows, derived from the same groups the list
 // already builds. No host call, no second fetch: one pass over the listing.
-function buildTrashBoard(groups, now, t) {
-  const sections = buildProjectSections(groups, 'newest')
+function buildTrashBoard(groups, now, t, prebuiltSections) {
+  const sections = prebuiltSections ?? buildProjectSections(groups, 'newest')
   const sessions = groups.reduce((sum, group) => sum + group.totalSessions, 0)
   const subagents = groups.reduce((sum, group) => sum + group.children.length, 0)
   const totalBytes = groups.reduce((sum, group) => sum + (Number(group.totalBytes) || 0), 0)
