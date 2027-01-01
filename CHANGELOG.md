@@ -7,6 +7,10 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ## Unreleased
 
+## 0.6.0 — 2027-01-01
+
+- **Delete all sessions in a workspace.** The workspace context menu now places a red **Delete all sessions** action above **Delete workspace** (disabled when the workspace is empty). It opens a confirmation dialog, then permanently deletes the workspace’s sessions, including archived sessions and subagent/side-conversation descendants, while leaving the workspace registration, settings/environment, and project files untouched. Uses `workspaceRegistry.deleteSession` through the authenticated route envelope with bilingual English/Chinese copy, parallelized `sessionActivity()` checks, parent-cycle root promotion, fresh post-delete `remaining` counts, partial-failure reporting, audit logging, and unit/integration tests.
+
 ## 0.5.9 — 2027-01-01
 
 - **Fix sub-kilobyte average bytes display.** `formatBytes()` now rounds values under 1 KB with `Math.round()` so averages like `1321 / 3` display as `440 B` instead of `440.3333333333333 B`. Covered by a unit test.

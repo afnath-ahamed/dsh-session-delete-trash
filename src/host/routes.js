@@ -118,6 +118,13 @@ function createHandlers(service) {
       const outcome = await service.purgeEntries({ entryIds, all })
       return { ok: true, ...outcome }
     },
+    'delete-workspace-sessions': async (body) => {
+      if (typeof body.workspaceId !== 'string' || body.workspaceId === '') {
+        throw toPublicError(Object.assign(new Error('workspaceId is required'), { code: 'bad-request' }))
+      }
+      const outcome = await service.deleteWorkspaceSessions({ workspaceId: body.workspaceId })
+      return { ok: true, ...outcome }
+    },
   }
 }
 

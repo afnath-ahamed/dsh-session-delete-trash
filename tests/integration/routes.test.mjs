@@ -39,7 +39,7 @@ test('routes are exact POST routes under the authenticated /api prefix', async (
   const { connection, routes } = fakeConnection()
   const dispose = registerRoutes(connection, service)
 
-  assert.equal(routes.size, 7)
+  assert.equal(routes.size, 8)
   for (const [path, route] of routes) {
     assert.ok(path.startsWith('/api/dsh-session-delete-trash/'))
     assert.deepEqual(route.methods, ['POST'])
@@ -88,6 +88,32 @@ test('end-to-end over the route: estimate → delete → list → restore → pu
   const listedAfterPurge = await call(routes, 'list', {})
   assert.equal(listedAfterPurge.status, 200)
   assert.equal(listedAfterPurge.body.entries.length, 0)
+})
+
+test('delete-workspace-sessions validates the workspace id and returns the bulk outcome', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const session = await addSession({ home, id: 'session-route-workspace' })
+  const workspace = makeWorkspace('ws-route-workspace', ['session-route-workspace'], 'C:\\proj\\app', [
+    { id: 'session-route-workspace' },
+  ])
+  const { ctx } = makeCtx({ snapshots: [session], workspaces: [workspace] })
+  const service = makeService(ctx, home)
+  await service.init()
+  const { connection, routes } = fakeConnection()
+  registerRoutes(connection, service)
+
+  const missing = await call(routes, 'delete-workspace-sessions', {})
+  assert.equal(missing.status, 400)
+  assert.equal(missing.body.code, 'bad-request')
+
+  const deleted = await call(routes, 'delete-workspace-sessions', { workspaceId: 'ws-route-workspace' })
+  assert.equal(deleted.status, 200)
+  assert.equal(deleted.body.ok, true)
+  assert.equal(deleted.body.deleted, 1)
+  assert.equal(deleted.body.remaining, 0)
+  assert.deepEqual(deleted.body.deletedSessionIds, ['session-route-workspace'])
+  assert.deepEqual(deleted.body.failed, [])
 })
 
 test('a running session is refused with HTTP 409 and a retryable code', async (t) => {
@@ -147,7 +173,7 @@ test('apply() registers the routes and disposes them; boot init stays inside DSH
       effect(fn) { const disposer = fn(); if (typeof disposer === 'function') disposers.push(disposer); return () => {} },
     }
     plugin.apply(ctx)
-    assert.equal(routes.size, 7)
+    assert.equal(routes.size, 8)
     await new Promise(resolve => setTimeout(resolve, 150))
     const { pathExists } = await import('../../index.js')
     assert.equal(await pathExists(`${home}/plugin-data/dsh-session-delete-trash/trash`), true)
@@ -177,7 +203,7 @@ test('disposing before the deferred boot init fires leaves the profile untouched
       effect(fn) { const disposer = fn(); if (typeof disposer === 'function') disposers.push(disposer); return () => {} },
     }
     plugin.apply(ctx)
-    assert.equal(routes.size, 7)
+    assert.equal(routes.size, 8)
 
     // Tear the fiber down in the same tick, before setTimeout(..., 0) can run.
     for (const disposer of disposers.reverse()) await disposer()

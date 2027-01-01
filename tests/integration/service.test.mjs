@@ -895,3 +895,204 @@ test('reattach reports session-owned when another workspace already accounts the
   )
   assert.equal(other.sessionIds.filter(id => id === 'session-orphan-7').length, 1, 'the other workspace keeps the session')
 })
+
+test('deleteWorkspaceSessions deletes workspace members only and keeps the workspace, its environment, and project files', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const projectDir = join(home, 'project-files')
+  await mkdir(projectDir, { recursive: true })
+  await writeFile(join(projectDir, 'keep.txt'), 'project file', 'utf8')
+
+  const root = await addSession({ home, id: 'session-ws-root', cwd: projectDir })
+  const child = await addSession({ home, id: 'session-ws-child', cwd: projectDir, origin: 'subagent', parentSession: 'session-ws-root' })
+  const side = await addSession({ home, id: 'session-ws-side', cwd: projectDir, origin: 'side', parentSession: 'session-ws-root' })
+  const fork = await addSession({ home, id: 'session-ws-fork', cwd: projectDir, parentSession: 'session-ws-root' })
+  const otherSession = await addSession({ home, id: 'session-other', cwd: join(home, 'other-project') })
+  const headers = [
+    { id: 'session-ws-root' },
+    { id: 'session-ws-child', origin: 'subagent', parentSession: 'session-ws-root' },
+    { id: 'session-ws-side', origin: 'side', parentSession: 'session-ws-root' },
+    { id: 'session-ws-fork', parentSession: 'session-ws-root' },
+  ]
+  const workspace = makeWorkspace(
+    'ws-target',
+    ['session-ws-root', 'session-ws-child', 'session-ws-side', 'session-ws-fork'],
+    projectDir,
+    headers,
+  )
+  workspace.title = 'Target Workspace'
+  const other = makeWorkspace('ws-other', ['session-other'], join(home, 'other-project'), [{ id: 'session-other' }])
+  const { ctx, calls } = makeCtx({
+    snapshots: [root, child, side, fork, otherSession],
+    workspaces: [workspace, other],
+  })
+  let workspaceDeleted = false
+  ctx.workspaceRegistry.delete = async () => {
+    workspaceDeleted = true
+    return true
+  }
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const outcome = await service.deleteWorkspaceSessions({ workspaceId: 'ws-target' })
+
+  assert.equal(outcome.deleted, 4)
+  assert.equal(outcome.remaining, 0)
+  assert.deepEqual(outcome.failed, [])
+  assert.deepEqual(
+    [...outcome.deletedSessionIds].sort(),
+    ['session-ws-child', 'session-ws-fork', 'session-ws-root', 'session-ws-side'],
+  )
+  // Subagent and side descendants are removed by their creator's deletion;
+  // the ordinary fork is a separate root and must be deleted explicitly.
+  assert.deepEqual(
+    calls.filter(call => call[0] === 'delete-session'),
+    [['delete-session', 'session-ws-root'], ['delete-session', 'session-ws-fork']],
+  )
+  assert.equal(workspaceDeleted, false, 'the workspace registration must never be deleted')
+  assert.equal(ctx.workspaceRegistry.get('ws-target'), workspace)
+  assert.equal(workspace.title, 'Target Workspace')
+  assert.equal(workspaceDirectory(ctx, workspace), projectDir)
+  assert.deepEqual(workspace.sessionIds, [])
+  assert.deepEqual(other.sessionIds, ['session-other'])
+  assert.equal(await pathExists(join(projectDir, 'keep.txt')), true)
+  assert.equal(await pathExists(root.logPath), true, 'the plugin must not remove files itself')
+
+  const audit = await auditRecords(home)
+  assert.equal(audit.at(-1).action, 'delete-workspace-sessions')
+  assert.equal(audit.at(-1).ok, true)
+  assert.equal(audit.at(-1).workspaceId, 'ws-target')
+  assert.equal(audit.at(-1).failed, 0)
+})
+
+test('deleteWorkspaceSessions reports a partial failure without hiding deleted roots', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const first = await addSession({ home, id: 'session-partial-1' })
+  const second = await addSession({ home, id: 'session-partial-2' })
+  const workspace = makeWorkspace('ws-partial', ['session-partial-1', 'session-partial-2'], 'C:\\proj\\app', [
+    { id: 'session-partial-1' },
+    { id: 'session-partial-2' },
+  ])
+  const { ctx } = makeCtx({ snapshots: [first, second], workspaces: [workspace] })
+  const originalDeleteSession = ctx.workspaceRegistry.deleteSession
+  ctx.workspaceRegistry.deleteSession = async (sessionId) => {
+    if (sessionId === 'session-partial-1') {
+      throw Object.assign(new Error('session is still owned by another process'), { code: 'session-owned' })
+    }
+    return originalDeleteSession(sessionId)
+  }
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const outcome = await service.deleteWorkspaceSessions({ workspaceId: 'ws-partial' })
+
+  assert.equal(outcome.deleted, 1)
+  assert.equal(outcome.remaining, 1)
+  assert.deepEqual(outcome.deletedSessionIds, ['session-partial-2'])
+  assert.equal(outcome.failed.length, 1)
+  assert.equal(outcome.failed[0].sessionId, 'session-partial-1')
+  assert.equal(outcome.failed[0].code, 'session-owned')
+  assert.deepEqual(workspace.sessionIds, ['session-partial-1'])
+  const audit = await auditRecords(home)
+  assert.equal(audit.at(-1).ok, false)
+  assert.equal(audit.at(-1).failed, 1)
+})
+
+test('deleteWorkspaceSessions refuses an unknown workspace and a host without permanent deletion', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const workspace = makeWorkspace('ws-supported', [])
+  const { ctx } = makeCtx({ snapshots: [], workspaces: [workspace] })
+  const service = makeService(ctx, home)
+  await service.init()
+
+  await expectRejectCode(service.deleteWorkspaceSessions({ workspaceId: 'ws-missing' }), 'workspace-not-found')
+  delete ctx.workspaceRegistry.deleteSession
+  await expectRejectCode(service.deleteWorkspaceSessions({ workspaceId: 'ws-supported' }), 'delete-unsupported')
+})
+
+test('deleteWorkspaceSessions re-reads the workspace after deletion when sessionIds is replaced immutably', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const first = await addSession({ home, id: 'session-imm-1' })
+  const second = await addSession({ home, id: 'session-imm-2' })
+  let current = makeWorkspace('ws-immutable', ['session-imm-1', 'session-imm-2'], 'C:\\proj\\imm', [
+    { id: 'session-imm-1' },
+    { id: 'session-imm-2' },
+  ])
+  const { ctx } = makeCtx({ snapshots: [first, second], workspaces: [current] })
+  ctx.workspaceRegistry.get = (id) => (id === 'ws-immutable' ? current : undefined)
+  ctx.workspaceRegistry.deleteSession = async (sessionId) => {
+    current = {
+      ...current,
+      sessionIds: current.sessionIds.filter(id => id !== sessionId),
+    }
+    return [sessionId]
+  }
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const outcome = await service.deleteWorkspaceSessions({ workspaceId: 'ws-immutable' })
+  assert.equal(outcome.deleted, 2)
+  assert.equal(outcome.remaining, 0)
+  assert.equal(outcome.failed.length, 0)
+})
+
+test('deleteWorkspaceSessions promotes a root when subagent/side headers form a parent cycle', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const first = await addSession({ home, id: 'session-cyc-a' })
+  const second = await addSession({ home, id: 'session-cyc-b' })
+  const workspace = makeWorkspace('ws-cycle', ['session-cyc-a', 'session-cyc-b'], 'C:\\proj\\cyc', [
+    { id: 'session-cyc-a', origin: 'subagent', parentSession: 'session-cyc-b' },
+    { id: 'session-cyc-b', origin: 'side', parentSession: 'session-cyc-a' },
+  ])
+  const { ctx } = makeCtx({ snapshots: [first, second], workspaces: [workspace] })
+  const called = []
+  ctx.workspaceRegistry.deleteSession = async (sessionId) => {
+    called.push(sessionId)
+    workspace.sessionIds = []
+    return ['session-cyc-a', 'session-cyc-b']
+  }
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const outcome = await service.deleteWorkspaceSessions({ workspaceId: 'ws-cycle' })
+  assert.equal(called.length, 1)
+  assert.equal(outcome.deleted, 2)
+  assert.equal(outcome.remaining, 0)
+  assert.equal(outcome.failed.length, 0)
+})
+
+test('deleteWorkspaceSessions refuses to delete an active session reported by the activity gate', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const active = await addSession({ home, id: 'session-live-ws' })
+  const idle = await addSession({ home, id: 'session-idle-ws' })
+  const workspace = makeWorkspace('ws-activity', ['session-live-ws', 'session-idle-ws'], 'C:\\proj\\act', [
+    { id: 'session-live-ws' },
+    { id: 'session-idle-ws' },
+  ])
+  const { ctx } = makeCtx({
+    snapshots: [active, idle],
+    workspaces: [workspace],
+    activity: new Map([['session-live-ws', [{ kind: 'turn' }]]]),
+  })
+  const deleted = []
+  ctx.workspaceRegistry.deleteSession = async (sessionId) => {
+    deleted.push(sessionId)
+    workspace.sessionIds = workspace.sessionIds.filter(id => id !== sessionId)
+    return [sessionId]
+  }
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const outcome = await service.deleteWorkspaceSessions({ workspaceId: 'ws-activity' })
+  assert.deepEqual(deleted, ['session-idle-ws'])
+  assert.equal(outcome.deleted, 1)
+  assert.equal(outcome.remaining, 1)
+  assert.equal(outcome.failed.length, 1)
+  assert.equal(outcome.failed[0].sessionId, 'session-live-ws')
+  assert.equal(outcome.failed[0].code, 'live')
+})

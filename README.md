@@ -40,6 +40,7 @@ In the Harness web app, we undo a move for **Homepage redesign**, then restore *
 - **Find a conversation.** Browse by project or search by title, session ID, or project. Filter by age or size and sort by date, size, or title.
 - **Keep related sessions together.** Moving a parent includes its subagent sessions. Forks stay in the sidebar.
 - **Recover a session.** Undo the last move in the dialog or restore a session group from trash. You can reconnect a restored session to a removed project if its folder still exists.
+- **Clear a workspace.** Choose **Delete all sessions** from a workspace’s menu to permanently remove its sessions after confirmation. Archived and subagent sessions are included; the workspace, its settings, and project files stay.
 - **Use either language.** The interface supports English and Simplified Chinese.
 
 ## Getting Started
@@ -60,13 +61,14 @@ Use **Undo** before closing the dialog, or open **Session trash** in the sidebar
 | Restore later | Open **Session trash** and select **Restore** for one session or **Restore all** for a group. |
 | Reconnect a project | If the restored session appears under **Ungrouped**, choose **Recreate project & attach** when offered. If the folder is gone, the session stays under **Ungrouped**. |
 | Delete permanently | Select **Delete permanently**, check whether the prompt includes subagents, and confirm. |
+| Clear a workspace | Open the workspace’s menu, choose **Delete all sessions**, and confirm. Running work in those sessions is stopped; the workspace and its project files remain. |
 
 > **Empty trash… deletes every session in trash, including entries hidden by search or filters.**
 > Permanent deletion cannot be undone.
 
 ### Status and scope
 
-You can permanently delete a single session or a group. You can also empty the trash. The plugin
+You can permanently delete a single session, a group, or every session in a workspace. You can also empty the trash. The plugin
 does not run automatic cleanup rules, remove attachments stored outside
 session directories, or expose deletion as an AI agent tool.
 
@@ -92,11 +94,12 @@ Each operation ran 21 times on Windows with Node.js 26.13.1 and the 0.4.4 plugin
 
 Set the environment variable `PROFILE_RUNS=21` and run `npm run profile` to repeat the measurements. Use `npm run benchmark` separately for cold imports. Results depend on hardware and load.
 
-- **Coverage.** 89 Node regression tests, 4 Vitest tests and 22 Playwright scenarios in both Chromium and Firefox. Separate Harness checks cover reloads, restarts, interrupted moves, permanent deletion and both localized Overviews.
+- **Coverage.** 94 Node regression tests, 12 Vitest tests and 39 Playwright scenarios in both Chromium and Firefox. Separate Harness checks cover reloads, restarts, interrupted moves, permanent deletion and both localized Overviews.
 
 ### Safety model
 
 - **Activity checks.** Harness checks for active sessions, subagents, jobs, and schedules before a move. If a member is busy, the group stays in place.
+- **Workspace-scoped deletion.** Bulk workspace deletion calls Harness’s native session deletion for each root, so subagent and side-conversation descendants are removed with their creator while the workspace registration, environment, and project files are left untouched.
 - **Path checks.** The host checks the encoded session directory name and verifies that the path stays inside the sessions directory.
 - **Verification.** After a move, the plugin checks that the original directory is gone and the trash entry exists.
 - **Interrupted operations.** On startup, the plugin uses its journal to attempt recovery. If a recovered entry lacks its original path, the interface shows **Cannot restore**.
