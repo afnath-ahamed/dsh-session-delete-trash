@@ -721,6 +721,21 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
     })
   }
 
+  function findWorkspaceByPath(path) {
+    if (typeof path !== 'string' || path === '') return undefined
+    const registry = registryOf(ctx)
+    if (typeof registry?.list !== 'function') return undefined
+    try {
+      const wantedKey = projectKeyForPath(path)
+      return registry.list().find((candidate) => {
+        const candidatePath = workspaceDirectory(ctx, candidate)
+        return candidatePath !== '' && projectKeyForPath(candidatePath) === wantedKey
+      })
+    } catch {
+      return undefined
+    }
+  }
+
   /**
    * Restore trash entries to their original session directories.
    * Must be called while holding the operation lock.
@@ -788,6 +803,11 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
         const originalWorkspace = hadWorkspace && workspace === undefined
           ? await originalWorkspaceOf(entry)
           : { title: '', path: '' }
+        // A recreated workspace has a new id; match by normalized path so
+        // subsequent restores attach silently instead of re-prompting.
+        if (hadWorkspace && workspace === undefined) {
+          workspace = findWorkspaceByPath(originalWorkspace.path)
+        }
         const canRecreate = hadWorkspace && workspace === undefined
           ? await canRecreateWorkspace(ctx, originalWorkspace.path)
           : false
@@ -812,7 +832,10 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
           } else {
             try {
               await workspace.attachSession(entry.sessionId)
-              workspaceStatus = { status: 'attached', workspaceId: entry.workspaceId }
+              workspaceStatus = {
+                status: 'attached',
+                workspaceId: typeof workspace.id === 'string' && workspace.id !== '' ? workspace.id : entry.workspaceId,
+              }
             } catch (error) {
               logger.warn?.(`restore: re-attaching workspace failed: ${String(error)}`)
               workspaceStatus = {
@@ -903,17 +926,7 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
         }
       }
       const registry = registryOf(ctx)
-      if (workspace === undefined && typeof path === 'string' && path !== '' && typeof registry?.list === 'function') {
-        try {
-          const wantedKey = projectKeyForPath(path)
-          workspace = registry.list().find((candidate) => {
-            const candidatePath = workspaceDirectory(ctx, candidate)
-            return candidatePath !== '' && projectKeyForPath(candidatePath) === wantedKey
-          })
-        } catch {
-          workspace = undefined
-        }
-      }
+      if (workspace === undefined) workspace = findWorkspaceByPath(path)
       if (workspace === undefined) {
         if (!(await isExistingDirectory(path))) {
           throw failure('project-folder-missing', 'the original project folder no longer exists', { sessionId, path })

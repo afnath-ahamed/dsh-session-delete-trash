@@ -132,3 +132,59 @@ test('workspace menu action confirms before permanently deleting all workspace s
     delete globalThis.fetch
   }
 })
+
+test('workspace menu disables Delete all sessions when the workspace is empty', async () => {
+  const head = new MiniElement('head')
+  const body = new MiniElement('body')
+  globalThis.document = {
+    head, body,
+    createElement: tag => new MiniElement(tag),
+    createElementNS: (_ns, tag) => new MiniElement(tag),
+    addEventListener() {}, removeEventListener() {},
+  }
+  let factory = null
+  globalThis.window = { __ModuleLoader__: { load(descriptor) { factory = descriptor.factory } } }
+  const menuRegistrations = []
+  let fetchCalls = 0
+  globalThis.fetch = async () => { fetchCalls += 1; return { async json() { return { ok: true } } } }
+  const registry = { get: id => (id === 'ws-reg-empty' ? { sessionIds: [] } : { sessionIds: ['s1'] }) }
+  try {
+    await import('../../client.js?t=empty')
+    const client = factory(name => {
+      if (name === 'react') return { createElement: () => null }
+      throw new Error(`unexpected require ${name}`)
+    })
+    client.apply({
+      contextMenus: { register(definition) { menuRegistrations.push(definition); return () => {} } },
+      slots: { inject() {}, register() { return () => {} } },
+      get(name) {
+        if (name === 'locale') return { getLocale: () => 'en' }
+        if (name === 'workspaceRegistry') return registry
+        return undefined
+      },
+      effect(fn) { return fn() },
+    })
+
+    const workspaceMenu = menuRegistrations.find(entry => entry.target === 'workspace')
+    const emptyTargets = [
+      { workspaceId: 'ws-count-0', sessionCount: 0 },
+      { workspaceId: 'ws-ids-0', sessionIds: [] },
+      { workspaceId: 'ws-sessions-0', sessions: [] },
+      { workspaceId: 'ws-flag-empty', isEmpty: true },
+      { workspaceId: 'ws-reg-empty', path: 'C:\\work\\empty', displayTitle: 'Empty' },
+    ]
+    for (const target of emptyTargets) {
+      const item = workspaceMenu.resolve(target)[0]
+      assert.equal(item.disabled, true, `expected disabled for ${target.workspaceId}`)
+      item.run()
+      assert.equal(body.children.length, 0, 'disabled item must not open a dialog')
+      assert.equal(fetchCalls, 0, 'disabled item must not call the host')
+    }
+    assert.equal(workspaceMenu.resolve({ workspaceId: 'ws-nonempty', sessionCount: 2 })[0].disabled, false)
+    assert.equal(workspaceMenu.resolve({ workspaceId: 'ws-reg-full' })[0].disabled, false)
+  } finally {
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.fetch
+  }
+})

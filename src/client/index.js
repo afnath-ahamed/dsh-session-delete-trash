@@ -168,6 +168,18 @@ window.__ModuleLoader__.load({
           : [],
       }), 'dsh-session-delete-trash: session menu')
 
+      function isWorkspaceEmpty(target) {
+        if (typeof target.sessionCount === 'number') return target.sessionCount === 0
+        if (Array.isArray(target.sessionIds)) return target.sessionIds.length === 0
+        if (Array.isArray(target.sessions)) return target.sessions.length === 0
+        if (typeof target.isEmpty === 'boolean') return target.isEmpty
+        const registry = readService(ctx, 'workspaceRegistry')
+        const workspace = typeof registry?.get === 'function' ? registry.get(target.workspaceId) : undefined
+        if (Array.isArray(workspace?.sessionIds)) return workspace.sessionIds.length === 0
+        if (typeof workspace?.sessionCount === 'number') return workspace.sessionCount === 0
+        return false
+      }
+
       ctx.effect(() => menus.register({
         id: 'dsh-session-delete-trash.delete-all-sessions',
         target: 'workspace',
@@ -175,8 +187,7 @@ window.__ModuleLoader__.load({
         resolve: (target) => {
           if (target === null || target === undefined
             || typeof target.workspaceId !== 'string' || target.workspaceId === '') return []
-          const empty = (typeof target.sessionCount === 'number' && target.sessionCount === 0)
-            || (Array.isArray(target.sessionIds) && target.sessionIds.length === 0)
+          const empty = isWorkspaceEmpty(target)
           return [{
             id: 'delete-all-sessions',
             label: t('menuDeleteAllSessions'),
