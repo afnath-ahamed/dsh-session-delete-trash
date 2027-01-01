@@ -92,11 +92,48 @@ function workspaceDeletionRoots(workspace) {
   for (const header of Array.isArray(headers) ? headers : []) {
     if (header !== null && typeof header === 'object' && typeof header.id === 'string') byId.set(header.id, header)
   }
-  return ids.filter((id) => {
+  const childrenByParent = new Map()
+  const roots = []
+  for (const id of ids) {
     const header = byId.get(id)
-    if (header === undefined || (header.origin !== 'subagent' && header.origin !== 'side')) return true
-    return !(typeof header.parentSession === 'string' && members.has(header.parentSession))
-  })
+    const hasParent = header !== undefined
+      && (header.origin === 'subagent' || header.origin === 'side')
+      && typeof header.parentSession === 'string'
+      && header.parentSession !== id
+      && members.has(header.parentSession)
+    if (hasParent) {
+      const list = childrenByParent.get(header.parentSession)
+      if (list === undefined) childrenByParent.set(header.parentSession, [id])
+      else list.push(id)
+    } else {
+      roots.push(id)
+    }
+  }
+  // Mark every member reachable from normal roots; any leftover member belongs
+  // to a parent cycle and is promoted to a root so nothing is silently skipped.
+  const covered = new Set()
+  const mark = (start) => {
+    const queue = [start]
+    covered.add(start)
+    for (let head = 0; head < queue.length; head += 1) {
+      const kids = childrenByParent.get(queue[head])
+      if (kids === undefined) continue
+      for (const kid of kids) {
+        if (!covered.has(kid)) {
+          covered.add(kid)
+          queue.push(kid)
+        }
+      }
+    }
+  }
+  for (const root of roots) mark(root)
+  for (const id of ids) {
+    if (!covered.has(id)) {
+      roots.push(id)
+      mark(id)
+    }
+  }
+  return roots
 }
 
 /**
@@ -1060,6 +1097,12 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
       const failed = []
       for (const rootId of workspaceDeletionRoots(workspace)) {
         try {
+          if (typeof ctx.waterfall === 'function') {
+            const activity = await sessionActivity(ctx, rootId)
+            if (activity.length > 0) {
+              throw failure('live', 'the session still has running work', { sessionId: rootId })
+            }
+          }
           const removed = await registry.deleteSession(rootId)
           if (Array.isArray(removed)) deleted.push(...removed)
           else deleted.push(rootId)
@@ -1070,7 +1113,10 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
       }
 
       const deletedSessionIds = [...new Set(deleted)]
-      const remaining = Array.isArray(workspace.sessionIds) ? workspace.sessionIds.length : failed.length
+      const latestWorkspace = registry.get(workspaceId)
+      const remaining = Array.isArray(latestWorkspace?.sessionIds)
+        ? latestWorkspace.sessionIds.length
+        : failed.length
       const operationId = newOperationId()
       await audit.append({
         op: operationId,

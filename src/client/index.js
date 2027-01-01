@@ -172,17 +172,21 @@ window.__ModuleLoader__.load({
         id: 'dsh-session-delete-trash.delete-all-sessions',
         target: 'workspace',
         order: 290,
-        resolve: (target) => (target !== null && target !== undefined
-          && typeof target.workspaceId === 'string' && target.workspaceId !== '')
-          ? [{
+        resolve: (target) => {
+          if (target === null || target === undefined
+            || typeof target.workspaceId !== 'string' || target.workspaceId === '') return []
+          const empty = (typeof target.sessionCount === 'number' && target.sessionCount === 0)
+            || (Array.isArray(target.sessionIds) && target.sessionIds.length === 0)
+          return [{
             id: 'delete-all-sessions',
             label: t('menuDeleteAllSessions'),
             icon: { key: ICON_KEYS.deleteAllSessions },
             danger: true,
             separatorBefore: true,
-            run: () => { openWorkspaceDeleteFlow(target) },
+            disabled: empty,
+            run: () => { if (!empty) openWorkspaceDeleteFlow(target) },
           }]
-          : [],
+        },
       }), 'dsh-session-delete-trash: workspace menu')
 
       ctx.effect(() => () => {

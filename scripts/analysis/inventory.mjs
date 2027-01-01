@@ -11,11 +11,9 @@ const result = JSON.parse(execFileSync(process.execPath, [
 ], { encoding: 'utf8' }))
 const pack = Array.isArray(result) ? result[0] : result[pkg.name]
 // Leave modest headroom above the last reviewed size. Review payload changes
-// before raising limits. 0.5.0 adds the trash analytics board: four KPI tiles,
-// a composition donut, a per-project size ranking and an age-allocation strip,
-// rendered by plain DOM in board.js (~5.7 KiB minified) plus 14 locale strings
-// in two languages (~0.9 KiB), with the old summary/hint block removed.
-const limits = { 'index.js': 81920, 'client.js': 81920 }
+// before raising limits. 0.5.x adds the custom sort dropdown, 3D depth/tree
+// styling, and the workspace delete-all-sessions action with bilingual copy.
+const limits = { 'index.js': 81920, 'client.js': 90112 }
 for (const [path, limit] of Object.entries(limits)) {
   const bytes = pack.files.find(file => file.path === path)?.size
   assert.ok(bytes > 0 && bytes <= limit, path + ' measured ' + bytes + ' bytes, limit ' + limit)

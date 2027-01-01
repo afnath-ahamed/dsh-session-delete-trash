@@ -1011,3 +1011,88 @@ test('deleteWorkspaceSessions refuses an unknown workspace and a host without pe
   delete ctx.workspaceRegistry.deleteSession
   await expectRejectCode(service.deleteWorkspaceSessions({ workspaceId: 'ws-supported' }), 'delete-unsupported')
 })
+
+test('deleteWorkspaceSessions re-reads the workspace after deletion when sessionIds is replaced immutably', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const first = await addSession({ home, id: 'session-imm-1' })
+  const second = await addSession({ home, id: 'session-imm-2' })
+  let current = makeWorkspace('ws-immutable', ['session-imm-1', 'session-imm-2'], 'C:\\proj\\imm', [
+    { id: 'session-imm-1' },
+    { id: 'session-imm-2' },
+  ])
+  const { ctx } = makeCtx({ snapshots: [first, second], workspaces: [current] })
+  ctx.workspaceRegistry.get = (id) => (id === 'ws-immutable' ? current : undefined)
+  ctx.workspaceRegistry.deleteSession = async (sessionId) => {
+    current = {
+      ...current,
+      sessionIds: current.sessionIds.filter(id => id !== sessionId),
+    }
+    return [sessionId]
+  }
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const outcome = await service.deleteWorkspaceSessions({ workspaceId: 'ws-immutable' })
+  assert.equal(outcome.deleted, 2)
+  assert.equal(outcome.remaining, 0)
+  assert.equal(outcome.failed.length, 0)
+})
+
+test('deleteWorkspaceSessions promotes a root when subagent/side headers form a parent cycle', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const first = await addSession({ home, id: 'session-cyc-a' })
+  const second = await addSession({ home, id: 'session-cyc-b' })
+  const workspace = makeWorkspace('ws-cycle', ['session-cyc-a', 'session-cyc-b'], 'C:\\proj\\cyc', [
+    { id: 'session-cyc-a', origin: 'subagent', parentSession: 'session-cyc-b' },
+    { id: 'session-cyc-b', origin: 'side', parentSession: 'session-cyc-a' },
+  ])
+  const { ctx } = makeCtx({ snapshots: [first, second], workspaces: [workspace] })
+  const called = []
+  ctx.workspaceRegistry.deleteSession = async (sessionId) => {
+    called.push(sessionId)
+    workspace.sessionIds = []
+    return ['session-cyc-a', 'session-cyc-b']
+  }
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const outcome = await service.deleteWorkspaceSessions({ workspaceId: 'ws-cycle' })
+  assert.equal(called.length, 1)
+  assert.equal(outcome.deleted, 2)
+  assert.equal(outcome.remaining, 0)
+  assert.equal(outcome.failed.length, 0)
+})
+
+test('deleteWorkspaceSessions refuses to delete an active session reported by the activity gate', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const active = await addSession({ home, id: 'session-live-ws' })
+  const idle = await addSession({ home, id: 'session-idle-ws' })
+  const workspace = makeWorkspace('ws-activity', ['session-live-ws', 'session-idle-ws'], 'C:\\proj\\act', [
+    { id: 'session-live-ws' },
+    { id: 'session-idle-ws' },
+  ])
+  const { ctx } = makeCtx({
+    snapshots: [active, idle],
+    workspaces: [workspace],
+    activity: new Map([['session-live-ws', [{ kind: 'turn' }]]]),
+  })
+  const deleted = []
+  ctx.workspaceRegistry.deleteSession = async (sessionId) => {
+    deleted.push(sessionId)
+    workspace.sessionIds = workspace.sessionIds.filter(id => id !== sessionId)
+    return [sessionId]
+  }
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const outcome = await service.deleteWorkspaceSessions({ workspaceId: 'ws-activity' })
+  assert.deepEqual(deleted, ['session-idle-ws'])
+  assert.equal(outcome.deleted, 1)
+  assert.equal(outcome.remaining, 1)
+  assert.equal(outcome.failed.length, 1)
+  assert.equal(outcome.failed[0].sessionId, 'session-live-ws')
+  assert.equal(outcome.failed[0].code, 'live')
+})
