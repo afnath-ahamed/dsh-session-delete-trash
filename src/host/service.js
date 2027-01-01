@@ -902,11 +902,22 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
           workspace = undefined
         }
       }
+      const registry = registryOf(ctx)
+      if (workspace === undefined && typeof path === 'string' && path !== '' && typeof registry?.list === 'function') {
+        try {
+          const wantedKey = projectKeyForPath(path)
+          workspace = registry.list().find((candidate) => {
+            const candidatePath = workspaceDirectory(ctx, candidate)
+            return candidatePath !== '' && projectKeyForPath(candidatePath) === wantedKey
+          })
+        } catch {
+          workspace = undefined
+        }
+      }
       if (workspace === undefined) {
         if (!(await isExistingDirectory(path))) {
           throw failure('project-folder-missing', 'the original project folder no longer exists', { sessionId, path })
         }
-        const registry = registryOf(ctx)
         if (registry === undefined || typeof registry.create !== 'function') {
           throw failure('workspace-unavailable', 'the host workspace service cannot create a workspace', { sessionId })
         }
@@ -1142,6 +1153,7 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
       }
 
       const deletedSessionIds = [...new Set(deleted)]
+      for (const sessionId of deletedSessionIds) emitRemoved(ctx, sessionId)
       const latestWorkspace = registry.get(workspaceId)
       const remaining = Array.isArray(latestWorkspace?.sessionIds)
         ? latestWorkspace.sessionIds.length

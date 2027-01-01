@@ -7,6 +7,11 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ## Unreleased
 
+## 0.6.2 — 2027-01-02
+
+- **Clear sidebar ghost rows after Delete all sessions.** `deleteWorkspaceSessions()` now emits `api-session/removed` for every session in `deletedSessionIds` so DSH drops removed rows immediately instead of leaving stale entries under **Ungrouped**.
+- **Reuse recreated workspace and reattach full family on restore.** `reattachWorkspace()` now matches an existing workspace by normalized path before creating a duplicate, and `openRestoredNotice()` reattaches all restored sessions from the deleted workspace (parent + subagents) instead of only the first one.
+
 ## 0.6.1 — 2027-01-02
 
 - **Fix recent idle chats failing during Delete all sessions.** `deleteWorkspaceSessions()` now evicts idle live handles (`evictSession()`, only after confirming `activity.length === 0`), retries transient Windows lock errors (`EBUSY`/`EPERM`/`EACCES`) up to 3×, and reopens the handle if deletion still fails.

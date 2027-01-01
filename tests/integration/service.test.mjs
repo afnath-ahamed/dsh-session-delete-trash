@@ -922,7 +922,7 @@ test('deleteWorkspaceSessions deletes workspace members only and keeps the works
   )
   workspace.title = 'Target Workspace'
   const other = makeWorkspace('ws-other', ['session-other'], join(home, 'other-project'), [{ id: 'session-other' }])
-  const { ctx, calls } = makeCtx({
+  const { ctx, calls, events } = makeCtx({
     snapshots: [root, child, side, fork, otherSession],
     workspaces: [workspace, other],
   })
@@ -954,6 +954,10 @@ test('deleteWorkspaceSessions deletes workspace members only and keeps the works
   assert.equal(workspace.title, 'Target Workspace')
   assert.equal(workspaceDirectory(ctx, workspace), projectDir)
   assert.deepEqual(workspace.sessionIds, [])
+  assert.deepEqual(
+    events.filter(event => event[0] === 'api-session/removed').map(event => event[1]).sort(),
+    ['session-ws-child', 'session-ws-fork', 'session-ws-root', 'session-ws-side'],
+  )
   assert.deepEqual(other.sessionIds, ['session-other'])
   assert.equal(await pathExists(join(projectDir, 'keep.txt')), true)
   assert.equal(await pathExists(root.logPath), true, 'the plugin must not remove files itself')
@@ -1128,4 +1132,31 @@ test('deleteWorkspaceSessions evicts an idle live handle and retries transient W
   assert.equal(outcome.deleted, 1)
   assert.equal(outcome.remaining, 0)
   assert.equal(outcome.failed.length, 0)
+})
+
+test('reattachWorkspace reuses an existing workspace with the same path instead of creating a duplicate', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const projectDir = join(home, 'existing-project')
+  await mkdir(projectDir, { recursive: true })
+  const session = await addSession({ home, id: 'session-reuse-ws', cwd: projectDir })
+  const existing = makeWorkspace('ws-new-id', [], projectDir)
+  const { ctx } = makeCtx({ snapshots: [session], workspaces: [existing] })
+  let created = 0
+  ctx.workspaceRegistry.create = async () => {
+    created += 1
+    return makeWorkspace('ws-dup', [], projectDir)
+  }
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const res = await service.reattachWorkspace({
+    sessionId: 'session-reuse-ws',
+    workspaceId: 'ws-old-deleted',
+    path: projectDir,
+    title: 'Existing',
+  })
+  assert.equal(created, 0)
+  assert.equal(res.workspace.id, 'ws-new-id')
+  assert.deepEqual(existing.sessionIds, ['session-reuse-ws'])
 })
