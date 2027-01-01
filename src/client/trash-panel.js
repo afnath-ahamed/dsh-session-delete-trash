@@ -102,7 +102,89 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
     chevron.className = 'sesdel-trash-chevron'
     chevron.setAttribute('aria-hidden', 'true')
     sortWrap.appendChild(chevron)
+
+    const sortMenu = document.createElement('div')
+    sortMenu.className = 'sesdel-trash-sortmenu'
+    sortMenu.setAttribute('role', 'listbox')
+    sortMenu.setAttribute('aria-label', t('sortLabel'))
+    sortMenu.hidden = true
+    const sortOptions = []
+    for (const [value, key] of TRASH_SORTS) {
+      const item = document.createElement('button')
+      item.type = 'button'
+      item.className = 'sesdel-trash-sortopt'
+      item.setAttribute('role', 'option')
+      item.setAttribute('data-value', value)
+      item.setAttribute('aria-selected', value === viewState.sort ? 'true' : 'false')
+      item.textContent = t(key)
+      sortOptions.push({ value, item })
+      sortMenu.appendChild(item)
+    }
+    sortWrap.appendChild(sortMenu)
     toolbar.appendChild(sortWrap)
+
+    let sortOpen = false
+    function syncSortMenu() {
+      for (const { value, item } of sortOptions) {
+        const selected = value === viewState.sort
+        item.className = 'sesdel-trash-sortopt' + (selected ? ' sesdel-trash-sortopt-active' : '')
+        item.setAttribute('aria-selected', selected ? 'true' : 'false')
+      }
+    }
+    function setSortOpen(open) {
+      sortOpen = open
+      sortMenu.hidden = !open
+      sortWrap.className = 'sesdel-trash-sortwrap' + (open ? ' sesdel-trash-sortwrap-open' : '')
+      sortSelect.setAttribute('aria-expanded', open ? 'true' : 'false')
+      if (open) syncSortMenu()
+    }
+    function chooseSort(value) {
+      if (viewState.sort !== value) {
+        viewState.sort = value
+        sortSelect.value = value
+        syncSortMenu()
+        apply()
+      }
+      setSortOpen(false)
+      if (typeof sortSelect.focus === 'function') sortSelect.focus()
+    }
+    sortSelect.setAttribute('aria-haspopup', 'listbox')
+    sortSelect.setAttribute('aria-expanded', 'false')
+    sortSelect.addEventListener('mousedown', (event) => {
+      if (typeof event.preventDefault === 'function') event.preventDefault()
+      if (typeof sortSelect.focus === 'function') sortSelect.focus()
+      setSortOpen(!sortOpen)
+    })
+    sortSelect.addEventListener('keydown', (event) => {
+      if (event.key === ' ' || event.key === 'Enter' || event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        if (typeof event.preventDefault === 'function') event.preventDefault()
+        if (!sortOpen) {
+          setSortOpen(true)
+          return
+        }
+        const current = TRASH_SORTS.findIndex(([v]) => v === viewState.sort)
+        if (event.key === 'ArrowDown') chooseSort(TRASH_SORTS[(current + 1) % TRASH_SORTS.length][0])
+        else if (event.key === 'ArrowUp') chooseSort(TRASH_SORTS[(current - 1 + TRASH_SORTS.length) % TRASH_SORTS.length][0])
+        else setSortOpen(false)
+      } else if (event.key === 'Escape' && sortOpen) {
+        if (typeof event.preventDefault === 'function') event.preventDefault()
+        setSortOpen(false)
+      }
+    })
+    for (const { value, item } of sortOptions) {
+      item.addEventListener('click', (event) => {
+        if (typeof event.stopPropagation === 'function') event.stopPropagation()
+        chooseSort(value)
+      })
+    }
+    const onSortOutside = (event) => {
+      if (!sortOpen) return
+      if (typeof sortWrap.contains === 'function' && sortWrap.contains(event.target)) return
+      setSortOpen(false)
+    }
+    const hasDocListeners = typeof document !== 'undefined' && typeof document.addEventListener === 'function'
+    if (hasDocListeners) document.addEventListener('mousedown', onSortOutside)
+    syncSortMenu()
 
     const filters = document.createElement('div')
     filters.className = 'sesdel-trash-filters'
@@ -425,6 +507,8 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
       viewState.sort = 'newest'
       search.value = ''
       sortSelect.value = 'newest'
+      syncSortMenu()
+      setSortOpen(false)
       clearTimeout(searchTimer)
       apply()
     }
@@ -437,7 +521,7 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
       clearTimeout(searchTimer)
       searchTimer = setTimeout(apply, SEARCH_DEBOUNCE_MS)
     })
-    sortSelect.addEventListener('change', () => { viewState.sort = sortSelect.value; apply() })
+    sortSelect.addEventListener('change', () => { viewState.sort = sortSelect.value; syncSortMenu(); apply() })
     clearButton.addEventListener('click', clearFilters)
 
     return {
@@ -467,6 +551,7 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
       },
       destroy() {
         clearTimeout(searchTimer)
+        if (hasDocListeners) document.removeEventListener('mousedown', onSortOutside)
         board.destroy()
       },
     }
