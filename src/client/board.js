@@ -19,8 +19,8 @@ function svgElement(tag, attributes) {
 }
 
 /**
- * The analytics board: four tiles, a composition donut, a per-project size
- * ranking and an age-allocation strip.
+ * The analytics board: four tiles, a composition donut, and a per-project size
+ * ranking.
  *
  * Built once per mounted view and then patched in place. Every node the board
  * paints is created here; `update` only writes text, widths and dash offsets,

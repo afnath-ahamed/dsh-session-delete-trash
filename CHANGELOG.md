@@ -7,6 +7,12 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ## Unreleased
 
+## 0.5.9 — 2027-01-01
+
+- **Fix sub-kilobyte average bytes display.** `formatBytes()` now rounds values under 1 KB with `Math.round()` so averages like `1321 / 3` display as `440 B` instead of `440.3333333333333 B`. Covered by a unit test.
+- **Remove stale age-strip leftovers and update docs.** Removed unused `BOARD_AGE_BUCKETS` / `buckets` computation from `model.js`, removed 8 unused `en`/`zh` strings from `locale.js`, cleaned comments/unused query from `board.js` and `board.spec.js`, and updated `README.md`, `docs/README.zh-CN.md`, and `docs/index.html`.
+- **Add Playwright coverage for the custom 3D sort dropdown.** Tests open, option selection, `ArrowDown`, `Escape`, and outside-click close in Chromium and Firefox.
+
 ## 0.5.8 — 2027-01-01
 
 - **Fix donut circle geometry.** Switched `.sesdel-board-donut`, `::after`, and `.sesdel-board-donut-centre` from `border-radius: 999px` to `border-radius: 50%; corner-shape: round;` with `aspect-ratio: 1/1` so themes applying squircle corners cannot distort the 3D donut into a rounded square.

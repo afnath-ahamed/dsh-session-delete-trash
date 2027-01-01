@@ -96,3 +96,35 @@ test('cancel restores the same visible row without layout or text changes', asyn
   expect(after.equals(before)).toBe(true)
   expect(await session.entries()).toHaveLength(1)
 })
+
+test('custom sort dropdown opens, selects, supports keyboard and closes outside', async ({ page, session }) => {
+  void session
+  const now = Date.now()
+  const entries = [
+    { entryId: 'entry-a', sessionId: 'session-alpha', title: 'Alpha', deletedAt: now - 2000, sizeBytes: 1024, projectKey: 'p', projectName: 'Project' },
+    { entryId: 'entry-b', sessionId: 'session-beta', title: 'Beta', deletedAt: now - 1000, sizeBytes: 4096, projectKey: 'p', projectName: 'Project' },
+  ]
+  await page.route('**/list', route => route.fulfill({ json: { ok: true, entries } }))
+  await button(page, 'Trash').click()
+  const trigger = page.locator('.sesdel-trash-select')
+  const menu = page.locator('.sesdel-trash-sortmenu')
+  await expect(menu).toBeHidden()
+  await trigger.click()
+  await expect(menu).toBeVisible()
+  await menu.locator('.sesdel-trash-sortopt[data-value="oldest"]').click()
+  await expect(menu).toBeHidden()
+  await expect(trigger).toHaveValue('oldest')
+  await trigger.press('ArrowDown')
+  await expect(menu).toBeVisible()
+  await trigger.press('ArrowDown')
+  await expect(menu).toBeHidden()
+  await expect(trigger).toHaveValue('largest')
+  await trigger.click()
+  await expect(menu).toBeVisible()
+  await trigger.press('Escape')
+  await expect(menu).toBeHidden()
+  await trigger.click()
+  await expect(menu).toBeVisible()
+  await page.locator('.sesdel-trash-title').click()
+  await expect(menu).toBeHidden()
+})
