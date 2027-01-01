@@ -220,3 +220,57 @@ test('an unchanged poll mutates nothing on the board', async ({ page }) => {
   })
   expect(mutations).toBe(0)
 })
+
+test('the age tile advances on its own when a minute passes, with no listing change', async ({ page }) => {
+  // One session deleted 59 minutes ago: crossing the next minute turns its
+  // label from "59 min ago" into "1 h ago". The payload never changes.
+  const now = Date.now()
+  const entries = [
+    { entryId: 'e1', sessionId: 'session-one', title: 'Root one', deletedAt: now - 59 * 60000, sizeBytes: 1024, projectKey: 'p1', projectName: 'Alpha' },
+  ]
+  await boot(page, { entries })
+  const sub = page.locator('.sesdel-board-kpi-sub').nth(3)
+  const before = await sub.textContent()
+  expect(before).toContain('59 min ago')
+  // Keep the listing identical and push the clock past the next minute: the
+  // page's own re-read must now repaint the time-derived parts of the board.
+  const after = await page.evaluate(async () => {
+    const realNow = Date.now
+    Date.now = () => realNow() + 61000
+    try {
+      await window.fixture.pageRoot().refresh()
+      await new Promise(resolve => setTimeout(resolve, 120))
+      return {
+        sub: document.querySelectorAll('.sesdel-board-kpi-sub')[3].textContent,
+        chips: [...document.querySelectorAll('.sesdel-board-strip-chip')].map(node => node.textContent),
+        marker: document.querySelector('.sesdel-board-kpi-value').dataset.marker,
+      }
+    } finally {
+      Date.now = realNow
+    }
+  })
+  expect(after.sub).toContain('1 h ago')
+  expect(after.sub).not.toBe(before)
+})
+
+test('a poll inside the same minute still mutates nothing on the board', async ({ page }) => {
+  await boot(page)
+  const mutations = await page.evaluate(async () => {
+    const board = document.querySelector('.sesdel-trash-board')
+    const realNow = Date.now
+    const base = realNow()
+    let count = 0
+    const observer = new MutationObserver(records => { count += records.length })
+    observer.observe(board, { subtree: true, childList: true, attributes: true, characterData: true })
+    Date.now = () => base + 1000
+    try {
+      await window.fixture.pageRoot().refresh()
+      await new Promise(resolve => setTimeout(resolve, 120))
+    } finally {
+      Date.now = realNow
+      observer.disconnect()
+    }
+    return count
+  })
+  expect(mutations).toBe(0)
+})

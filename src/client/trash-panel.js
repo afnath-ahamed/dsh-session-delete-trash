@@ -445,6 +445,15 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
         board.update(buildTrashBoard(groups, Date.now(), t))
         apply()
       },
+      // The listing did not move, but the clock did: re-evaluate the
+      // time-derived parts of the board only. `board.update` diffs on the
+      // minute key, so a tick inside the same minute touches nothing, and a
+      // tick that crosses one repaints the age labels and bucket chips in
+      // place without rebuilding the list or disturbing the scroll.
+      tick() {
+        if (groupsCache === null) return
+        board.update(buildTrashBoard(groupsCache, Date.now(), t))
+      },
       destroy() {
         clearTimeout(searchTimer)
         board.destroy()
@@ -559,9 +568,14 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
       const entries = Array.isArray(res.entries)
         ? res.entries.filter(entry => entry !== null && typeof entry === 'object')
         : []
-      // An unchanged payload needs no repaint at all, which keeps a poll over
-      // a quiet trash list free of layout work and scroll churn.
-      if (state.trashCache !== null && sameTrashListing(state.trashCache, entries)) return
+      // An unchanged payload needs no list repaint, which keeps a poll over a
+      // quiet trash list free of layout work and scroll churn. The board is
+      // still ticked: its age labels and bucket chips move with the clock, and
+      // its own diff decides whether that minute actually changed anything.
+      if (state.trashCache !== null && sameTrashListing(state.trashCache, entries)) {
+        if (view !== null) view.tick()
+        return
+      }
       state.trashCache = entries
       keepScroll(() => {
         if (entries.length === 0) {
