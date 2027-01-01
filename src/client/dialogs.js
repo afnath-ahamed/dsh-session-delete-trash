@@ -170,27 +170,41 @@ export function createDialogs({ state, t, messageFor, callApiWithRetry }) {
       return
     }
     let busy = false
+    const originalWorkspaceId = entryText(info.workspaceId)
+    const toAttach = affected.filter((item) => {
+      const ws = item.workspace
+      return (originalWorkspaceId !== '' && entryText(ws.workspaceId) === originalWorkspaceId)
+        || (projectPath !== '' && entryText(ws.path) === projectPath)
+    })
     const reattach = async () => {
       if (busy) return
       busy = true
       modal.setButtons([{ label: t('working'), disabled: true }])
       modal.setError('')
-      const res = await callApiWithRetry('reattach', {
-        sessionId: first.sessionId,
-        workspaceId: entryText(info.workspaceId),
-        path: projectPath,
-        title: entryText(info.title),
-      })
-      if (!res || !res.ok) {
-        busy = false
-        modal.setError(messageFor(res))
-        modal.setButtons([
-          { label: t('cancel'), onClick: () => modal.close() },
-          { label: t('tryAgain'), primary: true, onClick: reattach },
-        ])
-        return
+      let targetWorkspaceId = originalWorkspaceId
+      let attached = {}
+      const seen = new Set()
+      for (const item of toAttach) {
+        if (typeof item.sessionId !== 'string' || item.sessionId === '' || seen.has(item.sessionId)) continue
+        seen.add(item.sessionId)
+        const res = await callApiWithRetry('reattach', {
+          sessionId: item.sessionId,
+          workspaceId: targetWorkspaceId,
+          path: projectPath,
+          title: entryText(info.title),
+        })
+        if (!res || !res.ok) {
+          busy = false
+          modal.setError(messageFor(res))
+          modal.setButtons([
+            { label: t('cancel'), onClick: () => modal.close() },
+            { label: t('tryAgain'), primary: true, onClick: reattach },
+          ])
+          return
+        }
+        attached = res.workspace !== null && typeof res.workspace === 'object' ? res.workspace : attached
+        if (typeof attached.id === 'string' && attached.id !== '') targetWorkspaceId = attached.id
       }
-      const attached = res.workspace !== null && typeof res.workspace === 'object' ? res.workspace : {}
       modal.setBody(t('reattachDone', entryText(attached.title) || projectTitle))
       modal.setError('')
       modal.setButtons([{ label: t('close'), primary: true, focus: true, onClick: () => modal.close() }])
