@@ -137,6 +137,11 @@ const BOARD_AGE_BUCKETS = [
   { key: 'older', label: 'boardAgeOlder' },
 ]
 const DAY_MS = 86400000
+// Every visible age label moves at most once a minute (minutes are the finest
+// unit shown) and the bucket edges sit on exact 7- and 30-day boundaries. A
+// board is therefore a function of (listing, minute): the minute is part of
+// its identity, so a quiet page still repaints when the clock crosses one.
+const AGE_TICK_MS = 60000
 
 function relativeAge(deletedAt, now, t) {
   const age = Math.max(0, Number(now) - (Number(deletedAt) || 0))
@@ -183,6 +188,10 @@ function buildTrashBoard(groups, now, t) {
     averageBytes: sessions > 0 ? totalBytes / sessions : 0,
     oldest: oldest === Infinity ? 0 : oldest,
     newest,
+    // The one field that makes a board with the same listing and a different
+    // minute a different board. Everything else here is listing-derived.
+    ageTick: Math.floor(now / AGE_TICK_MS),
+    oldestDays: oldest === Infinity ? 0 : Math.floor(Math.max(0, now - oldest) / DAY_MS),
     oldestLabel: oldest === Infinity ? '' : relativeAge(oldest, now, t),
     newestLabel: newest === 0 ? '' : relativeAge(newest, now, t),
     largestName: largest === null ? '' : largest.name,
@@ -211,7 +220,7 @@ function buildTrashBoard(groups, now, t) {
 function sameBoard(previous, next) {
   if (previous === null || next === null) return previous === next
   for (const key of ['sessions', 'subagents', 'roots', 'projects', 'totalBytes', 'averageBytes',
-    'oldest', 'newest', 'oldestLabel', 'newestLabel', 'largestName', 'largestBytes']) {
+    'oldest', 'newest', 'oldestLabel', 'newestLabel', 'largestName', 'largestBytes', 'ageTick', 'oldestDays']) {
     if (previous[key] !== next[key]) return false
   }
   if (previous.ranking.length !== next.ranking.length || previous.buckets.length !== next.buckets.length) return false
@@ -281,4 +290,5 @@ function buildProjectSections(groups, mode) {
 export {
   buildTrashGroups, trashSearchFields, trashMatches, trashSort, buildProjectSections, sameTrashListing,
   buildTrashBoard, sameBoard, largestRemainder, projectColor, BOARD_PALETTE_LIMIT, OTHER_COLOR,
+  AGE_TICK_MS,
 }

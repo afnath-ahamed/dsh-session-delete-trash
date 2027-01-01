@@ -7,6 +7,11 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ## Unreleased
 
+## 0.5.4 — 2027-01-01
+
+- **The board's age labels and bucket chips now keep up with the clock.** `sameBoard` compared only listing-derived fields, so on a quiet page the minute the board was computed for never changed and the time-derived parts froze: a session deleted 23 h 59 m ago stayed at "0 d ago" until some other trash change forced a rebuild. The board's identity now includes the minute it was computed for (`ageTick`), and the list's early return for an unchanged payload ticks the board instead of skipping it entirely. One repaint per minute at most, in place, no list rebuild, no scroll move; a poll inside the same minute still mutates nothing.
+- The age tile reads `board.oldestDays` from the model instead of calling `Date.now()` itself, so there is a single clock read per board and the tile cannot disagree with the minute that triggered the paint.
+
 ## 0.5.3 — 2027-01-01
 
 - **Light mode for the analytics board.** The board's surfaces, tiles, chart wells, donut track, bars and legend were built on fixed `rgba(255,255,255,…)` overlays, so a light theme painted white-on-white. Every one of those values now resolves through a `--dsw-alias-*` design token with a light-appropriate fallback, so the board follows the active theme in both directions. Strictly CSS-only: no host, logic or markup change.

@@ -248,7 +248,9 @@ export function createBoard({ t }) {
       : t('boardLargest', formatBytes(board.largestBytes), board.largestName))
     setText(tileRefs.size.value, formatBytes(board.totalBytes))
     setText(tileRefs.size.sub, t('boardAvgSize', formatBytes(board.averageBytes)))
-    setText(tileRefs.age.value, t('boardAgeDays', Math.max(0, Math.floor((Date.now() - board.oldest) / 86400000))))
+    // Read the value the diff decided on, never the clock: a second Date.now()
+    // here could disagree with the minute that triggered the paint.
+    setText(tileRefs.age.value, t('boardAgeDays', board.oldestDays))
     setText(tileRefs.age.sub, board.oldestLabel === ''
       ? ''
       : t('boardAgeRange', board.oldestLabel, board.newestLabel))
