@@ -7,6 +7,11 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ## Unreleased
 
+## 0.6.3 — 2027-01-02
+
+- **Auto-attach restored sessions to recreated workspace by path.** `restoreEntriesLocked()` now calls `findWorkspaceByPath()` when the original workspace ID is missing so restoring additional sessions after recreating the project attaches automatically without re-prompting. Returns the matched `workspace.id` in `workspaceStatus` when attached.
+- **Handle all empty-workspace indicators in workspace menu.** Added `isWorkspaceEmpty()` in `src/client/index.js` checking `sessionCount`, `sessionIds`, `sessions`, `isEmpty`, and falling back to `workspaceRegistry` so **Delete all sessions** disables reliably whenever the host reports an empty workspace.
+
 ## 0.6.2 — 2027-01-02
 
 - **Clear sidebar ghost rows after Delete all sessions.** `deleteWorkspaceSessions()` now emits `api-session/removed` for every session in `deletedSessionIds` so DSH drops removed rows immediately instead of leaving stale entries under **Ungrouped**.
