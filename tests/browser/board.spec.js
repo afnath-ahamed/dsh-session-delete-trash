@@ -154,19 +154,6 @@ test('donut slices cover one circle and the centre states the total', async ({ p
   expect(paint.label).toContain('3 sessions')
 })
 
-test('the age strip covers the whole width and names each bucket', async ({ page }) => {
-  await boot(page)
-  const strip = await page.evaluate(() => ({
-    legend: [...document.querySelectorAll('.sesdel-board-strip-chip')].map(node => node.textContent).join(' · '),
-    widths: [...document.querySelectorAll('.sesdel-board-strip-seg')].map(node => Number.parseFloat(node.style.width)),
-    label: document.querySelector('.sesdel-board-strip-track').getAttribute('aria-label'),
-  }))
-  expect(strip.widths.reduce((sum, width) => sum + width, 0)).toBeCloseTo(100, 0)
-  expect(strip.legend).toContain('0–7 days')
-  expect(strip.legend).toContain('30+ days')
-  expect(strip.label).toContain('0–7 days')
-})
-
 test('the board never overflows and keeps its split layout at panel width', async ({ page }) => {
   await boot(page)
   const box = await page.locator('.sesdel-trash-board').boundingBox()
