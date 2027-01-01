@@ -104,22 +104,24 @@ async function directoryStats(directory) {
     }
     throw failure('io', `cannot read session directory: ${String(error)}`, { directory }, error)
   }
-  for (const entry of entries) {
+  const results = await Promise.all(entries.map(async (entry) => {
+    if (entry.isSymbolicLink()) return { bytes: 0, files: 0 }
     const entryPath = join(directory, entry.name)
-    if (entry.isSymbolicLink()) continue
-    if (entry.isDirectory()) {
-      const nested = await directoryStats(entryPath)
-      bytes += nested.bytes
-      files += nested.files
-    } else if (entry.isFile()) {
+    if (entry.isDirectory()) return directoryStats(entryPath)
+    if (entry.isFile()) {
       try {
         const info = await stat(entryPath)
-        bytes += info.size
-        files += 1
+        return { bytes: info.size, files: 1 }
       } catch {
         // A vanished entry contributes nothing.
+        return { bytes: 0, files: 0 }
       }
     }
+    return { bytes: 0, files: 0 }
+  }))
+  for (const result of results) {
+    bytes += result.bytes
+    files += result.files
   }
   return { bytes, files }
 }

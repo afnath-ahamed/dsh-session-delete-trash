@@ -37,8 +37,19 @@ function createAuditLog({ dir, version, logger = console }) {
     try {
       const text = await readFile(file, 'utf8')
       let count = 0
-      for (const line of text.split('\n')) {
-        if (line.trim().length > 0) count += 1
+      let start = 0
+      const len = text.length
+      while (start < len) {
+        let end = text.indexOf('\n', start)
+        if (end === -1) end = len
+        for (let i = start; i < end; i += 1) {
+          const code = text.charCodeAt(i)
+          if (code !== 32 && code !== 9 && code !== 13) {
+            count += 1
+            break
+          }
+        }
+        start = end + 1
       }
       return count
     } catch {

@@ -12,7 +12,7 @@ export function createRecovery({ journal, trash, logger, recordStep, settle, rol
         await rm(directory, { recursive: true, force: true })
       }
       removed.push(target.entryId)
-      await recordStep(operation, {
+      recordStep(operation, {
         key: 'remove-directory',
         target: target.sessionId,
         undo: { type: 'none' },

@@ -346,8 +346,8 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
     const lineage = [rootId]
     const seen = new Set([rootId])
     const queue = [rootId]
-    while (queue.length > 0) {
-      const current = queue.shift()
+    for (let head = 0; head < queue.length; head += 1) {
+      const current = queue[head]
       for (const child of childrenByParent.get(current) ?? []) {
         if (seen.has(child)) continue
         seen.add(child)
@@ -358,10 +358,10 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
     return lineage
   }
 
-  async function assertDirectoryContained(directory) {
-    const rootReal = await realpath(sessionsRoot(home)).catch(() => sessionsRoot(home))
+  async function assertDirectoryContained(directory, rootReal) {
+    const resolvedRoot = rootReal ?? await realpath(sessionsRoot(home)).catch(() => sessionsRoot(home))
     const directoryReal = await realpath(directory).catch(() => directory)
-    if (!isInside(rootReal, directoryReal)) {
+    if (!isInside(resolvedRoot, directoryReal)) {
       throw failure('path-refused', 'the session directory resolves outside the sessions root', { directory })
     }
   }
@@ -381,9 +381,9 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
 
     const lineage = lineageOf(headers, sessionId)
 
+    const checks = await Promise.all(lineage.map(async id => ({ id, activity: await sessionActivity(ctx, id) })))
     const active = []
-    for (const id of lineage) {
-      const activity = await sessionActivity(ctx, id)
+    for (const { id, activity } of checks) {
       if (activity.length > 0) {
         active.push({
           sessionId: id,
@@ -404,13 +404,14 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
 
     const targets = []
     let totalBytes = 0
+    const rootReal = await realpath(sessionsRoot(home)).catch(() => sessionsRoot(home))
     for (const id of lineage) {
       const snapshot = await snapshotOf(id)
       if (snapshot === undefined) {
         throw failure('not-materialized', 'a session in this family has no durable log', { sessionId: id })
       }
       const directory = resolveSessionDirectory(home, id, snapshot)
-      await assertDirectoryContained(directory)
+      await assertDirectoryContained(directory, rootReal)
       if (!(await hasSessionLog(directory))) {
         throw failure('not-materialized', 'the session directory holds no session log', { sessionId: id })
       }
@@ -666,10 +667,11 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
     const wanted = Array.isArray(entryIds) ? [...new Set(entryIds)] : []
     if (wanted.length === 0) throw failure('bad-request', 'no trash entries were named')
     const manifest = await trash.list()
+    const byId = new Map(manifest.map(item => [item.entryId, item]))
     const selected = []
     for (const entryId of wanted) {
       if (!isEntryId(entryId)) throw failure('bad-request', 'invalid trash entry id', { entryId })
-      const entry = manifest.find(item => item.entryId === entryId)
+      const entry = byId.get(entryId)
       if (entry === undefined) throw failure('not-found', 'trash entry not found', { entryId })
       selected.push(entry)
     }
@@ -729,7 +731,7 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
           : false
         await mkdir(dirname(target), { recursive: true })
         await moveDirectory(entryDirectory, target)
-        await recordStep(operation, {
+        recordStep(operation, {
           key: 'restore-directory',
           target: entry.sessionId,
           undo: { type: 'move-to-trash', from: target, to: entryDirectory },
@@ -765,7 +767,7 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
         }
 
         removed.push(entry.entryId)
-        await recordStep(operation, {
+        recordStep(operation, {
           key: 'manifest-remove',
           target: entry.sessionId,
           undo: { type: 'manifest-add', entry },
@@ -776,11 +778,13 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
       await trash.removeMany(removed)
 
       await settle(operation, 'verifying')
-      for (const entry of entries) {
-        const target = join(sessionsRoot(home), entry.projectDir, entry.sessionDirName)
-        if (!(await pathExists(target))) {
-          throw failure('io', 'verification failed: the restored directory is missing', { entryId: entry.entryId })
-        }
+      const verified = await Promise.all(entries.map(async (entry) => ({
+        entry,
+        exists: await pathExists(join(sessionsRoot(home), entry.projectDir, entry.sessionDirName)),
+      })))
+      const missing = verified.find(item => !item.exists)
+      if (missing !== undefined) {
+        throw failure('io', 'verification failed: the restored directory is missing', { entryId: missing.entry.entryId })
       }
 
       await settle(operation, 'committed')
@@ -900,9 +904,10 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
     }
     return withLock(async () => {
       const manifest = await trash.list()
+      const presentIds = new Set(manifest.map(entry => entry.entryId))
       const entryIds = (operation.targets ?? [])
         .map(target => target.entryId)
-        .filter(entryId => typeof entryId === 'string' && manifest.some(entry => entry.entryId === entryId))
+        .filter(entryId => typeof entryId === 'string' && presentIds.has(entryId))
       if (entryIds.length === 0) {
         throw failure('not-found', 'nothing is left to restore for this operation', { operationId })
       }
@@ -954,13 +959,13 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
             await rm(directory, { recursive: true, force: true })
             freedBytes += entry.sizeBytes
           }
-          await recordStep(operation, {
+          recordStep(operation, {
             key: 'remove-directory',
             target: entry.sessionId,
             undo: { type: 'none' },
           })
           removed.push(entry.entryId)
-          await recordStep(operation, {
+          recordStep(operation, {
             key: 'manifest-remove',
             target: entry.sessionId,
             undo: { type: 'manifest-add', entry },
@@ -969,10 +974,13 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
         await trash.removeMany(removed)
 
         await settle(operation, 'verifying')
-        for (const entry of entries) {
-          if (await pathExists(trash.entryDir(entry.entryId))) {
-            throw failure('io', 'verification failed: the trash entry still exists', { entryId: entry.entryId })
-          }
+        const leftovers = await Promise.all(entries.map(async (entry) => ({
+          entry,
+          exists: await pathExists(trash.entryDir(entry.entryId)),
+        })))
+        const remaining = leftovers.find(item => item.exists)
+        if (remaining !== undefined) {
+          throw failure('io', 'verification failed: the trash entry still exists', { entryId: remaining.entry.entryId })
         }
 
         await settle(operation, 'committed')

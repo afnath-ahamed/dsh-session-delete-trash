@@ -88,24 +88,10 @@ export function createBoard({ t }) {
   split.appendChild(ranking)
   root.appendChild(split)
 
-  const strip = element('div', 'sesdel-board-strip')
-  const stripHead = element('div', 'sesdel-board-strip-head')
-  const stripTitle = element('span', 'sesdel-board-heading', t('boardAllocation'))
-  stripHead.appendChild(stripTitle)
-  strip.appendChild(stripHead)
-  const stripTrack = element('div', 'sesdel-board-strip-track')
-  stripTrack.setAttribute('role', 'img')
-  strip.appendChild(stripTrack)
-  const stripLegend = element('div', 'sesdel-board-strip-legend')
-  strip.appendChild(stripLegend)
-  root.appendChild(strip)
-
   let lastBoard = null
   let slices = []
   let legendRows = []
   let rankingNodes = []
-  let bucketNodes = []
-  let legendChips = []
 
   function setText(node, text) {
     if (node.textContent !== text) node.textContent = text
@@ -209,34 +195,6 @@ export function createBoard({ t }) {
     setText(rankingNote, t('boardRankNote', board.ranking.length))
   }
 
-  function paintStrip(board) {
-    ensureRows(stripTrack, bucketNodes, board.buckets.length, (index) => ({
-      node: element('span', 'sesdel-board-strip-seg'),
-      index,
-    }))
-    const parts = []
-    for (let index = 0; index < board.buckets.length; index += 1) {
-      const bucket = board.buckets[index]
-      const entry = bucketNodes[index]
-      entry.node.style.width = `${board.totalBytes > 0 ? (bucket.bytes / board.totalBytes) * 100 : 0}%`
-      entry.node.setAttribute('data-bucket', bucket.key)
-      entry.node.title = t(bucket.label) + ' — ' + formatBytes(bucket.bytes)
-      parts.push(`${t(bucket.label)} ${formatBytes(bucket.bytes)} · ${bucket.share}%`)
-    }
-    stripTrack.setAttribute('aria-label', parts.join(' · '))
-    // One chip per bucket under the bar, so a long locale wraps instead of
-    // clipping the legend into an ellipsis nobody can read.
-    ensureRows(stripLegend, legendChips, board.buckets.length, (index) => {
-      const node = element('span', 'sesdel-board-strip-chip')
-      node.setAttribute('data-bucket', board.buckets[index].key)
-      return { node }
-    })
-    for (let index = 0; index < board.buckets.length; index += 1) {
-      const bucket = board.buckets[index]
-      setText(legendChips[index].node, `${t(bucket.label)} ${formatBytes(bucket.bytes)} · ${bucket.share}%`)
-    }
-  }
-
   function paint(board) {
     setText(tileRefs.sessions.value, String(board.sessions))
     setText(tileRefs.sessions.sub, board.subagents > 0
@@ -262,7 +220,6 @@ export function createBoard({ t }) {
     setText(centreLabel, t('boardDonutCentre', board.sessions))
     paintDonut(board)
     paintRanking(board)
-    paintStrip(board)
   }
 
   return {

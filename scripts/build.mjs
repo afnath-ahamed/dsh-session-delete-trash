@@ -8,7 +8,7 @@ const options = {
 }
 await build({
   ...options, entryPoints: ['src/host/index.js'], outfile: 'index.js',
-  format: 'esm', platform: 'node', target: 'node24',
+  format: 'esm', platform: 'node', target: 'node24', minify: true,
 })
 await build({
   ...options, entryPoints: ['src/client/index.js'], outfile: 'client.js',

@@ -7,6 +7,12 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ## Unreleased
 
+## 0.5.5 — 2027-01-01
+
+- **Subtle theme-adaptive 3D depth for Session trash controls and cards.** Updated buttons (`Empty trash`, `Restore`, `Delete permanently`), search bar, sort select, filter chips, session family cards, icon tiles, and `ID` footer band using `--dsw-alias-*` tokens with top specular rims, crisp bevel borders, and soft shadows while keeping all original colors.
+- **Remove the “Age of trash” strip card from the analytics board.** Keeps KPI tiles, composition donut, and per-project size ranking intact; trims `client.js` by 2.7 KB.
+- **Performance optimizations across host and client.** Minified `index.js` (**−46% / −32.9 KB**), cached `Intl.DateTimeFormat` in `formatDate()`, eliminated recursive array spread in `buildTrashGroups()`, reused `defaultSectionsCache` on the default trash view, guarded overlapping background polls with `inFlightCount`, parallelized `directoryStats()` and post-restore/purge verification, converted `expandTrashFamilies()` and restore/undo manifest lookups to O(N) `Map`/`Set` paths, hoisted ID regexes, compacted journal JSON writes, parallelized `listUnfinished()`, and used zero-allocation line counting in `audit.js`.
+
 ## 0.5.4 — 2027-01-01
 
 - **The board's age labels and bucket chips now keep up with the clock.** `sameBoard` compared only listing-derived fields, so on a quiet page the minute the board was computed for never changed and the time-derived parts froze: a session deleted 23 h 59 m ago stayed at "0 d ago" until some other trash change forced a rebuild. The board's identity now includes the minute it was computed for (`ageTick`), and the list's early return for an unchanged payload ticks the board instead of skipping it entirely. One repaint per minute at most, in place, no list rebuild, no scroll move; a poll inside the same minute still mutates nothing.
