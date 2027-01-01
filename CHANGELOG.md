@@ -7,6 +7,10 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ## Unreleased
 
+## 0.5.6 — 2027-01-01
+
+- **Progressive connected subagent tree connector.** Replaced disconnected floating `↳` arrows with a continuous vertical trunk line joined to the parent divider, horizontal `├` / `└` branches, and centered junction dots. A smooth, GPU-composited pure-CSS animation (`3.6s` loop) fills downward connecting each subagent one by one, holds with every node lit, fades smoothly, and repeats (respects `prefers-reduced-motion: reduce`).
+
 ## 0.5.5 — 2027-01-01
 
 - **Subtle theme-adaptive 3D depth for Session trash controls and cards.** Updated buttons (`Empty trash`, `Restore`, `Delete permanently`), search bar, sort select, filter chips, session family cards, icon tiles, and `ID` footer band using `--dsw-alias-*` tokens with top specular rims, crisp bevel borders, and soft shadows while keeping all original colors.
