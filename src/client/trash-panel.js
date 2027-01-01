@@ -280,14 +280,14 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
       if (hasChildren) {
         const children = document.createElement('div')
         children.className = 'sesdel-trash-children'
-        for (const item of group.children) {
+        for (let childIndex = 0; childIndex < group.children.length; childIndex += 1) {
+          const item = group.children[childIndex]
           const child = item.entry
           const childRow = document.createElement('div')
           childRow.className = 'sesdel-trash-child'
           const branch = document.createElement('span')
           branch.className = 'sesdel-trash-child-branch'
           branch.setAttribute('aria-hidden', 'true')
-          branch.textContent = '↳'
           if (item.depth > 1) branch.style.marginLeft = `${(item.depth - 1) * 14}px`
           const childTitle = document.createElement('span')
           childTitle.className = 'sesdel-trash-child-title'
@@ -309,6 +309,11 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
           childRow.appendChild(childSize)
           const childItem = document.createElement('div')
           childItem.className = 'sesdel-trash-child-item'
+          if (typeof childItem.style?.setProperty === 'function') childItem.style.setProperty('--sesdel-i', String(childIndex))
+          const trunkGlow = document.createElement('span')
+          trunkGlow.className = 'sesdel-trash-child-trunk'
+          trunkGlow.setAttribute('aria-hidden', 'true')
+          childItem.appendChild(trunkGlow)
           childItem.appendChild(childRow)
           if (typeof child.sessionId === 'string' && child.sessionId !== '') {
             const childIdLine = document.createElement('div')
