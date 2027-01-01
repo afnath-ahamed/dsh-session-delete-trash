@@ -70,7 +70,7 @@ function createJournalStore({ dir, logger = console }) {
     if (!isOperationId(operation.operationId)) {
       throw new TypeError('journal: invalid operation id')
     }
-    await writeAtomic(jsonPath(operation.operationId), JSON.stringify(operation, null, 2))
+    await writeAtomic(jsonPath(operation.operationId), JSON.stringify(operation))
     return operation
   }
 
@@ -81,7 +81,7 @@ function createJournalStore({ dir, logger = console }) {
    */
   async function update(operation) {
     operation.updatedAt = Date.now()
-    await writeAtomic(jsonPath(operation.operationId), JSON.stringify(operation, null, 2))
+    await writeAtomic(jsonPath(operation.operationId), JSON.stringify(operation))
   }
 
   /**
@@ -129,20 +129,22 @@ function createJournalStore({ dir, logger = console }) {
     // The listing already names every marker file, so settling an operation is
     // decided in memory instead of two access() syscalls per record.
     const present = new Set(names)
-    const operations = []
-    for (const name of names) {
-      if (!name.endsWith('.json')) continue
+    const pending = names.filter((name) => {
+      if (!name.endsWith('.json')) return false
       const operationId = name.slice(0, -5)
-      if (!isOperationId(operationId)) continue
-      if (present.has(`${operationId}.done`)) continue
-      if (present.has(`${operationId}.rolledback`)) continue
+      return isOperationId(operationId)
+        && !present.has(`${operationId}.done`)
+        && !present.has(`${operationId}.rolledback`)
+    })
+    const loaded = await Promise.all(pending.map(async (name) => {
       try {
-        operations.push(JSON.parse(await readFile(join(dir, name), 'utf8')))
+        return JSON.parse(await readFile(join(dir, name), 'utf8'))
       } catch (error) {
         logger.warn?.(`journal: unreadable record ${name}: ${String(error)}`)
+        return undefined
       }
-    }
-    return operations
+    }))
+    return loaded.filter(record => record !== undefined)
   }
 
   return { dir, begin, update, read, markDone, markRolledBack, listUnfinished }

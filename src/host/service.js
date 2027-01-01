@@ -346,8 +346,8 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
     const lineage = [rootId]
     const seen = new Set([rootId])
     const queue = [rootId]
-    while (queue.length > 0) {
-      const current = queue.shift()
+    for (let head = 0; head < queue.length; head += 1) {
+      const current = queue[head]
       for (const child of childrenByParent.get(current) ?? []) {
         if (seen.has(child)) continue
         seen.add(child)
@@ -358,10 +358,10 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
     return lineage
   }
 
-  async function assertDirectoryContained(directory) {
-    const rootReal = await realpath(sessionsRoot(home)).catch(() => sessionsRoot(home))
+  async function assertDirectoryContained(directory, rootReal) {
+    const resolvedRoot = rootReal ?? await realpath(sessionsRoot(home)).catch(() => sessionsRoot(home))
     const directoryReal = await realpath(directory).catch(() => directory)
-    if (!isInside(rootReal, directoryReal)) {
+    if (!isInside(resolvedRoot, directoryReal)) {
       throw failure('path-refused', 'the session directory resolves outside the sessions root', { directory })
     }
   }
@@ -381,9 +381,9 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
 
     const lineage = lineageOf(headers, sessionId)
 
+    const checks = await Promise.all(lineage.map(async id => ({ id, activity: await sessionActivity(ctx, id) })))
     const active = []
-    for (const id of lineage) {
-      const activity = await sessionActivity(ctx, id)
+    for (const { id, activity } of checks) {
       if (activity.length > 0) {
         active.push({
           sessionId: id,
@@ -404,13 +404,14 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
 
     const targets = []
     let totalBytes = 0
+    const rootReal = await realpath(sessionsRoot(home)).catch(() => sessionsRoot(home))
     for (const id of lineage) {
       const snapshot = await snapshotOf(id)
       if (snapshot === undefined) {
         throw failure('not-materialized', 'a session in this family has no durable log', { sessionId: id })
       }
       const directory = resolveSessionDirectory(home, id, snapshot)
-      await assertDirectoryContained(directory)
+      await assertDirectoryContained(directory, rootReal)
       if (!(await hasSessionLog(directory))) {
         throw failure('not-materialized', 'the session directory holds no session log', { sessionId: id })
       }

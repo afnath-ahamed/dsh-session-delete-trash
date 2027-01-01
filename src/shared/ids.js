@@ -16,6 +16,8 @@ const MAX_SESSION_ID_LENGTH = 512
 
 /** Characters that stay literal in an encoded path segment. */
 const SAFE_SEGMENT_CHAR = /^[A-Za-z0-9._-]$/u
+const OPERATION_ID_RE = /^[A-Za-z0-9_-]{8,80}$/
+const ENTRY_ID_RE = /^tr_[A-Za-z0-9_]{4,80}$/
 
 /**
  * Whether a value can be treated as a session id.
@@ -78,7 +80,7 @@ function newOperationId() {
  * @returns {boolean} whether it can name a journal entry.
  */
 function isOperationId(value) {
-  return typeof value === 'string' && /^[A-Za-z0-9_-]{8,80}$/.test(value)
+  return typeof value === 'string' && OPERATION_ID_RE.test(value)
 }
 
 /**
@@ -96,7 +98,7 @@ function newEntryId() {
  * @returns {boolean} whether it can name a trash entry.
  */
 function isEntryId(value) {
-  return typeof value === 'string' && /^tr_[A-Za-z0-9_]{4,80}$/.test(value)
+  return typeof value === 'string' && ENTRY_ID_RE.test(value)
 }
 
 export { newOperationId, isSessionId, encodeSegment, isOperationId, isEntryId, newEntryId, MAX_SESSION_ID_LENGTH }

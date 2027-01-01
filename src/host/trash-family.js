@@ -34,15 +34,25 @@ function expandTrashFamilies(entries, selectedEntries) {
     selectedRoots.set(root.entryId, root)
   }
 
+  const childrenByParent = new Map()
+  for (const entry of entries) {
+    if (!entry.parentSessionId) continue
+    const list = childrenByParent.get(entry.parentSessionId)
+    if (list === undefined) childrenByParent.set(entry.parentSessionId, [entry])
+    else list.push(entry)
+  }
+
   const members = new Map()
   for (const root of selectedRoots.values()) {
     if (members.has(root.entryId)) continue
     members.set(root.entryId, root)
     const queue = [root]
-    while (queue.length > 0) {
-      const parent = queue.shift()
-      for (const entry of entries) {
-        if (entry.parentSessionId !== parent.sessionId || members.has(entry.entryId)) continue
+    for (let head = 0; head < queue.length; head += 1) {
+      const parent = queue[head]
+      const kids = childrenByParent.get(parent.sessionId)
+      if (kids === undefined) continue
+      for (const entry of kids) {
+        if (members.has(entry.entryId)) continue
         members.set(entry.entryId, entry)
         queue.push(entry)
       }
