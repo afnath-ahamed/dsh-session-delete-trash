@@ -75,6 +75,31 @@ async function moveDirectoryWithRetry(from, to) {
 }
 
 /**
+ * The workspace members that must be passed to `deleteSession`. A subagent or
+ * side conversation is removed by its creator's deletion, so calling the
+ * registry for it separately would fail after the creator was deleted.
+ * Ordinary forks keep their own history and remain deletion roots.
+ * @param {object} workspace - the selected workspace entity.
+ * @returns {string[]} deletion roots in workspace order, without duplicates.
+ */
+function workspaceDeletionRoots(workspace) {
+  const ids = Array.isArray(workspace?.sessionIds)
+    ? [...new Set(workspace.sessionIds.filter(id => typeof id === 'string' && id !== ''))]
+    : []
+  const members = new Set(ids)
+  const headers = typeof workspace?.getSessionHeaders === 'function' ? workspace.getSessionHeaders() : []
+  const byId = new Map()
+  for (const header of Array.isArray(headers) ? headers : []) {
+    if (header !== null && typeof header === 'object' && typeof header.id === 'string') byId.set(header.id, header)
+  }
+  return ids.filter((id) => {
+    const header = byId.get(id)
+    if (header === undefined || (header.origin !== 'subagent' && header.origin !== 'side')) return true
+    return !(typeof header.parentSession === 'string' && members.has(header.parentSession))
+  })
+}
+
+/**
  * Whether a recorded project path is an existing directory that a workspace
  * can be created for. Relative paths, files and missing directories are false.
  * @param {unknown} path - candidate directory path.
@@ -1006,6 +1031,61 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
   }
 
   /**
+   * Permanently delete every session accounted to one workspace. The workspace
+   * registration, its environments/settings, and all project files are left
+   * untouched. Each registry deletion removes its root and subagent/side
+   * descendants; failures are reported per root so a partial result is never
+   * presented as complete.
+   * @param {{ workspaceId?: string }} input - selected workspace.
+   * @returns {Promise<object>} deleted/remaining counts, deleted ids, and failed roots.
+   */
+  async function deleteWorkspaceSessions({ workspaceId } = {}) {
+    if (typeof workspaceId !== 'string' || workspaceId === '') {
+      throw failure('bad-request', 'workspaceId is required')
+    }
+    return withLock(async () => {
+      const registry = registryOf(ctx)
+      if (registry === undefined || typeof registry.get !== 'function') {
+        throw failure('delete-unsupported', 'the workspace registry is unavailable')
+      }
+      const workspace = registry.get(workspaceId)
+      if (workspace === undefined || workspace === null) {
+        throw failure('workspace-not-found', 'workspace not found', { workspaceId })
+      }
+      if (typeof registry.deleteSession !== 'function') {
+        throw failure('delete-unsupported', 'this host cannot permanently delete sessions')
+      }
+
+      const deleted = []
+      const failed = []
+      for (const rootId of workspaceDeletionRoots(workspace)) {
+        try {
+          const removed = await registry.deleteSession(rootId)
+          if (Array.isArray(removed)) deleted.push(...removed)
+          else deleted.push(rootId)
+        } catch (error) {
+          const publicError = toPublicError(error)
+          failed.push({ sessionId: rootId, code: publicError.code, message: publicError.message })
+        }
+      }
+
+      const deletedSessionIds = [...new Set(deleted)]
+      const remaining = Array.isArray(workspace.sessionIds) ? workspace.sessionIds.length : failed.length
+      const operationId = newOperationId()
+      await audit.append({
+        op: operationId,
+        action: 'delete-workspace-sessions',
+        ok: failed.length === 0,
+        workspaceId,
+        sessions: deletedSessionIds,
+        failed: failed.length,
+        actor: 'user',
+      })
+      return { workspaceId, operationId, deleted: deletedSessionIds.length, remaining, deletedSessionIds, failed }
+    })
+  }
+
+  /**
    * Non-mutating estimate for the confirmation dialog.
    * @param {{ sessionId: string }} input - session to measure.
    * @returns {Promise<object>} envelope with plan summary or a refusal.
@@ -1089,6 +1169,7 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
     reattachWorkspace,
     undoOperation,
     purgeEntries,
+    deleteWorkspaceSessions,
     dispose() {
       // Mark first so a deferred init() that has not started yet stays a no-op.
       disposed = true

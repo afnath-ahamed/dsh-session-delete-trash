@@ -3,6 +3,7 @@ import { LOCALE_NS, createTranslator } from './locale.js'
 import { createApi } from './api.js'
 import { createDialogs } from './dialogs.js'
 import { createDeleteDialog } from './delete-dialog.js'
+import { createWorkspaceDeleteDialog } from './workspace-delete-dialog.js'
 import { createTrashPanel } from './trash-panel.js'
 import { ICONS, ICON_KEYS } from './icons.js'
 
@@ -33,6 +34,7 @@ window.__ModuleLoader__.load({
       const { callApi, callApiWithRetry, messageFor } = createApi({ t })
       const { openModal, openConfirm, openRestoredNotice } = createDialogs({ state, t, messageFor, callApiWithRetry })
       const { openDeleteFlow } = createDeleteDialog({ t, openModal, callApi, messageFor, callApiWithRetry, state })
+      const { openWorkspaceDeleteFlow } = createWorkspaceDeleteDialog({ t, openConfirm, callApiWithRetry })
       const { createTrashPageHost, mountTrashPage } = createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor, openRestoredNotice, callApi, state })
       const styleTag = document.createElement('style')
       styleTag.setAttribute('data-plugin', 'dsh-session-delete-trash')
@@ -69,6 +71,7 @@ window.__ModuleLoader__.load({
           }
           slotHost.inject('contextMenu.icon', function* () {
             yield slotHost.register({ name: 'contextMenu.icon', key: ICON_KEYS.moveToTrash }, glyph(ICONS.moveToTrash))
+            yield slotHost.register({ name: 'contextMenu.icon', key: ICON_KEYS.deleteAllSessions }, glyph(ICONS.trashPanel))
           })
         }
       } catch (error) {
@@ -164,6 +167,23 @@ window.__ModuleLoader__.load({
           }]
           : [],
       }), 'dsh-session-delete-trash: session menu')
+
+      ctx.effect(() => menus.register({
+        id: 'dsh-session-delete-trash.delete-all-sessions',
+        target: 'workspace',
+        order: 290,
+        resolve: (target) => (target !== null && target !== undefined
+          && typeof target.workspaceId === 'string' && target.workspaceId !== '')
+          ? [{
+            id: 'delete-all-sessions',
+            label: t('menuDeleteAllSessions'),
+            icon: { key: ICON_KEYS.deleteAllSessions },
+            danger: true,
+            separatorBefore: true,
+            run: () => { openWorkspaceDeleteFlow(target) },
+          }]
+          : [],
+      }), 'dsh-session-delete-trash: workspace menu')
 
       ctx.effect(() => () => {
         if (state.currentClose !== null) state.currentClose()

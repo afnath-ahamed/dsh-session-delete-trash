@@ -7,6 +7,8 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ## Unreleased
 
+- **Delete all sessions in a workspace.** The workspace context menu now places a red **Delete all sessions** action above **Delete workspace**. It opens a confirmation dialog, then permanently deletes the workspace’s sessions, including archived sessions and subagent/side-conversation descendants, while leaving the workspace registration, settings/environment, and project files untouched. Running work is stopped through Harness’s native `workspaceRegistry.deleteSession`; partial failures report how many sessions remain. The action uses the plugin’s existing authenticated route envelope and English/Chinese locale dictionaries. Added host service, route, and client-dialog tests.
+
 ## 0.5.9 — 2027-01-01
 
 - **Fix sub-kilobyte average bytes display.** `formatBytes()` now rounds values under 1 KB with `Math.round()` so averages like `1321 / 3` display as `440 B` instead of `440.3333333333333 B`. Covered by a unit test.

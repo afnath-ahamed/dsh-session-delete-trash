@@ -21,6 +21,7 @@ function domGlyph(paths) {
 /* ---- menu icons: keyed `contextMenu.icon` slots, host glyph style ---- */
 const ICON_KEYS = {
   moveToTrash: 'dsh-session-delete-trash.delete',
+  deleteAllSessions: 'dsh-session-delete-trash.deleteAllSessions',
 }
 const ICONS = {
   moveToTrash: [

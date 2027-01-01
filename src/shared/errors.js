@@ -11,6 +11,7 @@
 const HTTP_STATUS = Object.freeze({
   'bad-request': 400,
   'not-found': 404,
+  'workspace-not-found': 404,
   'project-folder-missing': 404,
   'session-owned': 409,
   'live': 409,
@@ -22,6 +23,7 @@ const HTTP_STATUS = Object.freeze({
   'not-materialized': 422,
   'activity-unavailable': 503,
   'workspace-unavailable': 503,
+  'delete-unsupported': 501,
   'io': 500,
   'internal': 500,
 })
@@ -30,6 +32,7 @@ const HTTP_STATUS = Object.freeze({
 const MESSAGES = Object.freeze({
   'bad-request': 'The request is malformed.',
   'not-found': 'The session was not found.',
+  'workspace-not-found': 'The workspace was not found.',
   'project-folder-missing': 'The original project folder no longer exists on disk.',
   'session-owned': 'The session already belongs to another workspace.',
   'live': 'The session is still running; stop it before deleting.',
@@ -41,6 +44,7 @@ const MESSAGES = Object.freeze({
   'not-materialized': 'The session has no durable log yet; nothing was deleted.',
   'activity-unavailable': 'The host activity gate is unavailable, so deletion is refused.',
   'workspace-unavailable': 'The host workspace service could not create or update the project workspace.',
+  'delete-unsupported': 'This Harness host cannot permanently delete sessions.',
   'io': 'A filesystem operation failed.',
   'internal': 'An internal error occurred.',
 })

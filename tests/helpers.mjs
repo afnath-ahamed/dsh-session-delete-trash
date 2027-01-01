@@ -105,7 +105,7 @@ export async function addSession({
 const workspaceDirectories = new WeakMap()
 
 /** A fake DSH 0.4 workspace entity that records detach/attach calls. */
-export function makeWorkspace(id, sessionIds, path = 'C:\\proj\\app') {
+export function makeWorkspace(id, sessionIds, path = 'C:\\proj\\app', headers = []) {
   const calls = []
   const entity = {
     id,
@@ -122,7 +122,7 @@ export function makeWorkspace(id, sessionIds, path = 'C:\\proj\\app') {
       if (!this.sessionIds.includes(sessionId)) this.sessionIds.unshift(sessionId)
       calls.push(['attach', sessionId])
     },
-    getSessionHeaders() { return [] },
+    getSessionHeaders() { return headers },
   }
   workspaceDirectories.set(entity, path)
   return entity
@@ -160,6 +160,26 @@ export function makeCtx({ snapshots = [], lives = [], activity = new Map(), work
   const registry = {
     list: () => workspaces,
     get: id => workspaces.find(workspace => workspace.id === id),
+    async deleteSession(sessionId) {
+      calls.push(['delete-session', sessionId])
+      const removed = new Set([sessionId])
+      const headers = workspaces.flatMap(workspace => workspace.getSessionHeaders())
+      let added = true
+      while (added) {
+        added = false
+        for (const header of headers) {
+          if (removed.has(header.id)) continue
+          if ((header.origin === 'subagent' || header.origin === 'side') && removed.has(header.parentSession)) {
+            removed.add(header.id)
+            added = true
+          }
+        }
+      }
+      for (const workspace of workspaces) {
+        workspace.sessionIds.splice(0, workspace.sessionIds.length, ...workspace.sessionIds.filter(id => !removed.has(id)))
+      }
+      return [sessionId, ...[...removed].filter(id => id !== sessionId)]
+    },
     // DSH's registry returns the workspace already registered at the same
     // directory, otherwise registers a new one there.
     async create(path, title) {
