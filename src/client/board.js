@@ -185,7 +185,7 @@ export function createBoard({ t }) {
       const row = board.ranking[index]
       const entry = rankingNodes[index]
       entry.fill.style.width = `${longest > 0 ? Math.max(2, (row.bytes / longest) * 100) : 0}%`
-      entry.fill.style.background = projectColor(index)
+      entry.fill.style.backgroundColor = projectColor(index)
       entry.track.title = `${row.name} — ${formatBytes(row.bytes)} (${row.share}%)`
       entry.track.setAttribute('aria-label', t('boardRankLabel', row.name, formatBytes(row.bytes), row.share, row.sessions))
       setText(entry.name, row.name)
