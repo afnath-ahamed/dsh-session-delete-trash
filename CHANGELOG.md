@@ -7,6 +7,11 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ## Unreleased
 
+## 0.6.1 — 2027-01-02
+
+- **Fix recent idle chats failing during Delete all sessions.** `deleteWorkspaceSessions()` now evicts idle live handles (`evictSession()`, only after confirming `activity.length === 0`), retries transient Windows lock errors (`EBUSY`/`EPERM`/`EACCES`) up to 3×, and reopens the handle if deletion still fails.
+- **Surface failure reasons.** Records `failures: [{ sessionId, code, message }]` in `audit.jsonl` (keeping `failed: count`) and appends the first failure reason in the dialog error line when partial failures occur.
+
 ## 0.6.0 — 2027-01-01
 
 - **Delete all sessions in a workspace.** The workspace context menu now places a red **Delete all sessions** action above **Delete workspace** (disabled when the workspace is empty). It opens a confirmation dialog, then permanently deletes the workspace’s sessions, including archived sessions and subagent/side-conversation descendants, while leaving the workspace registration, settings/environment, and project files untouched. Uses `workspaceRegistry.deleteSession` through the authenticated route envelope with bilingual English/Chinese copy, parallelized `sessionActivity()` checks, parent-cycle root promotion, fresh post-delete `remaining` counts, partial-failure reporting, audit logging, and unit/integration tests.
