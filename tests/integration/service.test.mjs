@@ -1160,3 +1160,27 @@ test('reattachWorkspace reuses an existing workspace with the same path instead 
   assert.equal(res.workspace.id, 'ws-new-id')
   assert.deepEqual(existing.sessionIds, ['session-reuse-ws'])
 })
+
+test('restoreEntries auto-attaches to a recreated workspace with the same path instead of reporting missing', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const projectDir = join(home, 'recreated-project')
+  await mkdir(projectDir, { recursive: true })
+  const first = await addSession({ home, id: 'session-auto-1', cwd: projectDir })
+  const second = await addSession({ home, id: 'session-auto-2', cwd: projectDir })
+  const oldWs = makeWorkspace('ws-deleted-old', ['session-auto-1', 'session-auto-2'], projectDir)
+  const workspaces = [oldWs]
+  const { ctx } = makeCtx({ snapshots: [first, second], workspaces })
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const trashed = await service.trashSession({ sessionId: 'session-auto-2' })
+  // Simulate deleting the old workspace and recreating a new one at the same path.
+  const newWs = makeWorkspace('ws-recreated-new', [], projectDir)
+  workspaces.splice(0, workspaces.length, newWs)
+
+  const outcome = await service.restoreEntries({ entryIds: [trashed.entries[0].entryId] })
+  assert.equal(outcome.restored[0].workspace.status, 'attached')
+  assert.equal(outcome.restored[0].workspace.workspaceId, 'ws-recreated-new')
+  assert.deepEqual(newWs.sessionIds, ['session-auto-2'])
+})
