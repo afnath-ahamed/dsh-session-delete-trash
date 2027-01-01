@@ -1095,4 +1095,37 @@ test('deleteWorkspaceSessions refuses to delete an active session reported by th
   assert.equal(outcome.failed.length, 1)
   assert.equal(outcome.failed[0].sessionId, 'session-live-ws')
   assert.equal(outcome.failed[0].code, 'live')
+  const audit = await auditRecords(home)
+  assert.equal(audit.at(-1).failed, 1)
+  assert.equal(audit.at(-1).failures[0].code, 'live')
+})
+
+test('deleteWorkspaceSessions evicts an idle live handle and retries transient Windows locks', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const recent = await addSession({ home, id: 'session-recent-idle' })
+  const live = { id: 'session-recent-idle', header: recent.header }
+  const workspace = makeWorkspace('ws-recent', ['session-recent-idle'], 'C:\\proj\\rec', [
+    { id: 'session-recent-idle' },
+  ])
+  const { ctx, liveMap, writers } = makeCtx({ snapshots: [recent], lives: [live], workspaces: [workspace] })
+  const writer = { closed: false, async close() { this.closed = true } }
+  writers.set('session-recent-idle', writer)
+  let attempts = 0
+  ctx.workspaceRegistry.deleteSession = async (sessionId) => {
+    attempts += 1
+    if (attempts === 1) throw Object.assign(new Error('busy'), { code: 'EBUSY' })
+    workspace.sessionIds = []
+    return [sessionId]
+  }
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const outcome = await service.deleteWorkspaceSessions({ workspaceId: 'ws-recent' })
+  assert.equal(liveMap.has('session-recent-idle'), false)
+  assert.equal(writer.closed, true)
+  assert.equal(attempts, 2)
+  assert.equal(outcome.deleted, 1)
+  assert.equal(outcome.remaining, 0)
+  assert.equal(outcome.failed.length, 0)
 })
