@@ -1095,19 +1095,28 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
 
       const deleted = []
       const failed = []
-      for (const rootId of workspaceDeletionRoots(workspace)) {
+      const roots = workspaceDeletionRoots(workspace)
+      const activityChecks = typeof ctx.waterfall === 'function'
+        ? await Promise.all(roots.map(async (rootId) => {
+          try {
+            return { rootId, activity: await sessionActivity(ctx, rootId), error: null }
+          } catch (error) {
+            return { rootId, activity: null, error }
+          }
+        }))
+        : roots.map(rootId => ({ rootId, activity: [], error: null }))
+
+      for (const { rootId, activity, error } of activityChecks) {
         try {
-          if (typeof ctx.waterfall === 'function') {
-            const activity = await sessionActivity(ctx, rootId)
-            if (activity.length > 0) {
-              throw failure('live', 'the session still has running work', { sessionId: rootId })
-            }
+          if (error !== null) throw error
+          if (activity.length > 0) {
+            throw failure('live', 'the session still has running work', { sessionId: rootId })
           }
           const removed = await registry.deleteSession(rootId)
           if (Array.isArray(removed)) deleted.push(...removed)
           else deleted.push(rootId)
-        } catch (error) {
-          const publicError = toPublicError(error)
+        } catch (err) {
+          const publicError = toPublicError(err)
           failed.push({ sessionId: rootId, code: publicError.code, message: publicError.message })
         }
       }
