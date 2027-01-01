@@ -4,6 +4,7 @@ import {
   buildTrashBoard, buildTrashGroups, largestRemainder, projectColor, sameBoard,
   BOARD_PALETTE_LIMIT, AGE_TICK_MS,
 } from '../../src/client/model.js'
+import { formatBytes } from '../../src/client/format.js'
 
 const DAY = 86400000
 
@@ -28,12 +29,6 @@ test('board totals, ranking and allocation come from the same groups as the list
   // Bytes per project: 25.8+1 KB, 23.2 KB, 23.1 KB. Ranking is biggest first.
   expect(board.ranking.map(row => row.name)).toEqual(['default-workspace', 'NeuroCore', 'New folder'])
   expect(board.ranking.reduce((sum, row) => sum + row.share, 0)).toBe(100)
-  // Age buckets partition the bytes and the sessions.
-  expect(board.buckets.reduce((sum, bucket) => sum + bucket.bytes, 0)).toBe(board.totalBytes)
-  expect(board.buckets.reduce((sum, bucket) => sum + bucket.sessions, 0)).toBe(board.sessions)
-  expect(board.buckets[0].sessions).toBe(2)
-  expect(board.buckets[1].sessions).toBe(1)
-  expect(board.buckets[2].sessions).toBe(1)
 })
 
 test('largest-remainder shares are integers that always sum to 100', () => {
@@ -83,7 +78,6 @@ test('an empty listing yields a zeroed board rather than NaN or Infinity', () =>
   expect(board.averageBytes).toBe(0)
   expect(board.oldest).toBe(0)
   expect(board.ranking).toEqual([])
-  expect(board.buckets.every(bucket => bucket.share === 0)).toBe(true)
 })
 
 test('a board is a function of the minute: same minute is the same board, next minute is not', () => {
@@ -110,19 +104,8 @@ test('oldestDays moves at the 24-hour boundary the age tile shows', () => {
   expect(buildTrashBoard([], now, t).oldestDays).toBe(0)
 })
 
-test('age buckets move when time crosses the 7-day and 30-day edges, with the listing unchanged', () => {
-  const now = 1_800_000_000_000
-  const t = key => key
-  const DAY = 86400000
-  const one = (deletedAt) => buildTrashGroups(
-    [{ entryId: 'e1', sessionId: 's1', title: 'A', deletedAt, sizeBytes: 1024, projectKey: 'p1', projectName: 'Alpha' }],
-    'Unknown',
-  )
-  const bucketOf = board => board.buckets.find(bucket => bucket.bytes > 0).key
-  // 6 d 23 h 59 m: still in the week bucket; 7 d 01 m later it is a month old.
-  expect(bucketOf(buildTrashBoard(one(now - 7 * DAY + 60000), now, t))).toBe('week')
-  expect(bucketOf(buildTrashBoard(one(now - 7 * DAY + 60000), now + 2 * 60000, t))).toBe('month')
-  // 29 d 23 h 59 m: still in the month bucket; 30 d 01 m later it is older.
-  expect(bucketOf(buildTrashBoard(one(now - 30 * DAY + 60000), now, t))).toBe('month')
-  expect(bucketOf(buildTrashBoard(one(now - 30 * DAY + 60000), now + 2 * 60000, t))).toBe('older')
+test('formatBytes rounds sub-kilobyte averages to whole bytes', () => {
+  expect(formatBytes(1321 / 3)).toBe('440 B')
+  expect(formatBytes(1326 / 3)).toBe('442 B')
+  expect(formatBytes(0)).toBe('0 B')
 })

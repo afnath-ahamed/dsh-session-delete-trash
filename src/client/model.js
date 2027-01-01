@@ -132,19 +132,10 @@ function largestRemainder(values) {
   return out
 }
 
-// Age buckets of the allocation strip. The first two mirror the filter chips
-// (Today / Last 7 days) so the strip and the chips talk about the same thing;
-// the remainder is everything older, which is what "Older than 30 days" means.
-const BOARD_AGE_BUCKETS = [
-  { key: 'week', label: 'boardAgeWeek' },
-  { key: 'month', label: 'boardAgeMonth' },
-  { key: 'older', label: 'boardAgeOlder' },
-]
 const DAY_MS = 86400000
 // Every visible age label moves at most once a minute (minutes are the finest
-// unit shown) and the bucket edges sit on exact 7- and 30-day boundaries. A
-// board is therefore a function of (listing, minute): the minute is part of
-// its identity, so a quiet page still repaints when the clock crosses one.
+// unit shown). A board is therefore a function of (listing, minute): the minute
+// is part of its identity, so a quiet page still repaints when the clock crosses one.
 const AGE_TICK_MS = 60000
 
 function relativeAge(deletedAt, now, t) {
@@ -163,15 +154,10 @@ function buildTrashBoard(groups, now, t, prebuiltSections) {
   const totalBytes = groups.reduce((sum, group) => sum + (Number(group.totalBytes) || 0), 0)
   let oldest = Infinity
   let newest = 0
-  const buckets = BOARD_AGE_BUCKETS.map(bucket => ({ ...bucket, bytes: 0, sessions: 0 }))
   for (const group of groups) {
     const deletedAt = Number(group.root.deletedAt) || 0
     oldest = Math.min(oldest, deletedAt)
     newest = Math.max(newest, deletedAt)
-    const age = Math.max(0, now - deletedAt)
-    const bucket = age < 7 * DAY_MS ? buckets[0] : age < 30 * DAY_MS ? buckets[1] : buckets[2]
-    bucket.bytes += Number(group.totalBytes) || 0
-    bucket.sessions += group.totalSessions
   }
   // The ranking is a size chart, so it is ordered by bytes, biggest first. The
   // list below keeps its own sort; the board states one order and never mixes
@@ -208,13 +194,6 @@ function buildTrashBoard(groups, now, t, prebuiltSections) {
       sessions: section.totalSessions,
       subagents: section.groups.reduce((sum, group) => sum + group.children.length, 0),
     })),
-    buckets: buckets.map(bucket => ({
-      key: bucket.key,
-      label: bucket.label,
-      bytes: bucket.bytes,
-      sessions: bucket.sessions,
-      share: totalBytes > 0 ? Math.round(bucket.bytes / totalBytes * 1000) / 10 : 0,
-    })),
   }
 }
 
@@ -227,17 +206,12 @@ function sameBoard(previous, next) {
     'oldest', 'newest', 'oldestLabel', 'newestLabel', 'largestName', 'largestBytes', 'ageTick', 'oldestDays']) {
     if (previous[key] !== next[key]) return false
   }
-  if (previous.ranking.length !== next.ranking.length || previous.buckets.length !== next.buckets.length) return false
+  if (previous.ranking.length !== next.ranking.length) return false
   for (let index = 0; index < previous.ranking.length; index += 1) {
     const left = previous.ranking[index]
     const right = next.ranking[index]
     if (left.key !== right.key || left.name !== right.name || left.bytes !== right.bytes
       || left.share !== right.share || left.sessions !== right.sessions || left.subagents !== right.subagents) return false
-  }
-  for (let index = 0; index < previous.buckets.length; index += 1) {
-    const left = previous.buckets[index]
-    const right = next.buckets[index]
-    if (left.key !== right.key || left.bytes !== right.bytes || left.sessions !== right.sessions || left.share !== right.share) return false
   }
   return true
 }

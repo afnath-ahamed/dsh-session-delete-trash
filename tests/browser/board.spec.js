@@ -157,7 +157,7 @@ test('donut slices cover one circle and the centre states the total', async ({ p
 test('the board never overflows and keeps its split layout at panel width', async ({ page }) => {
   await boot(page)
   const box = await page.locator('.sesdel-trash-board').boundingBox()
-  // One KPI row, a two-column chart row and a strip row with its legend chips.
+  // One KPI row and a two-column chart row.
   // The 226 px block it replaces carried a fraction of this data; the ceiling
   // only guards against an accidental wrap or a lost column.
   expect(box.height).toBeLessThanOrEqual(340)
@@ -229,7 +229,6 @@ test('the age tile advances on its own when a minute passes, with no listing cha
       await new Promise(resolve => setTimeout(resolve, 120))
       return {
         sub: document.querySelectorAll('.sesdel-board-kpi-sub')[3].textContent,
-        chips: [...document.querySelectorAll('.sesdel-board-strip-chip')].map(node => node.textContent),
         marker: document.querySelector('.sesdel-board-kpi-value').dataset.marker,
       }
     } finally {
