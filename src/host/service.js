@@ -1107,15 +1107,35 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
         : roots.map(rootId => ({ rootId, activity: [], error: null }))
 
       for (const { rootId, activity, error } of activityChecks) {
+        let evicted = false
         try {
           if (error !== null) throw error
           if (activity.length > 0) {
             throw failure('live', 'the session still has running work', { sessionId: rootId })
           }
-          const removed = await registry.deleteSession(rootId)
+          // Recent idle chats can hold an open write handle / live entry on Windows.
+          // Release it just like trashSession() does before calling deleteSession().
+          const eviction = await evictSession(ctx, rootId)
+          evicted = eviction === 'evicted'
+          let removed
+          let lastError
+          for (let attempt = 0; attempt < 3; attempt += 1) {
+            try {
+              removed = await registry.deleteSession(rootId)
+              lastError = undefined
+              break
+            } catch (deleteErr) {
+              lastError = deleteErr
+              const code = deleteErr !== null && typeof deleteErr === 'object' ? deleteErr.code : undefined
+              if (code !== 'EBUSY' && code !== 'EPERM' && code !== 'EACCES') break
+              await sleep(80 * (attempt + 1))
+            }
+          }
+          if (lastError !== undefined) throw lastError
           if (Array.isArray(removed)) deleted.push(...removed)
           else deleted.push(rootId)
         } catch (err) {
+          if (evicted) await reopenWriteHandle(ctx, rootId).catch(() => {})
           const publicError = toPublicError(err)
           failed.push({ sessionId: rootId, code: publicError.code, message: publicError.message })
         }
@@ -1134,6 +1154,7 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
         workspaceId,
         sessions: deletedSessionIds,
         failed: failed.length,
+        ...(failed.length > 0 ? { failures: failed } : {}),
         actor: 'user',
       })
       return { workspaceId, operationId, deleted: deletedSessionIds.length, remaining, deletedSessionIds, failed }

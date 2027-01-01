@@ -118,7 +118,7 @@ test('workspace menu action confirms before permanently deleting all workspace s
     assert.equal(byClass(body, 'sesdel-trash-body')[0].textContent, 'Permanently deleted 1 session.')
     assert.equal(
       byClass(body, 'sesdel-trash-error')[0].textContent,
-      'Some sessions could not be deleted. 2 sessions remain in the workspace; try again.',
+      'Some sessions could not be deleted. 2 sessions remain in the workspace; try again. (locked)',
     )
     click(buttons(body).find(button => button.textContent === 'Close'))
 

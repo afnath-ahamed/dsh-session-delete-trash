@@ -11,10 +11,19 @@ export function createWorkspaceDeleteDialog({ t, openConfirm, callApiWithRetry }
       onSuccess: (res, modal) => {
         const deleted = typeof res?.deleted === 'number' ? res.deleted : 0
         const remaining = typeof res?.remaining === 'number' ? res.remaining : 0
-        const failed = Array.isArray(res?.failed) ? res.failed.length : 0
-        const unresolved = remaining > 0 ? remaining : failed
+        const failureList = Array.isArray(res?.failed) ? res.failed : []
+        const unresolved = remaining > 0 ? remaining : failureList.length
+        let errorText = ''
+        if (unresolved > 0) {
+          errorText = t('workspaceDeletePartial', unresolved)
+          const first = failureList.find(item => item !== null && typeof item === 'object')
+          const detail = typeof first?.message === 'string' && first.message !== ''
+            ? first.message
+            : (typeof first?.code === 'string' ? first.code : '')
+          if (detail !== '') errorText += ` (${detail})`
+        }
         modal.setBody(t('workspaceDeleteDone', deleted))
-        modal.setError(unresolved > 0 ? t('workspaceDeletePartial', unresolved) : '')
+        modal.setError(errorText)
         modal.setButtons([{ label: t('close'), primary: true, focus: true, onClick: () => modal.close() }])
       },
     })
