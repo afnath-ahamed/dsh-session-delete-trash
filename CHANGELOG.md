@@ -7,6 +7,11 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ## Unreleased
 
+## 0.5.7 — 2027-01-01
+
+- **Custom 3D sort dropdown.** Replaced the native Windows/Chromium `<select>` popup with a theme-adaptive `role="listbox"` popover menu featuring rounded corners, crisp bevel borders, top specular rim, soft elevation shadow, hover states, active blue checkmark, rotating chevron, click-outside close, and full keyboard navigation (`ArrowUp`/`ArrowDown`/`Enter`/`Space`/`Escape`).
+- **Sculptural 3D depth for the analytics donut and ranking bars.** Added layered drop shadows, raised bevel rim, and recessed inner saucer behind the donut total, plus cylindrical glossy shading inside deeper recessed grooves for the project ranking bars while keeping all original project colors.
+
 ## 0.5.6 — 2027-01-01
 
 - **Progressive connected subagent tree connector.** Replaced disconnected floating `↳` arrows with a continuous vertical trunk line joined to the parent divider, horizontal `├` / `└` branches, and centered junction dots. A smooth, GPU-composited pure-CSS animation (`3.6s` loop) fills downward connecting each subagent one by one, holds with every node lit, fades smoothly, and repeats (respects `prefers-reduced-motion: reduce`).
