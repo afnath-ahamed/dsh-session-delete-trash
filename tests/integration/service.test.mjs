@@ -922,7 +922,7 @@ test('deleteWorkspaceSessions deletes workspace members only and keeps the works
   )
   workspace.title = 'Target Workspace'
   const other = makeWorkspace('ws-other', ['session-other'], join(home, 'other-project'), [{ id: 'session-other' }])
-  const { ctx, calls } = makeCtx({
+  const { ctx, calls, events } = makeCtx({
     snapshots: [root, child, side, fork, otherSession],
     workspaces: [workspace, other],
   })
@@ -954,6 +954,10 @@ test('deleteWorkspaceSessions deletes workspace members only and keeps the works
   assert.equal(workspace.title, 'Target Workspace')
   assert.equal(workspaceDirectory(ctx, workspace), projectDir)
   assert.deepEqual(workspace.sessionIds, [])
+  assert.deepEqual(
+    events.filter(event => event[0] === 'api-session/removed').map(event => event[1]).sort(),
+    ['session-ws-child', 'session-ws-fork', 'session-ws-root', 'session-ws-side'],
+  )
   assert.deepEqual(other.sessionIds, ['session-other'])
   assert.equal(await pathExists(join(projectDir, 'keep.txt')), true)
   assert.equal(await pathExists(root.logPath), true, 'the plugin must not remove files itself')

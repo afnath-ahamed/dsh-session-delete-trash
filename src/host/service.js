@@ -1142,6 +1142,7 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
       }
 
       const deletedSessionIds = [...new Set(deleted)]
+      for (const sessionId of deletedSessionIds) emitRemoved(ctx, sessionId)
       const latestWorkspace = registry.get(workspaceId)
       const remaining = Array.isArray(latestWorkspace?.sessionIds)
         ? latestWorkspace.sessionIds.length
