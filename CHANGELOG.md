@@ -7,6 +7,10 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ## Unreleased
 
+## 0.5.8 — 2027-01-01
+
+- **Fix donut circle geometry.** Switched `.sesdel-board-donut`, `::after`, and `.sesdel-board-donut-centre` from `border-radius: 999px` to `border-radius: 50%; corner-shape: round;` with `aspect-ratio: 1/1` so themes applying squircle corners cannot distort the 3D donut into a rounded square.
+
 ## 0.5.7 — 2027-01-01
 
 - **Custom 3D sort dropdown.** Replaced the native Windows/Chromium `<select>` popup with a theme-adaptive `role="listbox"` popover menu featuring rounded corners, crisp bevel borders, top specular rim, soft elevation shadow, hover states, active blue checkmark, rotating chevron, click-outside close, and full keyboard navigation (`ArrowUp`/`ArrowDown`/`Enter`/`Space`/`Escape`).
