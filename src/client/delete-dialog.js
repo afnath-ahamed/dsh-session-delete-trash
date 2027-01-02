@@ -123,11 +123,17 @@ export function createDeleteDialog({ t, openModal, callApi, messageFor, callApiW
       const confirm = async () => {
         if (busy) return
         busy = true
+        modal.setBusy(true)
         modal.setButtons([{ label: t('working'), disabled: true }])
         modal.setError('')
         const operationId = newOperationId()
-        const res = await callApiWithRetry('delete', { sessionId: target.sessionId, operationId, title })
-        busy = false
+        let res
+        try {
+          res = await callApiWithRetry('delete', { sessionId: target.sessionId, operationId, title })
+        } finally {
+          busy = false
+          modal.setBusy(false)
+        }
         if (!res.ok) {
           modal.setError(messageFor(res))
           modal.setButtons([
@@ -140,24 +146,32 @@ export function createDeleteDialog({ t, openModal, callApi, messageFor, callApiW
         state.trashCache = null
         modal.setBody(t('delDone', title, formatBytes(res.totalBytes)))
         modal.setError('')
+        let undoBusy = false
+        const runUndo = async () => {
+          if (undoBusy) return
+          undoBusy = true
+          modal.setBusy(true)
+          modal.setButtons([{ label: t('working'), disabled: true }])
+          modal.setError('')
+          let undone
+          try {
+            undone = await callApiWithRetry('undo', { operationId: res.operationId })
+          } finally {
+            undoBusy = false
+            modal.setBusy(false)
+          }
+          if (!undone.ok) {
+            modal.setError(messageFor(undone))
+            modal.setButtons([{ label: t('close'), onClick: () => modal.close(), focus: true }])
+            return
+          }
+          state.trashCache = null
+          modal.setBody(t('undoDone', title))
+          modal.setButtons([{ label: t('close'), primary: true, onClick: () => modal.close(), focus: true }])
+        }
         modal.setButtons([
           { label: t('close'), onClick: () => modal.close() },
-          {
-            label: t('undo'), primary: true,
-            onClick: async () => {
-              modal.setButtons([{ label: t('working'), disabled: true }])
-              modal.setError('')
-              const undone = await callApiWithRetry('undo', { operationId: res.operationId })
-              if (!undone.ok) {
-                modal.setError(messageFor(undone))
-                modal.setButtons([{ label: t('close'), onClick: () => modal.close(), focus: true }])
-                return
-              }
-              state.trashCache = null
-              modal.setBody(t('undoDone', title))
-              modal.setButtons([{ label: t('close'), primary: true, onClick: () => modal.close(), focus: true }])
-            },
-          },
+          { label: t('undo'), primary: true, onClick: runUndo },
         ])
       }
 
