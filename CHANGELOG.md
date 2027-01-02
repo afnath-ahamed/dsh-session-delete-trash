@@ -7,6 +7,15 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ## Unreleased
 
+## 0.6.5 — 2027-01-02
+
+- **Isolate independently trashed ordinary forks.** Persisted the real session header `origin` as `sessionOrigin` (keeping `entry.origin` for `'user'` / `'recovered'`), exposed `sessionOrigin` and `operationId` from `listTrash()`, and updated both `expandTrashFamilies()` and `buildTrashGroups()` so forks are never grouped or purged with their parent while `subagent` and `side` children stay linked.
+- **Fix crash-mid-restore durability.** `init()` now runs `replay()` before `trash.reconcile()` so a rolled-back restore returns its directory to Trash before the manifest is pruned, and `restoreEntriesLocked()` flushes the journal immediately after moving the directory back.
+- **Enforce offline `workspace-counts` cooldown on wake events.** Removed `{ force: true }` from `onCountsWake` so `focus` and `visibilitychange` respect the `2000ms` TTL when offline.
+- **Fix reduced-motion cascade order.** Moved `@media (prefers-reduced-motion:reduce)` below `.sesdel-trash-spinner` and `.sesdel-trash-skel-row` so `animation:none` wins with equal specificity.
+- **Fix `Delete permanently` light-theme contrast.** Switched `.sesdel-trash-btn-quiet-danger` rest and hover colors to `color-mix()` against `--dsw-alias-label-primary` so both states exceed WCAG AA `4.5:1` in light and dark themes.
+- **Minor edge fixes & tests.** Reported the real matched `workspace.id` on failed path-matched auto-attach, refreshed rolling `7d`/`30d` filters hourly, and added 6 targeted regression tests (`107/107` Node + `12/12` Vitest).
+
 ## 0.6.4 — 2027-01-02
 
 - **Include `side` children in family count and move.** `lineageOf()` now follows both `origin === 'subagent'` and `origin === 'side'` descendants (keeping ordinary forks behind), aligning estimate/move with bulk workspace deletion.

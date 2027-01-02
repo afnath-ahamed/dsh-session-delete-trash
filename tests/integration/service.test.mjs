@@ -1184,3 +1184,91 @@ test('restoreEntries auto-attaches to a recreated workspace with the same path i
   assert.equal(outcome.restored[0].workspace.workspaceId, 'ws-recreated-new')
   assert.deepEqual(newWs.sessionIds, ['session-auto-2'])
 })
+
+test('estimate and trashSession include side children while keeping ordinary forks out', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const root = await addSession({ home, id: 'session-side-root' })
+  const side = await addSession({ home, id: 'session-side-child', origin: 'side', parentSession: 'session-side-root' })
+  const fork = await addSession({ home, id: 'session-side-fork', origin: 'fork', parentSession: 'session-side-root' })
+  const ws = makeWorkspace('ws-side', ['session-side-root', 'session-side-child', 'session-side-fork'])
+  const { ctx } = makeCtx({ snapshots: [root, side, fork], workspaces: [ws] })
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const est = await service.estimate({ sessionId: 'session-side-root' })
+  assert.equal(est.ok, true)
+  assert.equal(est.targetCount, 2)
+  assert.deepEqual(est.descendants, ['session-side-child'])
+
+  // Trash fork independently first, then trash & purge root: fork must stay intact.
+  const trashedFork = await service.trashSession({ sessionId: 'session-side-fork' })
+  const trashedRoot = await service.trashSession({ sessionId: 'session-side-root' })
+  assert.equal(trashedRoot.entries.length, 2)
+  const purged = await service.purgeEntries({ entryIds: [trashedRoot.entries[0].entryId] })
+  assert.equal(purged.purged, 2)
+  assert.equal(await pathExists(join(trashEntriesRoot(home), trashedFork.entries[0].entryId)), true)
+  const remaining = await service.listTrash()
+  assert.deepEqual(remaining.map(r => r.sessionId), ['session-side-fork'])
+})
+
+test('restore rollback detaches already-attached workspace and audits failure', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const parent = await addSession({ home, id: 'session-rb-parent' })
+  const child = await addSession({ home, id: 'session-rb-child', origin: 'subagent', parentSession: 'session-rb-parent' })
+  const ws = makeWorkspace('ws-rb', ['session-rb-parent', 'session-rb-child'])
+  const { ctx } = makeCtx({ snapshots: [parent, child], workspaces: [ws] })
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const trashed = await service.trashSession({ sessionId: 'session-rb-parent' })
+  // Create a conflict on the child target so restore fails after attaching parent.
+  await mkdir(child.dir, { recursive: true })
+  await expectRejectCode(service.restoreEntries({ entryIds: [trashed.entries[0].entryId] }), 'path-refused')
+  assert.deepEqual(ws.sessionIds, [], 'rollback must detach parent from workspace')
+  assert.equal(await pathExists(join(trashEntriesRoot(home), trashed.entries[0].entryId)), true)
+  const last = (await auditRecords(home)).at(-1)
+  assert.equal(last.action, 'restore')
+  assert.equal(last.ok, false)
+  assert.equal(last.code, 'path-refused')
+})
+
+test('crash mid-restore replays before reconcile and keeps the entry restorable', async (t) => {
+  const home = await makeHome()
+  t.after(() => cleanup(home))
+  const session = await addSession({ home, id: 'session-crash-restore' })
+  const ws = makeWorkspace('ws-crash', ['session-crash-restore'])
+  const { ctx } = makeCtx({ snapshots: [session], workspaces: [ws] })
+  const service = makeService(ctx, home)
+  await service.init()
+
+  const trashed = await service.trashSession({ sessionId: 'session-crash-restore' })
+  const entry = trashed.entries[0]
+  const entryDir = join(trashEntriesRoot(home), entry.entryId)
+  // Simulate crash right after moving directory back to original path and attaching.
+  await mkdir(join(session.dir, '..'), { recursive: true })
+  await rename(entryDir, session.dir)
+  await ws.attachSession('session-crash-restore')
+  const journal = createJournalStore({ dir: journalDir(home), logger: silent })
+  const op = await journal.begin({
+    operationId: 'op_crash_restore_1',
+    kind: 'restore',
+    phase: 'executing',
+    targets: [{ sessionId: 'session-crash-restore', entryId: entry.entryId, workspaceId: 'ws-crash' }],
+  })
+  op.steps.push(
+    { key: 'restore-directory', target: 'session-crash-restore', state: 'done', undo: { type: 'move-to-trash', from: session.dir, to: entryDir } },
+    { key: 'attach-workspace', target: 'session-crash-restore', state: 'done', undo: { type: 'detach-workspace', workspaceId: 'ws-crash' } },
+  )
+  await journal.update(op)
+
+  const restarted = makeService(ctx, home)
+  await restarted.init()
+  assert.deepEqual(ws.sessionIds, [], 'replay must detach workspace')
+  assert.equal(await pathExists(entryDir), true, 'replay must return directory to trash')
+  const rows = await restarted.listTrash()
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0].entryId, entry.entryId)
+  assert.equal(rows[0].unreadable, false, 'manifest row must not be dropped before replay')
+})

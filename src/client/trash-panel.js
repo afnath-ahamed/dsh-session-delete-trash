@@ -56,9 +56,13 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
     clearBody()
     const viewState = { query: '', filter: 'all', sort: 'newest' }
     let lastDayKey = ''
+    let lastHourKey = ''
     function dayKeyOf(now) {
       const date = new Date(now)
       return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
+    }
+    function hourKeyOf(now) {
+      return `${dayKeyOf(now)}-${new Date(now).getHours()}`
     }
     let entries = []
     // Grouping is the expensive part of a render and depends only on the
@@ -479,6 +483,7 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
       const today = new Date(now)
       today.setHours(0, 0, 0, 0)
       lastDayKey = dayKeyOf(now)
+      lastHourKey = hourKeyOf(now)
       if (query !== '' && searchIndex === null) {
         searchIndex = new Map(groups.map(group => [group, trashSearchFields(group)]))
       }
@@ -566,8 +571,8 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
         if (groupsCache === null) return
         const now = Date.now()
         board.update(buildTrashBoard(groupsCache, now, t, defaultSectionsCache))
-        const isTimeFilter = viewState.filter === 'today' || viewState.filter === '7d' || viewState.filter === '30d'
-        if (isTimeFilter && dayKeyOf(now) !== lastDayKey) apply()
+        if (viewState.filter === 'today' && dayKeyOf(now) !== lastDayKey) apply()
+        else if ((viewState.filter === '7d' || viewState.filter === '30d') && hourKeyOf(now) !== lastHourKey) apply()
       },
       destroy() {
         clearTimeout(searchTimer)

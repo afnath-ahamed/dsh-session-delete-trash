@@ -60,3 +60,15 @@ test('expansion does not mutate the manifest entries', () => {
   expandTrashFamilies(family, [child])
   assert.equal(JSON.stringify(family), before)
 })
+
+test('independently trashed ordinary forks stay isolated while subagent/side children link', () => {
+  const parent = { entryId: 'tr_p', sessionId: 's-parent', parentSessionId: null, sessionOrigin: 'user', operationId: 'op_1' }
+  const fork = { entryId: 'tr_f', sessionId: 's-fork', parentSessionId: 's-parent', sessionOrigin: 'fork', operationId: 'op_2' }
+  const side = { entryId: 'tr_s', sessionId: 's-side', parentSessionId: 's-parent', sessionOrigin: 'side', operationId: 'op_3' }
+  const legacyFork = { entryId: 'tr_lf', sessionId: 's-legacy-fork', parentSessionId: 's-parent', operationId: 'op_4' }
+  const legacyChild = { entryId: 'tr_lc', sessionId: 's-legacy-child', parentSessionId: 's-parent', operationId: 'op_1' }
+  const entries = [parent, fork, side, legacyFork, legacyChild]
+  assert.deepEqual(ids(expandTrashFamilies(entries, [parent])), ['s-parent', 's-side', 's-legacy-child'])
+  assert.deepEqual(ids(expandTrashFamilies(entries, [fork])), ['s-fork'])
+  assert.deepEqual(ids(expandTrashFamilies(entries, [legacyFork])), ['s-legacy-fork'])
+})
