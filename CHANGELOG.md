@@ -7,6 +7,15 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ## Unreleased
 
+## 0.6.4 — 2027-01-02
+
+- **Include `side` children in family count and move.** `lineageOf()` now follows both `origin === 'subagent'` and `origin === 'side'` descendants (keeping ordinary forks behind), aligning estimate/move with bulk workspace deletion.
+- **Disable “Delete all sessions” on real empty workspaces.** Added lock-free host `workspaceSessionCounts()` and authenticated `POST /api/dsh-session-delete-trash/workspace-counts`, with a coalesced TTL-guarded client cache (`2000ms` cooldown on both success and failure) for hosts like DSH `0.4.0-rc.2` that do not expose `workspaceRegistry` or counts on the menu target.
+- **Add Retry on failed workspace attach.** `openRestoredNotice()` now offers **Try again** when `workspace.status === 'failed'`, calling the existing `reattach` route with localized completion copy (`reattachRetryDone`).
+- **Harden restore rollback, crash recovery, and audit logging.** `restoreEntriesLocked()` records and flushes a `detach-workspace` undo step after each `attachSession()`, logs `ok: false` with `workspaceIssues` for missing/failed attachments, and audits rolled-back restores and failed purges.
+- **Guard in-flight dialogs.** Escape and backdrop clicks are blocked while `openConfirm` or `reattach` is running, with `busy` / `setBusy` wrapped in `try / finally`.
+- **Accessibility, keyboard, and UI fixes.** Fixed light-theme contrast on `Delete permanently` and `Clear filters` (AA-safe semantic token fallbacks), fixed `.sesdel-trash-results[hidden]`, extended `prefers-reduced-motion: reduce` to spinner/skeleton animations, delegated sort listbox `keydown` handling to `sortWrap`, and refreshed active time-based filter chips across day boundaries.
+
 ## 0.6.3 — 2027-01-02
 
 - **Auto-attach restored sessions to recreated workspace by path.** `restoreEntriesLocked()` now calls `findWorkspaceByPath()` when the original workspace ID is missing so restoring additional sessions after recreating the project attaches automatically without re-prompting. Returns the matched `workspace.id` in `workspaceStatus` when attached.
