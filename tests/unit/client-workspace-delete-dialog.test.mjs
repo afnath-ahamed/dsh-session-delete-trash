@@ -62,8 +62,13 @@ test('workspace menu action confirms before permanently deleting all workspace s
   const menuRegistrations = []
   const requests = []
   let response = { ok: true, deleted: 2, remaining: 0, failed: [] }
+  const deleteRequests = () => requests.filter(r => r.url.endsWith('/delete-workspace-sessions'))
   globalThis.fetch = async (url, init) => {
-    requests.push({ url, method: init.method, body: JSON.parse(init.body) })
+    const body = JSON.parse(init.body)
+    requests.push({ url, method: init.method, body })
+    if (String(url).endsWith('/workspace-counts')) {
+      return { async json() { return { ok: true, counts: { 'ws-alpha': 2 } } } }
+    }
     return { async json() { return response } }
   }
   try {
@@ -85,7 +90,7 @@ test('workspace menu action confirms before permanently deleting all workspace s
     })[0]
 
     item.run()
-    assert.equal(requests.length, 0, 'opening the menu action must not delete anything')
+    assert.equal(deleteRequests().length, 0, 'opening the menu action must not delete anything')
     assert.equal(byClass(body, 'sesdel-trash-title')[0].textContent, 'Delete all sessions')
     assert.match(byClass(body, 'sesdel-trash-body')[0].textContent, /Permanently delete every session in “Project Alpha”\?/)
     assert.match(byClass(body, 'sesdel-trash-body')[0].textContent, /workspace, its settings, and your project files will be kept/)
@@ -95,10 +100,10 @@ test('workspace menu action confirms before permanently deleting all workspace s
 
     click(confirm)
     await new Promise(resolve => setTimeout(resolve, 20))
-    assert.equal(requests.length, 1)
-    assert.equal(requests[0].url, '/api/dsh-session-delete-trash/delete-workspace-sessions')
-    assert.equal(requests[0].method, 'POST')
-    assert.deepEqual(requests[0].body, { workspaceId: 'ws-alpha' })
+    assert.equal(deleteRequests().length, 1)
+    assert.equal(deleteRequests()[0].url, '/api/dsh-session-delete-trash/delete-workspace-sessions')
+    assert.equal(deleteRequests()[0].method, 'POST')
+    assert.deepEqual(deleteRequests()[0].body, { workspaceId: 'ws-alpha' })
     assert.equal(byClass(body, 'sesdel-trash-body')[0].textContent, 'Permanently deleted 2 sessions.')
     assert.equal(byClass(body, 'sesdel-trash-error')[0].textContent, '')
     const close = buttons(body).find(button => button.textContent === 'Close')
@@ -114,7 +119,7 @@ test('workspace menu action confirms before permanently deleting all workspace s
     item.run()
     click(buttons(body).find(button => button.textContent === 'Delete all sessions'))
     await new Promise(resolve => setTimeout(resolve, 20))
-    assert.equal(requests.length, 2)
+    assert.equal(deleteRequests().length, 2)
     assert.equal(byClass(body, 'sesdel-trash-body')[0].textContent, 'Permanently deleted 1 session.')
     assert.equal(
       byClass(body, 'sesdel-trash-error')[0].textContent,
@@ -123,9 +128,9 @@ test('workspace menu action confirms before permanently deleting all workspace s
     click(buttons(body).find(button => button.textContent === 'Close'))
 
     item.run()
-    assert.equal(requests.length, 2)
+    assert.equal(deleteRequests().length, 2)
     click(buttons(body).find(button => button.textContent === 'Cancel'))
-    assert.equal(requests.length, 2, 'Cancel must close the dialog without deleting')
+    assert.equal(deleteRequests().length, 2, 'Cancel must close the dialog without deleting')
   } finally {
     delete globalThis.window
     delete globalThis.document
@@ -145,9 +150,21 @@ test('workspace menu disables Delete all sessions when the workspace is empty', 
   let factory = null
   globalThis.window = { __ModuleLoader__: { load(descriptor) { factory = descriptor.factory } } }
   const menuRegistrations = []
-  let fetchCalls = 0
-  globalThis.fetch = async () => { fetchCalls += 1; return { async json() { return { ok: true } } } }
-  const registry = { get: id => (id === 'ws-reg-empty' ? { sessionIds: [] } : { sessionIds: ['s1'] }) }
+  let deleteCalls = 0
+  globalThis.fetch = async (url) => {
+    if (String(url).endsWith('/workspace-counts')) {
+      return { async json() { return { ok: true, counts: { 'ws-cached-empty': 0, 'ws-cached-full': 3 } } } }
+    }
+    deleteCalls += 1
+    return { async json() { return { ok: true } } }
+  }
+  const registry = {
+    get: id => {
+      if (id === 'ws-reg-empty') return { sessionIds: [] }
+      if (id === 'ws-reg-full') return { sessionIds: ['s1'] }
+      return undefined
+    },
+  }
   try {
     await import('../../client.js?t=empty')
     const client = factory(name => {
@@ -178,10 +195,13 @@ test('workspace menu disables Delete all sessions when the workspace is empty', 
       assert.equal(item.disabled, true, `expected disabled for ${target.workspaceId}`)
       item.run()
       assert.equal(body.children.length, 0, 'disabled item must not open a dialog')
-      assert.equal(fetchCalls, 0, 'disabled item must not call the host')
+      assert.equal(deleteCalls, 0, 'disabled item must not call the host')
     }
     assert.equal(workspaceMenu.resolve({ workspaceId: 'ws-nonempty', sessionCount: 2 })[0].disabled, false)
     assert.equal(workspaceMenu.resolve({ workspaceId: 'ws-reg-full' })[0].disabled, false)
+    await new Promise(resolve => setTimeout(resolve, 10))
+    assert.equal(workspaceMenu.resolve({ workspaceId: 'ws-cached-empty', path: 'C:\\work\\empty', displayTitle: 'Cached Empty' })[0].disabled, true)
+    assert.equal(workspaceMenu.resolve({ workspaceId: 'ws-cached-full', path: 'C:\\work\\full', displayTitle: 'Cached Full' })[0].disabled, false)
   } finally {
     delete globalThis.window
     delete globalThis.document

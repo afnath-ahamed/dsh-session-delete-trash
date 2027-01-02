@@ -26,6 +26,7 @@ const DICT = {
     projectPathLabel: 'Folder',
     reattachProject: 'Recreate project & attach',
     reattachDone: title => `Project “${title}” was recreated and the session was attached.`,
+    reattachRetryDone: title => `The session was attached to project “${title}”.`,
     trashTitle: 'Session trash',
     loading: 'Reading the trash…',
     trashSummary: (projects, groups, sessions, bytes) => groups === sessions
@@ -125,6 +126,7 @@ const DICT = {
     projectPathLabel: '文件夹',
     reattachProject: '重建项目并关联',
     reattachDone: title => `已重建项目“${title}”并关联该会话。`,
+    reattachRetryDone: title => `已将会话重新关联到项目“${title}”。`,
     trashTitle: '会话回收站',
     loading: '正在读取回收站…',
     trashSummary: (projects, groups, sessions, bytes) => groups === sessions
