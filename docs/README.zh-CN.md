@@ -81,15 +81,20 @@
 
 在 Windows 上使用 Node.js 26.13.1 和 0.4.4 插件代码测试，每项运行 21 次。文件操作使用带有 250 个附加文件的临时会话。界面测试在 Chromium 中使用模拟列表，搜索时间包含输入防抖延迟。
 
-| 操作 | 中位数 | 第 95 百分位 |
-| --- | ---: | ---: |
-| 检查会话并统计大小 | 32.48 ms | 39.85 ms |
-| 移入回收站 | 47.63 ms | 54.66 ms |
-| 恢复会话 | 17.49 ms | 19.15 ms |
-| 打开 100 条记录 | 45.30 ms | 73.10 ms |
-| 打开 1,000 条记录 | 128.60 ms | 179.10 ms |
-| 打开 3,000 条记录 | 338.60 ms | 458.00 ms |
-| 在 3,000 条记录中搜索 | 157.40 ms | 172.70 ms |
+<table>
+  <thead>
+    <tr><th scope="col" width="750">操作</th><th scope="col" width="250" align="right">中位数</th><th scope="col" width="300" align="right">第 95 百分位</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>检查会话并统计大小</td><td align="right">32.48 ms</td><td align="right">39.85 ms</td></tr>
+    <tr><td>移入回收站</td><td align="right">47.63 ms</td><td align="right">54.66 ms</td></tr>
+    <tr><td>恢复会话</td><td align="right">17.49 ms</td><td align="right">19.15 ms</td></tr>
+    <tr><td>打开 100 条记录</td><td align="right">45.30 ms</td><td align="right">73.10 ms</td></tr>
+    <tr><td>打开 1,000 条记录</td><td align="right">128.60 ms</td><td align="right">179.10 ms</td></tr>
+    <tr><td>打开 3,000 条记录</td><td align="right">338.60 ms</td><td align="right">458.00 ms</td></tr>
+    <tr><td>在 3,000 条记录中搜索</td><td align="right">157.40 ms</td><td align="right">172.70 ms</td></tr>
+  </tbody>
+</table>
 
 设置环境变量 `PROFILE_RUNS=21` 后运行 `npm run profile` 可复测。可另行运行 `npm run benchmark` 测量冷导入时间。实际耗时因硬件和负载而异。
 
@@ -107,12 +112,17 @@
 
 插件将数据存储在 `$DSH_HOME/plugin-data/dsh-session-delete-trash/` 下。
 
-| 相对路径 | 内容 |
-| --- | --- |
-| `trash/entries/<entryId>/` | 单个已移入回收站的会话文件 |
-| `trash/manifest.json` | 回收站条目及其原始位置的索引 |
-| `journal/` | 用于恢复的操作记录 |
-| `audit/audit.jsonl` | 本地审计日志，最多保留 5,000 条记录 |
+<table>
+  <thead>
+    <tr><th scope="col" width="450">相对路径</th><th scope="col" width="850">内容</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>trash/entries/&lt;entryId&gt;/</code></td><td>单个已移入回收站的会话文件</td></tr>
+    <tr><td><code>trash/manifest.json</code></td><td>回收站条目及其原始位置的索引</td></tr>
+    <tr><td><code>journal/</code></td><td>用于恢复的操作记录</td></tr>
+    <tr><td><code>audit/audit.jsonl</code></td><td>本地审计日志，最多保留 5,000 条记录</td></tr>
+  </tbody>
+</table>
 
 卸载插件后，这些文件仍会保留。请使用「恢复」将会话放回原项目目录。
 如果恢复失败，请同时保留条目和索引文件。直接将条目复制到
