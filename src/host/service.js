@@ -609,6 +609,7 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
       sizeBytes: target.bytes,
       deletedAt: Date.now(),
       parentSessionId: target.header?.parentSession ?? null,
+      sessionOrigin: typeof target.header?.origin === 'string' ? target.header.origin : 'user',
       origin: 'user',
       title: operation.targets.find(row => row.sessionId === sessionId)?.title ?? '',
     }
@@ -825,6 +826,7 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
           target: entry.sessionId,
           undo: { type: 'move-to-trash', from: target, to: entryDirectory },
         })
+        await settle(operation, operation.phase)
 
         let workspaceStatus = { status: 'none' }
         if (hadWorkspace) {
@@ -854,7 +856,7 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
               logger.warn?.(`restore: re-attaching workspace failed: ${String(error)}`)
               workspaceStatus = {
                 status: 'failed',
-                workspaceId: entry.workspaceId,
+                workspaceId: typeof workspace.id === 'string' && workspace.id !== '' ? workspace.id : entry.workspaceId,
                 title: typeof workspace.title === 'string' && workspace.title.trim() !== ''
                   ? workspace.title
                   : originalWorkspace.title,
@@ -1265,6 +1267,8 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
         deletedAt: entry.deletedAt,
         sizeBytes: entry.sizeBytes,
         origin: entry.origin ?? 'user',
+        sessionOrigin: typeof entry.sessionOrigin === 'string' ? entry.sessionOrigin : undefined,
+        operationId: typeof entry.operationId === 'string' ? entry.operationId : undefined,
         parentSessionId: entry.parentSessionId ?? null,
         ...projects[index],
         unreadable: entry.unreadable === true,
@@ -1305,12 +1309,14 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
     initPromise = (async () => {
       await mkdir(trash.entriesRoot, { recursive: true })
       await mkdir(journalDir, { recursive: true })
+      // Replay unfinished operations BEFORE reconciling so a rolled-back
+      // restore returns its directory to Trash before the manifest is pruned.
+      await replay()
       try {
         await trash.reconcile({ readHeader: readHeaderFromEntry })
       } catch (error) {
         logger.warn?.(`trash reconciliation failed: ${String(error)}`)
       }
-      await replay()
     })().catch((error) => {
       logger.warn?.(`plugin initialization failed: ${String(error)}`)
     })

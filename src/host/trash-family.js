@@ -16,13 +16,22 @@ function expandTrashFamilies(entries, selectedEntries) {
     if (!bySession.has(entry.sessionId)) bySession.set(entry.sessionId, entry)
   }
 
+  function isFamilyLink(entry, parent) {
+    if (entry.sessionOrigin === 'subagent' || entry.sessionOrigin === 'side') return true
+    if (entry.sessionOrigin === 'fork') return false
+    if (typeof entry.operationId === 'string' && typeof parent.operationId === 'string') {
+      return entry.operationId === parent.operationId
+    }
+    return true
+  }
+
   function findRoot(entry) {
     let current = entry
     const seen = new Set()
     while (current.parentSessionId && bySession.has(current.parentSessionId) && !seen.has(current.entryId)) {
       seen.add(current.entryId)
       const parent = bySession.get(current.parentSessionId)
-      if (parent.entryId === current.entryId) break
+      if (parent.entryId === current.entryId || !isFamilyLink(current, parent)) break
       current = parent
     }
     return current
@@ -37,6 +46,8 @@ function expandTrashFamilies(entries, selectedEntries) {
   const childrenByParent = new Map()
   for (const entry of entries) {
     if (!entry.parentSessionId) continue
+    const parent = bySession.get(entry.parentSessionId)
+    if (parent === undefined || !isFamilyLink(entry, parent)) continue
     const list = childrenByParent.get(entry.parentSessionId)
     if (list === undefined) childrenByParent.set(entry.parentSessionId, [entry])
     else list.push(entry)

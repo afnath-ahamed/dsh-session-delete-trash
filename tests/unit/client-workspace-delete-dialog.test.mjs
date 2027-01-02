@@ -208,3 +208,54 @@ test('workspace menu disables Delete all sessions when the workspace is empty', 
     delete globalThis.fetch
   }
 })
+
+test('wake events respect the 2000ms offline workspace-counts cooldown', async () => {
+  const head = new MiniElement('head')
+  const body = new MiniElement('body')
+  const winListeners = {}
+  globalThis.document = {
+    head, body, visibilityState: 'visible',
+    createElement: tag => new MiniElement(tag),
+    createElementNS: (_ns, tag) => new MiniElement(tag),
+    addEventListener() {}, removeEventListener() {},
+  }
+  let factory = null
+  globalThis.window = {
+    __ModuleLoader__: { load(descriptor) { factory = descriptor.factory } },
+    addEventListener(type, fn) { (winListeners[type] ??= []).push(fn) },
+    removeEventListener() {},
+  }
+  let countCalls = 0
+  globalThis.fetch = async () => { countCalls += 1; throw new Error('offline') }
+  try {
+    await import('../../client.js?t=cooldown')
+    const client = factory(name => {
+      if (name === 'react') return { createElement: () => null }
+      throw new Error(`unexpected require ${name}`)
+    })
+    client.apply({
+      contextMenus: { register() { return () => {} } },
+      slots: { inject() {}, register() { return () => {} } },
+      get(name) { return name === 'locale' ? { getLocale: () => 'en' } : undefined },
+      effect(fn) { return fn() },
+    })
+    await new Promise(resolve => setTimeout(resolve, 15))
+    assert.equal(countCalls, 1)
+    for (const fn of winListeners.focus ?? []) { fn(); fn() }
+    await new Promise(resolve => setTimeout(resolve, 15))
+    assert.equal(countCalls, 1, 'focus wake events inside TTL must not re-fetch while offline')
+  } finally {
+    delete globalThis.window
+    delete globalThis.document
+    delete globalThis.fetch
+  }
+})
+
+test('prefers-reduced-motion rule appears after spinner and skeleton animations', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const css = await readFile(new URL('../../src/client/styles.css', import.meta.url), 'utf8')
+  const spinnerAt = css.indexOf('.sesdel-trash-spinner{')
+  const skelAt = css.indexOf('.sesdel-trash-skel-row{')
+  const reducedAt = css.lastIndexOf('@media (prefers-reduced-motion:reduce)')
+  assert.ok(spinnerAt >= 0 && skelAt >= 0 && reducedAt > spinnerAt && reducedAt > skelAt)
+})

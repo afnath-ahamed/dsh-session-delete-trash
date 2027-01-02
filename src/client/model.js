@@ -28,7 +28,14 @@ function buildTrashGroups(entries, unknownProject) {
   const roots = []
   for (const entry of entries) {
     const parent = entry.parentSessionId ? bySession.get(entry.parentSessionId) : undefined
-    if (parent !== undefined && parent.entryId !== entry.entryId) {
+    const linked = parent !== undefined && parent.entryId !== entry.entryId && (
+      entry.sessionOrigin === 'subagent' || entry.sessionOrigin === 'side'
+      || (entry.sessionOrigin !== 'fork' && (
+        typeof entry.operationId !== 'string' || typeof parent.operationId !== 'string'
+        || entry.operationId === parent.operationId
+      ))
+    )
+    if (linked) {
       const list = childrenByParent.get(parent.sessionId)
       if (list) list.push(entry)
       else childrenByParent.set(parent.sessionId, [entry])

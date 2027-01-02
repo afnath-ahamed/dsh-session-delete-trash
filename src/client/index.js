@@ -195,7 +195,7 @@ window.__ModuleLoader__.load({
 
       const onCountsWake = () => {
         if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
-        refreshWorkspaceCounts({ force: true })
+        refreshWorkspaceCounts()
       }
       const hasWindowListeners = typeof window !== 'undefined' && typeof window.addEventListener === 'function'
       const hasDocListeners = typeof document !== 'undefined' && typeof document.addEventListener === 'function'
