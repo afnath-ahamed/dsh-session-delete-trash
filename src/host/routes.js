@@ -125,6 +125,10 @@ function createHandlers(service) {
       const outcome = await service.deleteWorkspaceSessions({ workspaceId: body.workspaceId })
       return { ok: true, ...outcome }
     },
+    'workspace-counts': async () => {
+      const counts = typeof service.workspaceSessionCounts === 'function' ? service.workspaceSessionCounts() : {}
+      return { ok: true, counts }
+    },
   }
 }
 

@@ -168,6 +168,41 @@ window.__ModuleLoader__.load({
           : [],
       }), 'dsh-session-delete-trash: session menu')
 
+      const WORKSPACE_COUNTS_TTL_MS = 2000
+      const workspaceCounts = new Map()
+      let countsFetchedAt = 0
+      let countsInFlight = false
+      let countsDisposed = false
+
+      function refreshWorkspaceCounts({ force = false } = {}) {
+        if (countsDisposed || countsInFlight) return
+        const now = Date.now()
+        if (!force && countsFetchedAt > 0 && now - countsFetchedAt < WORKSPACE_COUNTS_TTL_MS) return
+        countsInFlight = true
+        callApi('workspace-counts', {}).then((res) => {
+          if (countsDisposed || !res || !res.ok || res.counts === null || typeof res.counts !== 'object') return
+          workspaceCounts.clear()
+          for (const [id, count] of Object.entries(res.counts)) {
+            if (typeof count === 'number') workspaceCounts.set(id, count)
+          }
+        }).catch(() => {
+          // Non-fatal: the menu falls back to enabled + safe zero-session confirm.
+        }).finally(() => {
+          countsFetchedAt = Date.now()
+          countsInFlight = false
+        })
+      }
+
+      const onCountsWake = () => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+        refreshWorkspaceCounts({ force: true })
+      }
+      const hasWindowListeners = typeof window !== 'undefined' && typeof window.addEventListener === 'function'
+      const hasDocListeners = typeof document !== 'undefined' && typeof document.addEventListener === 'function'
+      if (hasWindowListeners) window.addEventListener('focus', onCountsWake)
+      if (hasDocListeners) document.addEventListener('visibilitychange', onCountsWake)
+      refreshWorkspaceCounts({ force: true })
+
       function isWorkspaceEmpty(target) {
         if (typeof target.sessionCount === 'number') return target.sessionCount === 0
         if (Array.isArray(target.sessionIds)) return target.sessionIds.length === 0
@@ -177,7 +212,10 @@ window.__ModuleLoader__.load({
         const workspace = typeof registry?.get === 'function' ? registry.get(target.workspaceId) : undefined
         if (Array.isArray(workspace?.sessionIds)) return workspace.sessionIds.length === 0
         if (typeof workspace?.sessionCount === 'number') return workspace.sessionCount === 0
-        return false
+        refreshWorkspaceCounts()
+        return workspaceCounts.has(target.workspaceId)
+          ? workspaceCounts.get(target.workspaceId) === 0
+          : false
       }
 
       ctx.effect(() => menus.register({
@@ -201,6 +239,9 @@ window.__ModuleLoader__.load({
       }), 'dsh-session-delete-trash: workspace menu')
 
       ctx.effect(() => () => {
+        countsDisposed = true
+        if (hasWindowListeners) window.removeEventListener('focus', onCountsWake)
+        if (hasDocListeners) document.removeEventListener('visibilitychange', onCountsWake)
         if (state.currentClose !== null) state.currentClose()
         if (styleTag.parentNode !== null) styleTag.parentNode.removeChild(styleTag)
       }, 'dsh-session-delete-trash: client cleanup')

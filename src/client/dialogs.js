@@ -33,6 +33,7 @@ export function createDialogs({ state, t, messageFor, callApiWithRetry }) {
     modal.appendChild(footer)
     overlay.appendChild(modal)
 
+    let isBusy = false
     function close() {
       document.removeEventListener('keydown', onKey)
       if (overlay.parentNode !== null) overlay.parentNode.removeChild(overlay)
@@ -41,8 +42,11 @@ export function createDialogs({ state, t, messageFor, callApiWithRetry }) {
         if (trigger?.isConnected) trigger.focus()
       }
     }
+    function requestClose() {
+      if (!isBusy) close()
+    }
     function onKey(event) {
-      if (event.key === 'Escape') close()
+      if (event.key === 'Escape') requestClose()
       if (event.key !== 'Tab') return
       const buttons = modal.querySelectorAll('button:not(:disabled)')
       const first = buttons[0]
@@ -54,13 +58,14 @@ export function createDialogs({ state, t, messageFor, callApiWithRetry }) {
         next?.focus()
       }
     }
-    overlay.addEventListener('click', event => { if (event.target === overlay) close() })
+    overlay.addEventListener('click', event => { if (event.target === overlay) requestClose() })
     document.addEventListener('keydown', onKey)
     document.body.appendChild(overlay)
     state.currentClose = close
 
     const api = {
       overlay, modal, title, body, error, footer, close,
+      setBusy(value) { isBusy = value === true },
       setTitle(text) { title.textContent = text },
       setBody(text) { body.textContent = text },
       setError(text) { error.textContent = text || '' },
@@ -90,10 +95,16 @@ export function createDialogs({ state, t, messageFor, callApiWithRetry }) {
     const run = async () => {
       if (busy) return
       busy = true
+      modal.setBusy(true)
       modal.setButtons([{ label: t('working'), disabled: true }])
       modal.setError('')
-      const res = await cfg.run()
-      busy = false
+      let res
+      try {
+        res = await cfg.run()
+      } finally {
+        busy = false
+        modal.setBusy(false)
+      }
       if (!res || !res.ok) {
         modal.setError(messageFor(res))
         modal.setButtons([
@@ -131,7 +142,9 @@ export function createDialogs({ state, t, messageFor, callApiWithRetry }) {
     if (affected.length === 0) return
     const first = affected[0]
     const info = first.workspace
+    const isFailedAttach = info.status === 'failed'
     const canRecreate = info.status === 'missing' && info.canRecreate === true
+    const canAttach = isFailedAttach || canRecreate
     const projectTitle = entryText(info.title) || t('unknownProject')
     const projectPath = entryText(info.path)
     const modal = openModal({ title: t('restoredUngroupedTitle') })
@@ -165,7 +178,7 @@ export function createDialogs({ state, t, messageFor, callApiWithRetry }) {
     }
     body.appendChild(card)
 
-    if (!canRecreate) {
+    if (!canAttach) {
       modal.setButtons([{ label: t('close'), primary: true, focus: true, onClick: () => modal.close() }])
       return
     }
@@ -179,40 +192,46 @@ export function createDialogs({ state, t, messageFor, callApiWithRetry }) {
     const reattach = async () => {
       if (busy) return
       busy = true
+      modal.setBusy(true)
       modal.setButtons([{ label: t('working'), disabled: true }])
       modal.setError('')
       let targetWorkspaceId = originalWorkspaceId
       let attached = {}
       const seen = new Set()
-      for (const item of toAttach) {
-        if (typeof item.sessionId !== 'string' || item.sessionId === '' || seen.has(item.sessionId)) continue
-        seen.add(item.sessionId)
-        const res = await callApiWithRetry('reattach', {
-          sessionId: item.sessionId,
-          workspaceId: targetWorkspaceId,
-          path: projectPath,
-          title: entryText(info.title),
-        })
-        if (!res || !res.ok) {
-          busy = false
-          modal.setError(messageFor(res))
-          modal.setButtons([
-            { label: t('cancel'), onClick: () => modal.close() },
-            { label: t('tryAgain'), primary: true, onClick: reattach },
-          ])
-          return
+      try {
+        for (const item of toAttach) {
+          if (typeof item.sessionId !== 'string' || item.sessionId === '' || seen.has(item.sessionId)) continue
+          seen.add(item.sessionId)
+          const res = await callApiWithRetry('reattach', {
+            sessionId: item.sessionId,
+            workspaceId: targetWorkspaceId,
+            path: projectPath,
+            title: entryText(info.title),
+          })
+          if (!res || !res.ok) {
+            modal.setError(messageFor(res))
+            modal.setButtons([
+              { label: t('cancel'), onClick: () => modal.close() },
+              { label: t('tryAgain'), primary: true, onClick: reattach },
+            ])
+            return
+          }
+          attached = res.workspace !== null && typeof res.workspace === 'object' ? res.workspace : attached
+          if (typeof attached.id === 'string' && attached.id !== '') targetWorkspaceId = attached.id
         }
-        attached = res.workspace !== null && typeof res.workspace === 'object' ? res.workspace : attached
-        if (typeof attached.id === 'string' && attached.id !== '') targetWorkspaceId = attached.id
+        const doneKey = isFailedAttach ? 'reattachRetryDone' : 'reattachDone'
+        modal.setBody(t(doneKey, entryText(attached.title) || projectTitle))
+        modal.setError('')
+        modal.setButtons([{ label: t('close'), primary: true, focus: true, onClick: () => modal.close() }])
+      } finally {
+        busy = false
+        modal.setBusy(false)
       }
-      modal.setBody(t('reattachDone', entryText(attached.title) || projectTitle))
-      modal.setError('')
-      modal.setButtons([{ label: t('close'), primary: true, focus: true, onClick: () => modal.close() }])
       await refresh()
     }
     modal.setButtons([
       { label: t('close'), onClick: () => modal.close(), focus: true },
-      { label: t('reattachProject'), primary: true, onClick: reattach },
+      { label: isFailedAttach ? t('tryAgain') : t('reattachProject'), primary: true, onClick: reattach },
     ])
   }
 

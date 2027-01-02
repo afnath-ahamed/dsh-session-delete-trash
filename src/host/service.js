@@ -395,11 +395,11 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
     return undefined
   }
 
-  /** The session plus every `origin: 'subagent'` descendant, transitively. */
+  /** The session plus every `subagent` or `side` descendant, transitively. */
   function lineageOf(headers, rootId) {
     const childrenByParent = new Map()
     for (const header of headers.values()) {
-      if (header.origin !== 'subagent') continue
+      if (header.origin !== 'subagent' && header.origin !== 'side') continue
       if (typeof header.parentSession !== 'string') continue
       const list = childrenByParent.get(header.parentSession)
       if (list === undefined) childrenByParent.set(header.parentSession, [header.id])
@@ -459,7 +459,7 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
         onlyRoot ? 'live' : 'family-protected',
         onlyRoot
           ? 'the session still has running work'
-          : 'a subagent in this family still has running work',
+          : 'a child session in this family still has running work',
         { sessionId, active },
       )
     }
@@ -520,6 +520,13 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
         const workspace = workspaceById(ctx, undo.workspaceId)
         if (workspace !== undefined && typeof workspace.attachSession === 'function') {
           await workspace.attachSession(step.target)
+        }
+        return
+      }
+      case 'detach-workspace': {
+        const workspace = workspaceById(ctx, undo.workspaceId)
+        if (workspace !== undefined && typeof workspace.detachSession === 'function') {
+          await workspace.detachSession(step.target)
         }
         return
       }
@@ -832,9 +839,16 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
           } else {
             try {
               await workspace.attachSession(entry.sessionId)
+              const attachedId = typeof workspace.id === 'string' && workspace.id !== '' ? workspace.id : entry.workspaceId
+              recordStep(operation, {
+                key: 'attach-workspace',
+                target: entry.sessionId,
+                undo: { type: 'detach-workspace', workspaceId: attachedId },
+              })
+              await settle(operation, operation.phase)
               workspaceStatus = {
                 status: 'attached',
-                workspaceId: typeof workspace.id === 'string' && workspace.id !== '' ? workspace.id : entry.workspaceId,
+                workspaceId: attachedId,
               }
             } catch (error) {
               logger.warn?.(`restore: re-attaching workspace failed: ${String(error)}`)
@@ -874,11 +888,15 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
 
       await settle(operation, 'committed')
       await journal.markDone(operation.operationId)
+      const workspaceIssues = restored
+        .filter(item => item.workspace?.status === 'missing' || item.workspace?.status === 'failed')
+        .map(item => ({ sessionId: item.sessionId, status: item.workspace.status, workspaceId: item.workspace.workspaceId }))
       await audit.append({
         op: operation.operationId,
         action: 'restore',
-        ok: true,
+        ok: workspaceIssues.length === 0,
         sessions: entries.map(entry => entry.sessionId),
+        ...(workspaceIssues.length > 0 ? { workspaceIssues } : {}),
         actor: 'user',
       })
       return {
@@ -894,6 +912,15 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
       if (failures.length > 0) {
         publicError.details = { ...(publicError.details ?? {}), rollbackFailures: failures }
       }
+      await audit.append({
+        op: operation.operationId,
+        action: 'restore',
+        ok: false,
+        code: publicError.code,
+        sessions: entries.map(entry => entry.sessionId),
+        rollbackFailures: failures.length,
+        actor: 'user',
+      })
       throw publicError
     }
   }
@@ -1084,6 +1111,14 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
         const publicError = toPublicError(error)
         operation.error = { code: publicError.code, message: publicError.message }
         await settle(operation, operation.phase).catch(() => {})
+        await audit.append({
+          op: operation.operationId,
+          action: 'purge',
+          ok: false,
+          code: publicError.code,
+          sessions: entries.map(entry => entry.sessionId),
+          actor: 'user',
+        })
         // Purge cannot be rolled back; the unfinished journal lets the next
         // startup finish removing whatever is left.
         throw publicError
@@ -1237,6 +1272,28 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
     })
   }
 
+  /**
+   * Current session count per workspace id from the host registry.
+   * Pure in-memory read (no operation lock, no disk I/O).
+   * @returns {Record<string, number>} map of workspaceId -> session count.
+   */
+  function workspaceSessionCounts() {
+    const counts = {}
+    const registry = registryOf(ctx)
+    if (registry === undefined || typeof registry.list !== 'function') return counts
+    try {
+      for (const workspace of registry.list() ?? []) {
+        if (workspace === null || typeof workspace !== 'object') continue
+        if (typeof workspace.id !== 'string' || workspace.id === '') continue
+        if (Array.isArray(workspace.sessionIds)) counts[workspace.id] = workspace.sessionIds.length
+        else if (typeof workspace.sessionCount === 'number') counts[workspace.id] = workspace.sessionCount
+      }
+    } catch {
+      return counts
+    }
+    return counts
+  }
+
   const replay = createRecovery({ journal, trash, logger, recordStep, settle, rollback })
 
   async function init() {
@@ -1271,6 +1328,7 @@ function createSessionDeleteService(ctx, config = {}, options = {}) {
     undoOperation,
     purgeEntries,
     deleteWorkspaceSessions,
+    workspaceSessionCounts,
     dispose() {
       // Mark first so a deferred init() that has not started yet stays a no-op.
       disposed = true

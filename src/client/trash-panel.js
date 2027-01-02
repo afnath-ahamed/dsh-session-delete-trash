@@ -55,6 +55,11 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
   function mountTrashView(host, refresh, clearBody) {
     clearBody()
     const viewState = { query: '', filter: 'all', sort: 'newest' }
+    let lastDayKey = ''
+    function dayKeyOf(now) {
+      const date = new Date(now)
+      return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
+    }
     let entries = []
     // Grouping is the expensive part of a render and depends only on the
     // listing, not on search/filter/sort. Built once per refresh and reused
@@ -155,20 +160,31 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
       if (typeof sortSelect.focus === 'function') sortSelect.focus()
       setSortOpen(!sortOpen)
     })
-    sortSelect.addEventListener('keydown', (event) => {
-      if (event.key === ' ' || event.key === 'Enter' || event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    sortWrap.addEventListener('keydown', (event) => {
+      const focusedIndex = sortOptions.findIndex(({ item }) => item === document.activeElement)
+      if (event.key === 'Escape' && sortOpen) {
+        if (typeof event.preventDefault === 'function') event.preventDefault()
+        setSortOpen(false)
+        if (typeof sortSelect.focus === 'function') sortSelect.focus()
+        return
+      }
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         if (typeof event.preventDefault === 'function') event.preventDefault()
         if (!sortOpen) {
           setSortOpen(true)
           return
         }
-        const current = TRASH_SORTS.findIndex(([v]) => v === viewState.sort)
-        if (event.key === 'ArrowDown') chooseSort(TRASH_SORTS[(current + 1) % TRASH_SORTS.length][0])
-        else if (event.key === 'ArrowUp') chooseSort(TRASH_SORTS[(current - 1 + TRASH_SORTS.length) % TRASH_SORTS.length][0])
-        else setSortOpen(false)
-      } else if (event.key === 'Escape' && sortOpen) {
+        const base = focusedIndex >= 0 ? focusedIndex : TRASH_SORTS.findIndex(([v]) => v === viewState.sort)
+        const nextIndex = event.key === 'ArrowDown'
+          ? (base + 1) % TRASH_SORTS.length
+          : (base - 1 + TRASH_SORTS.length) % TRASH_SORTS.length
+        if (focusedIndex >= 0) sortOptions[nextIndex].item.focus?.()
+        else chooseSort(TRASH_SORTS[nextIndex][0])
+        return
+      }
+      if ((event.key === ' ' || event.key === 'Enter') && focusedIndex < 0) {
         if (typeof event.preventDefault === 'function') event.preventDefault()
-        setSortOpen(false)
+        setSortOpen(!sortOpen)
       }
     })
     for (const { value, item } of sortOptions) {
@@ -462,6 +478,7 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
       const now = Date.now()
       const today = new Date(now)
       today.setHours(0, 0, 0, 0)
+      lastDayKey = dayKeyOf(now)
       if (query !== '' && searchIndex === null) {
         searchIndex = new Map(groups.map(group => [group, trashSearchFields(group)]))
       }
@@ -547,7 +564,10 @@ export function createTrashPanel({ t, openConfirm, callApiWithRetry, messageFor,
       // place without rebuilding the list or disturbing the scroll.
       tick() {
         if (groupsCache === null) return
-        board.update(buildTrashBoard(groupsCache, Date.now(), t, defaultSectionsCache))
+        const now = Date.now()
+        board.update(buildTrashBoard(groupsCache, now, t, defaultSectionsCache))
+        const isTimeFilter = viewState.filter === 'today' || viewState.filter === '7d' || viewState.filter === '30d'
+        if (isTimeFilter && dayKeyOf(now) !== lastDayKey) apply()
       },
       destroy() {
         clearTimeout(searchTimer)
