@@ -7,6 +7,10 @@ bump may include behaviour changes, so read the entry before upgrading.
 
 ## Unreleased
 
+## 0.6.7 — 2027-01-02
+
+- Refreshed the dark-mode demo and widened the benchmark and storage tables in the English and Chinese READMEs. No plugin behavior changed.
+
 ## 0.6.6 — 2027-01-02
 
 - **Guard in-flight Move-to-Trash and inline Undo dialogs.** Wrapped both `confirm()` and inline `Undo` in `src/client/delete-dialog.js` with `modal.setBusy(true/false)` inside `try / finally` (plus a local `undoBusy` double-click guard) so Escape and backdrop clicks cannot dismiss the dialog while `Working…` is active or hide completion/error feedback. Added unit test coverage (`108/108` Node + `12/12` Vitest).
