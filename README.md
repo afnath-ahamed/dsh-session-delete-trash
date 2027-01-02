@@ -82,15 +82,20 @@ session directories, or expose deletion as an AI agent tool.
 
 Each operation ran 21 times on Windows with Node.js 26.13.1 and the 0.4.4 plugin code. File operations used a temporary session with 250 sidecar files. Chromium rendered synthetic listings. Search includes the input debounce delay.
 
-| Operation | Median | 95th percentile |
-| --- | ---: | ---: |
-| Inspect session and measure size | 32.48 ms | 39.85 ms |
-| Move to trash | 47.63 ms | 54.66 ms |
-| Restore | 17.49 ms | 19.15 ms |
-| Open 100 entries | 45.30 ms | 73.10 ms |
-| Open 1,000 entries | 128.60 ms | 179.10 ms |
-| Open 3,000 entries | 338.60 ms | 458.00 ms |
-| Search 3,000 entries | 157.40 ms | 172.70 ms |
+<table>
+  <thead>
+    <tr><th scope="col" width="750">Operation</th><th scope="col" width="250" align="right">Median</th><th scope="col" width="300" align="right">95th percentile</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Inspect session and measure size</td><td align="right">32.48 ms</td><td align="right">39.85 ms</td></tr>
+    <tr><td>Move to trash</td><td align="right">47.63 ms</td><td align="right">54.66 ms</td></tr>
+    <tr><td>Restore</td><td align="right">17.49 ms</td><td align="right">19.15 ms</td></tr>
+    <tr><td>Open 100 entries</td><td align="right">45.30 ms</td><td align="right">73.10 ms</td></tr>
+    <tr><td>Open 1,000 entries</td><td align="right">128.60 ms</td><td align="right">179.10 ms</td></tr>
+    <tr><td>Open 3,000 entries</td><td align="right">338.60 ms</td><td align="right">458.00 ms</td></tr>
+    <tr><td>Search 3,000 entries</td><td align="right">157.40 ms</td><td align="right">172.70 ms</td></tr>
+  </tbody>
+</table>
 
 Set the environment variable `PROFILE_RUNS=21` and run `npm run profile` to repeat the measurements. Use `npm run benchmark` separately for cold imports. Results depend on hardware and load.
 
@@ -108,12 +113,17 @@ Set the environment variable `PROFILE_RUNS=21` and run `npm run profile` to repe
 
 The plugin stores its data under `$DSH_HOME/plugin-data/dsh-session-delete-trash/`.
 
-| Relative path | Contents |
-| --- | --- |
-| `trash/entries/<entryId>/` | Files for one trashed session |
-| `trash/manifest.json` | Index of trash entries and their original locations |
-| `journal/` | Operation records used for recovery |
-| `audit/audit.jsonl` | Local audit log, limited to 5,000 records |
+<table>
+  <thead>
+    <tr><th scope="col" width="450">Relative path</th><th scope="col" width="850">Contents</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>trash/entries/&lt;entryId&gt;/</code></td><td>Files for one trashed session</td></tr>
+    <tr><td><code>trash/manifest.json</code></td><td>Index of trash entries and their original locations</td></tr>
+    <tr><td><code>journal/</code></td><td>Operation records used for recovery</td></tr>
+    <tr><td><code>audit/audit.jsonl</code></td><td>Local audit log, limited to 5,000 records</td></tr>
+  </tbody>
+</table>
 
 Uninstalling the plugin leaves these files in place. Use **Restore** to return
 a session to its original project directory. If restoration fails, keep the
